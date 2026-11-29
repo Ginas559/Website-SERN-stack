@@ -9,6 +9,8 @@ BEGIN
         ADD role VARCHAR(20) NOT NULL CONSTRAINT DF_users_role DEFAULT ('Customer');
 END;
 
+GO
+
 UPDATE dbo.Users
 SET role = 'Admin'
 WHERE isAdmin = 1 AND role <> 'Admin';

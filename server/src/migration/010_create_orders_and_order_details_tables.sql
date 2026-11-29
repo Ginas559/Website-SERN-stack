@@ -15,8 +15,7 @@ BEGIN
         ghn_response NVARCHAR(MAX) NULL,
         ghn_code VARCHAR(255) NULL,
         ghn_fee INT NOT NULL CONSTRAINT DF_orders_ghn_fee DEFAULT (0) CONSTRAINT CK_orders_ghn_fee CHECK (ghn_fee >= 0),
-        CONSTRAINT FK_orders_users FOREIGN KEY (user_id) REFERENCES dbo.Users(id) ON DELETE SET NULL,
-        CONSTRAINT FK_orders_discounts FOREIGN KEY (discount) REFERENCES dbo.discounts(id) ON DELETE SET NULL
+        CONSTRAINT FK_orders_users FOREIGN KEY (user_id) REFERENCES dbo.Users(id) ON DELETE SET NULL
     );
 
     CREATE NONCLUSTERED INDEX IX_orders_user_id ON dbo.orders(user_id);
