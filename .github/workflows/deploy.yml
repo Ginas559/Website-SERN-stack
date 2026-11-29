@@ -29,28 +29,120 @@ jobs:
         run: |
           set -Eeuo pipefail
 
+          echo "Stage: Validate required secrets"
           : "${EC2_HOST:?EC2_HOST secret is required}"
           : "${EC2_USER:?EC2_USER secret is required}"
           : "${EC2_SSH_KEY:?EC2_SSH_KEY secret is required}"
 
-          key_file="$RUNNER_TEMP/ec2_deploy_key"
-          known_hosts_file="$RUNNER_TEMP/ec2_known_hosts"
-          umask 077
-          printf '%s\n' "$EC2_SSH_KEY" > "$key_file"
+          if ! python3 -c '
+          import ipaddress
+          import re
+          import sys
 
-          ssh-keyscan -H "$EC2_HOST" > "$known_hosts_file"
-          if [ ! -s "$known_hosts_file" ]; then
-            echo "Could not retrieve the EC2 SSH host key." >&2
+          host = sys.argv[1]
+          try:
+              ipaddress.ip_address(host)
+          except ValueError:
+              labels = host[:-1].split(".") if host.endswith(".") else host.split(".")
+              valid_hostname = (
+                  len(host) <= 253
+                  and all(
+                      len(label) <= 63
+                      and re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                      for label in labels
+                  )
+              )
+              if not valid_hostname:
+                  sys.exit(1)
+          ' "$EC2_HOST"; then
+            echo "EC2_HOST must be a hostname or IP address without a protocol." >&2
             exit 1
           fi
 
-          ssh \
+          key_file="$RUNNER_TEMP/ec2_deploy_key"
+          known_hosts_file="$RUNNER_TEMP/ec2_known_hosts"
+          keyscan_error_file="$RUNNER_TEMP/ec2_keyscan_error"
+          ssh_error_file="$RUNNER_TEMP/ec2_ssh_error"
+
+          echo "Stage: Create SSH private key file"
+          umask 077
+          printf '%s\n' "$EC2_SSH_KEY" > "$key_file"
+
+          echo "Stage: Validate SSH key format"
+          if ! ssh-keygen -y -P "" -f "$key_file" >/dev/null 2>&1; then
+            echo "EC2_SSH_KEY is not a valid unencrypted SSH private key." >&2
+            exit 1
+          fi
+
+          echo "Stage: Resolve EC2 hostname"
+          if ! timeout 10s getent ahosts "$EC2_HOST" >/dev/null 2>&1; then
+            echo "Could not resolve EC2_HOST; verify the hostname or IP address." >&2
+            exit 1
+          fi
+
+          print_redacted_ssh_diagnostics() {
+            python3 -c '
+          import os
+          import pathlib
+          import sys
+
+          text = pathlib.Path(sys.argv[1]).read_text(errors="replace")
+          for name in ("EC2_HOST", "EC2_USER", "EC2_SSH_KEY"):
+              secret = os.environ.get(name, "")
+              if secret:
+                  text = text.replace(secret, "[REDACTED]")
+          sys.stdout.write(text)
+          ' "$1"
+          }
+
+          echo "Stage: Retrieve SSH host key"
+          if ! timeout 15s ssh-keyscan -T 10 -H "$EC2_HOST" \
+            > "$known_hosts_file" 2> "$keyscan_error_file" \
+            || [ ! -s "$known_hosts_file" ]; then
+            echo "Failed to retrieve the EC2 SSH host key with ssh-keyscan." >&2
+            if [ -s "$keyscan_error_file" ]; then
+              print_redacted_ssh_diagnostics "$keyscan_error_file" >&2
+            fi
+            exit 1
+          fi
+
+          ssh_target="$EC2_USER@$EC2_HOST"
+          ssh_options=(
             -i "$key_file" \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$known_hosts_file" \
-            "$EC2_USER@$EC2_HOST" 'bash -se' <<'REMOTE'
+            -o UserKnownHostsFile="$known_hosts_file"
+            -o ConnectTimeout=15
+          )
+
+          report_ssh_failure() {
+            if grep -Eqi \
+              'permission denied|authentication failed|no more authentication methods|no supported authentication methods' \
+              "$ssh_error_file"; then
+              echo "SSH authentication failed. Verify EC2_USER and that EC2_SSH_KEY is authorized on EC2." >&2
+            else
+              echo "$1" >&2
+            fi
+
+            if [ -s "$ssh_error_file" ]; then
+              print_redacted_ssh_diagnostics "$ssh_error_file" >&2
+            fi
+          }
+
+          echo "Stage: Establish SSH connection"
+          if timeout 30s ssh "${ssh_options[@]}" "$ssh_target" true \
+            2> "$ssh_error_file"; then
+            :
+          else
+            ssh_status=$?
+            report_ssh_failure "Could not establish an SSH connection to EC2 (SSH exit code: $ssh_status)."
+            exit "$ssh_status"
+          fi
+
+          echo "Stage: Execute remote deployment"
+          if timeout 30m ssh "${ssh_options[@]}" "$ssh_target" 'bash -se' \
+            2> "$ssh_error_file" <<'REMOTE'
           set -Eeuo pipefail
 
           DEPLOY_DIR="/home/ubuntu/Website-SERN-stack"
@@ -139,3 +231,12 @@ jobs:
           echo "Deployment failed: bookstore-backend did not reach the online state." >&2
           exit 1
           REMOTE
+          then
+            if [ -s "$ssh_error_file" ]; then
+              print_redacted_ssh_diagnostics "$ssh_error_file" >&2
+            fi
+          else
+            ssh_status=$?
+            report_ssh_failure "Remote deployment failed (SSH exit code: $ssh_status)."
+            exit "$ssh_status"
+          fi
