@@ -1,0 +1,141 @@
+name: Deploy to AWS EC2
+
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy frontend and backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Deploy to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          set -Eeuo pipefail
+
+          : "${EC2_HOST:?EC2_HOST secret is required}"
+          : "${EC2_USER:?EC2_USER secret is required}"
+          : "${EC2_SSH_KEY:?EC2_SSH_KEY secret is required}"
+
+          key_file="$RUNNER_TEMP/ec2_deploy_key"
+          known_hosts_file="$RUNNER_TEMP/ec2_known_hosts"
+          umask 077
+          printf '%s\n' "$EC2_SSH_KEY" > "$key_file"
+
+          ssh-keyscan -H "$EC2_HOST" > "$known_hosts_file"
+          if [ ! -s "$known_hosts_file" ]; then
+            echo "Could not retrieve the EC2 SSH host key." >&2
+            exit 1
+          fi
+
+          ssh \
+            -i "$key_file" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known_hosts_file" \
+            "$EC2_USER@$EC2_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+
+          DEPLOY_DIR="/home/ubuntu/Website-SERN-stack"
+          cd "$DEPLOY_DIR"
+
+          if [ "$(git branch --show-current)" != "dev" ]; then
+            echo "Deployment aborted: the EC2 checkout is not on branch dev." >&2
+            exit 1
+          fi
+
+          if [ ! -f server/.env ]; then
+            echo "Deployment aborted: server/.env is missing; it will not be created." >&2
+            exit 1
+          fi
+
+          if git ls-files --error-unmatch -- server/.env >/dev/null 2>&1; then
+            echo "Deployment aborted: server/.env is tracked by this checkout." >&2
+            exit 1
+          fi
+
+          git fetch origin dev
+          remote_env_path="$(git ls-tree -r --name-only FETCH_HEAD -- server/.env)"
+          if [ -n "$remote_env_path" ]; then
+            echo "Deployment aborted: origin/dev tracks server/.env; refusing to overwrite it." >&2
+            exit 1
+          fi
+
+          git merge --ff-only FETCH_HEAD
+
+          if [ ! -f server/.env ]; then
+            echo "Deployment aborted: server/.env is missing after updating source." >&2
+            exit 1
+          fi
+
+          cd "$DEPLOY_DIR/client"
+          npm ci
+          npm run build
+
+          cd "$DEPLOY_DIR/server"
+          npm ci
+
+          if ! command -v pm2 >/dev/null 2>&1; then
+            echo "Deployment failed: PM2 is not installed or is not on PATH." >&2
+            exit 1
+          fi
+
+          process_exists="$(pm2 jlist | node -e '
+            let input = "";
+            process.stdin.on("data", (chunk) => { input += chunk; });
+            process.stdin.on("end", () => {
+              const processes = JSON.parse(input);
+              process.stdout.write(
+                processes.some((item) => item.name === "bookstore-backend") ? "yes" : "no",
+              );
+            });
+          ')"
+
+          if [ "$process_exists" = "yes" ]; then
+            pm2 restart bookstore-backend
+          else
+            pm2 start server.js --name bookstore-backend
+          fi
+
+          for attempt in {1..10}; do
+            process_status="$(pm2 jlist | node -e '
+              let input = "";
+              process.stdin.on("data", (chunk) => { input += chunk; });
+              process.stdin.on("end", () => {
+                const processes = JSON.parse(input).filter(
+                  (item) => item.name === "bookstore-backend",
+                );
+                const online = processes.length > 0
+                  && processes.every((item) => item.pm2_env.status === "online");
+                process.stdout.write(online ? "online" : "not-online");
+              });
+            ')"
+
+            if [ "$process_status" = "online" ]; then
+              echo "Deployment completed; bookstore-backend is online."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "Deployment failed: bookstore-backend did not reach the online state." >&2
+          exit 1
+          REMOTE
