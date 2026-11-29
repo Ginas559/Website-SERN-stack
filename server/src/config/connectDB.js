@@ -1,4 +1,7 @@
 const sql = require("mssql");
+const { readFileSync } = require("node:fs");
+
+const caCertificatePath = process.env.DB_CA_CERT_PATH;
 
 const dbConfig = {
     user: process.env.DB_USER,
@@ -9,6 +12,9 @@ const dbConfig = {
     options: {
         encrypt: process.env.DB_ENCRYPT === "true",
         trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== "false",
+        ...(caCertificatePath
+            ? { cryptoCredentialsDetails: { ca: readFileSync(caCertificatePath) } }
+            : {}),
     },
 };
 

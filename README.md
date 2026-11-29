@@ -39,6 +39,11 @@ Tạo database `BookStore` trong SQL Server. Sau đó tạo `server/.env` từ
 [`server/.env.example`](server/.env.example), điền thông tin SQL Server,
 `ACCESS_TOKEN_SECRET` và `REFRESH_TOKEN_SECRET`.
 
+Khi kết nối AWS RDS qua TLS, đặt `DB_ENCRYPT=true`,
+`DB_TRUST_SERVER_CERTIFICATE=false` và `DB_CA_CERT_PATH` trỏ đến file AWS RDS
+Global CA Bundle trên máy chạy backend. Để trống `DB_CA_CERT_PATH` ở môi trường
+không cần CA tùy chỉnh; không bật `DB_TRUST_SERVER_CERTIFICATE` trong production.
+
 Không chạy trực tiếp từng file SQL. Migration được quản lý bằng:
 
 ```text
