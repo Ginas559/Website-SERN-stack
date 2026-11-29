@@ -60,3 +60,12 @@ BEGIN
     EXEC(N'CREATE UNIQUE NONCLUSTERED INDEX UX_discounts_code ON dbo.discounts(code) WHERE isDelete = 0 AND code IS NOT NULL;');
 END;
 
+IF OBJECT_ID(N'dbo.orders', N'U') IS NOT NULL
+    AND COL_LENGTH(N'dbo.orders', N'discount') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_orders_discounts')
+BEGIN
+    ALTER TABLE dbo.orders
+        ADD CONSTRAINT FK_orders_discounts
+        FOREIGN KEY (discount) REFERENCES dbo.discounts(id) ON DELETE SET NULL;
+END;
+
