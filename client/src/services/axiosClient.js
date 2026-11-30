@@ -101,6 +101,15 @@ axiosClient.interceptors.response.use(
       return Promise.reject(rejectionError)
     }
 
+    if (status === 403 && error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+      clearStoredAuth()
+      dispatchAuthEvent('sern:session-expired', { message: baseMessage })
+      const rejectionError = new Error(formattedMessage)
+      rejectionError.status = status
+      rejectionError.response = error.response
+      return Promise.reject(rejectionError)
+    }
+
     if (status === 401 && isProtectedTokenFailure(error, baseMessage)) {
       const originalRequest = error.config
       if (originalRequest && !originalRequest._retry) {
