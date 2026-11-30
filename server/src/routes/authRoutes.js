@@ -3,7 +3,13 @@ const { body } = require("express-validator");
 const controller = require("../controllers/authController");
 const validate = require("../middleware/validateMiddleware");
 const { protect } = require("../middleware/authMiddleware");
-const { loginRateLimiter, refreshRateLimiter } = require("../middleware/rateLimitMiddleware");
+const {
+    loginRateLimiter,
+    refreshRateLimiter,
+    registrationRateLimiter,
+    emailOtpRateLimiter,
+    emailOtpResendRateLimiter
+} = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
 const passwordRule = (field = "password") => body(field).isLength({ min: 8 }).withMessage("Mật khẩu phải có ít nhất 8 ký tự.")
@@ -20,7 +26,14 @@ router.post("/register", [
     passwordRule(),
     body("confirmPassword").custom((value, { req }) => value === req.body.password)
         .withMessage("Mật khẩu xác nhận không khớp."),
-], validate, controller.register);
+], validate, registrationRateLimiter, controller.register);
+router.post("/verify-email", [
+    body("email").trim().isEmail().withMessage("Email không hợp lệ."),
+    body("otp").trim().matches(/^\d{6}$/).withMessage("Mã OTP phải gồm 6 chữ số."),
+], validate, emailOtpRateLimiter, controller.verifyEmail);
+router.post("/resend-otp", [
+    body("email").trim().isEmail().withMessage("Email không hợp lệ."),
+], validate, emailOtpResendRateLimiter, controller.resendEmailOtp);
 router.post("/login", [body("email").trim().isEmail().withMessage("Email không hợp lệ."), body("password").notEmpty().withMessage("Vui lòng nhập mật khẩu.")], validate, loginRateLimiter, controller.login);
 router.post("/refresh", refreshRateLimiter, controller.refresh);
 router.post("/logout", controller.logout);

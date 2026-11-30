@@ -56,4 +56,29 @@ const refreshRateLimiter = createRateLimiter({
     windowMs: process.env.AUTH_REFRESH_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000
 });
 
-module.exports = { createRateLimiter, loginRateLimiter, refreshRateLimiter };
+const registrationRateLimiter = createRateLimiter({
+    name: "registration",
+    maxRequests: 5,
+    windowMs: 15 * 60 * 1000
+});
+
+const emailOtpRateLimiter = createRateLimiter({
+    name: "email-otp",
+    maxRequests: 15,
+    windowMs: 15 * 60 * 1000
+});
+
+const emailOtpResendRateLimiter = createRateLimiter({
+    name: "email-otp-resend",
+    maxRequests: 5,
+    windowMs: 60 * 60 * 1000
+});
+
+module.exports = {
+    createRateLimiter,
+    loginRateLimiter,
+    refreshRateLimiter,
+    registrationRateLimiter,
+    emailOtpRateLimiter,
+    emailOtpResendRateLimiter
+};

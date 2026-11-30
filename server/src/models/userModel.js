@@ -55,6 +55,158 @@ async function create({ id, username, fullName, email, phone, address, passwordH
     return result.recordset[0];
 }
 
+async function createPendingUserWithEmailOtp({ id, username, fullName, email, phone, address, passwordHash, otpHash, expiresAt }) {
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+
+    try {
+        const userResult = await new sql.Request(transaction)
+            .input("id", sql.Char(36), id)
+            .input("username", sql.NVarChar(255), username)
+            .input("fullName", sql.NVarChar(255), fullName)
+            .input("email", sql.NVarChar(255), email)
+            .input("phone", sql.NVarChar(255), phone)
+            .input("address", sql.NVarChar(255), address)
+            .input("password", sql.VarChar(255), passwordHash)
+            .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password])
+                    OUTPUT ${insertedPublicColumns}
+                    VALUES (@id, @username, @fullName, @email, @phone, @address, @password)`);
+
+        await new sql.Request(transaction)
+            .input("userId", sql.Char(36), id)
+            .input("otpHash", sql.Binary(32), otpHash)
+            .input("expiresAt", sql.DateTime2, expiresAt)
+            .query(`INSERT INTO dbo.EmailVerificationOtps (UserId, OtpHash, ExpiresAt)
+                    VALUES (@userId, @otpHash, @expiresAt)`);
+
+        await transaction.commit();
+        return userResult.recordset[0];
+    } catch (error) {
+        await transaction.rollback();
+        throw error;
+    }
+}
+
+async function findEmailVerificationOtp(userId) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .query(`SELECT OtpHash, ExpiresAt, FailedAttempts, LockedUntil, UsedAt,
+                       CASE WHEN ExpiresAt <= SYSUTCDATETIME() THEN 1 ELSE 0 END AS IsExpired,
+                       CASE WHEN LockedUntil > SYSUTCDATETIME() THEN 1 ELSE 0 END AS IsLocked
+                FROM dbo.EmailVerificationOtps
+                WHERE UserId = @userId`);
+    return result.recordset[0] || null;
+}
+
+async function clearExpiredEmailOtpLock(userId) {
+    const pool = await connectDB();
+    await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .query(`UPDATE dbo.EmailVerificationOtps
+                SET FailedAttempts = 0, LockedUntil = NULL
+                WHERE UserId = @userId
+                  AND LockedUntil IS NOT NULL
+                  AND LockedUntil <= SYSUTCDATETIME()
+                  AND UsedAt IS NULL`);
+}
+
+async function recordIncorrectEmailOtpAttempt(userId, otpHash) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .input("otpHash", sql.Binary(32), otpHash)
+        .query(`UPDATE dbo.EmailVerificationOtps
+                SET FailedAttempts = FailedAttempts + 1,
+                    LockedUntil = CASE
+                        WHEN FailedAttempts >= 4 THEN DATEADD(HOUR, 1, SYSUTCDATETIME())
+                        ELSE NULL
+                    END
+                OUTPUT INSERTED.FailedAttempts, INSERTED.LockedUntil, INSERTED.ExpiresAt
+                WHERE UserId = @userId
+                  AND OtpHash = @otpHash
+                  AND ExpiresAt > SYSUTCDATETIME()
+                  AND UsedAt IS NULL
+                  AND FailedAttempts < 5
+                  AND (LockedUntil IS NULL OR LockedUntil <= SYSUTCDATETIME())`);
+    return result.recordset[0] || null;
+}
+
+async function replaceExpiredEmailOtp(userId, currentOtpHash, newOtpHash, expiresAt) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .input("currentOtpHash", sql.Binary(32), currentOtpHash)
+        .input("newOtpHash", sql.Binary(32), newOtpHash)
+        .input("expiresAt", sql.DateTime2, expiresAt)
+        .query(`UPDATE otp
+                SET OtpHash = @newOtpHash,
+                    ExpiresAt = @expiresAt,
+                    FailedAttempts = 0,
+                    LockedUntil = CASE
+                        WHEN LockedUntil > SYSUTCDATETIME() THEN LockedUntil
+                        ELSE NULL
+                    END,
+                    UsedAt = NULL,
+                    CreatedAt = SYSUTCDATETIME()
+                FROM dbo.EmailVerificationOtps AS otp
+                INNER JOIN dbo.Users AS users ON users.id = otp.UserId
+                WHERE otp.UserId = @userId
+                  AND otp.OtpHash = @currentOtpHash
+                  AND otp.ExpiresAt <= SYSUTCDATETIME()
+                  AND otp.UsedAt IS NULL
+                  AND users.isVerified = 0
+                  AND users.isDelete = 0`);
+    return result.rowsAffected[0] === 1;
+}
+
+async function consumeEmailOtpAndVerifyUser(userId, otpHash) {
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+
+    try {
+        const consumed = await new sql.Request(transaction)
+            .input("userId", sql.Char(36), userId)
+            .input("otpHash", sql.Binary(32), otpHash)
+            .query(`UPDATE otp
+                    SET UsedAt = SYSUTCDATETIME()
+                    OUTPUT INSERTED.UserId
+                    FROM dbo.EmailVerificationOtps AS otp
+                    INNER JOIN dbo.Users AS users ON users.id = otp.UserId
+                    WHERE otp.UserId = @userId
+                      AND otp.OtpHash = @otpHash
+                      AND otp.ExpiresAt > SYSUTCDATETIME()
+                      AND otp.UsedAt IS NULL
+                      AND (otp.LockedUntil IS NULL OR otp.LockedUntil <= SYSUTCDATETIME())
+                      AND users.isVerified = 0
+                      AND users.isDelete = 0`);
+
+        if (!consumed.recordset[0]) {
+            await transaction.rollback();
+            return false;
+        }
+
+        const verified = await new sql.Request(transaction)
+            .input("userId", sql.Char(36), userId)
+            .query(`UPDATE dbo.Users
+                    SET isVerified = 1
+                    WHERE id = @userId AND isVerified = 0 AND isDelete = 0`);
+
+        if (verified.rowsAffected[0] !== 1) {
+            await transaction.rollback();
+            return false;
+        }
+
+        await transaction.commit();
+        return true;
+    } catch (error) {
+        await transaction.rollback();
+        throw error;
+    }
+}
+
 async function saveRefreshToken(userId, tokenId, expiresAt) {
     const pool = await connectDB();
     await pool.request()    .input("userId", sql.Char(36), userId).input("tokenId", sql.VarChar(36), tokenId)
@@ -69,7 +221,15 @@ async function rotateRefreshToken(tokenId, newTokenId, expiresAt) {
     try {
         const request = new sql.Request(transaction);
         const result = await request.input("tokenId", sql.VarChar(36), tokenId)
-            .query("UPDATE dbo.RefreshTokens SET RevokedAt = SYSUTCDATETIME() OUTPUT INSERTED.UserId WHERE TokenId = @tokenId AND RevokedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()");
+            .query(`UPDATE refreshToken
+                    SET RevokedAt = SYSUTCDATETIME()
+                    OUTPUT INSERTED.UserId
+                    FROM dbo.RefreshTokens AS refreshToken
+                    INNER JOIN dbo.Users AS users ON users.id = refreshToken.UserId
+                    WHERE refreshToken.TokenId = @tokenId
+                      AND refreshToken.RevokedAt IS NULL
+                      AND refreshToken.ExpiresAt > SYSUTCDATETIME()
+                      AND users.isVerified = 1`);
         if (!result.recordset[0]) {
             await transaction.rollback();
             return null;
@@ -339,6 +499,12 @@ module.exports = {
     findById,
     findPasswordById,
     create,
+    createPendingUserWithEmailOtp,
+    findEmailVerificationOtp,
+    clearExpiredEmailOtpLock,
+    recordIncorrectEmailOtpAttempt,
+    replaceExpiredEmailOtp,
+    consumeEmailOtpAndVerifyUser,
     saveRefreshToken,
     rotateRefreshToken,
     revokeRefreshToken,
