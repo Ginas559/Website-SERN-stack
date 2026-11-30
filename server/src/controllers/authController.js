@@ -8,6 +8,8 @@ function sendAuthResponse(res, result) {
 }
 
 async function register(req, res) { res.status(201).json(await authService.register(req.body)); }
+async function verifyEmail(req, res) { res.json(await authService.verifyEmail(req.body.email, req.body.otp)); }
+async function resendEmailOtp(req, res) { res.json(await authService.resendEmailOtp(req.body.email)); }
 async function login(req, res) { sendAuthResponse(res, await authService.login(req.body)); }
 async function refresh(req, res) { sendAuthResponse(res, await authService.refresh(req.cookies.refreshToken)); }
 async function logout(req, res) {
@@ -24,4 +26,4 @@ async function changePassword(req, res) {
     res.json(await authService.changePassword(req.user.id, req.body.currentPassword, req.body.newPassword));
 }
 
-module.exports = { register, login, refresh, logout, forgotPassword, resetPassword, changePassword };
+module.exports = { register, verifyEmail, resendEmailOtp, login, refresh, logout, forgotPassword, resetPassword, changePassword };

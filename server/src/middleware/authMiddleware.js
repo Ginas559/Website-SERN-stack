@@ -33,6 +33,11 @@ async function protect(req, res, next) {
         const reason = currentUser.blockReason ? ` ${currentUser.blockReason}.` : "";
         return next(new AppError(`Tài khoản của bạn đã bị khóa.${reason}`, 403));
     }
+    if (Number(currentUser.isVerified) !== 1) {
+        return next(new AppError("Vui lòng xác minh email trước khi tiếp tục.", 403, undefined, {
+            code: "EMAIL_NOT_VERIFIED"
+        }));
+    }
     req.user = {
         ...tokenUser,
         role: currentUser.role
@@ -46,7 +51,7 @@ async function optionalAuth(req, res, next) {
     try {
         const tokenUser = verifyAccessToken(header.slice(7));
         const currentUser = await userModel.findStatusById(tokenUser.id);
-        if (!currentUser || currentUser.isDelete === 1) {
+        if (!currentUser || currentUser.isDelete === 1 || Number(currentUser.isVerified) !== 1) {
             req.user = null;
             return next();
         }
