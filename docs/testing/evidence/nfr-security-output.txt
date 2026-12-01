@@ -1,0 +1,41 @@
+
+> server@1.0.0 test:nfr
+> node --test test/nfr/*.test.js
+
+◇ injected env (0) from .env
+▶ NFR Security: Auth, RBAC, Payload Limit & Integrity
+  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (36.4631ms)
+  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (8.0405ms)
+{
+  method: 'POST',
+  path: '/api/auth/login',
+  statusCode: 413,
+  error: PayloadTooLargeError: request entity too large
+      at readStream (Website-SERN-stack\server\node_modules\raw-body\index.js:163:17)
+      at getRawBody (Website-SERN-stack\server\node_modules\raw-body\index.js:116:12)
+      at read (Website-SERN-stack\server\node_modules\body-parser\lib\read.js:134:3)
+      at jsonParser (Website-SERN-stack\server\node_modules\body-parser\lib\types\json.js:60:5)
+      at Layer.handleRequest (Website-SERN-stack\server\node_modules\router\lib\layer.js:152:17)
+      at trimPrefix (Website-SERN-stack\server\node_modules\router\index.js:342:13)
+      at Website-SERN-stack\server\node_modules\router\index.js:297:9
+      at processParams (Website-SERN-stack\server\node_modules\router\index.js:582:12)
+      at next (Website-SERN-stack\server\node_modules\router\index.js:291:5)
+      at cors (Website-SERN-stack\server\node_modules\cors\lib\index.js:188:7) {
+    expected: 15393,
+    length: 15393,
+    limit: 10240,
+    type: 'entity.too.large'
+  }
+}
+  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (7.1189ms)
+  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (1.4163ms)
+  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (0.7447ms)
+✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (54.8929ms)
+ℹ tests 5
+ℹ suites 1
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1812.6295

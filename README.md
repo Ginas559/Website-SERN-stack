@@ -101,20 +101,20 @@ cd client
 npm run dev
 ```
 
-Frontend: `http://localhost:5173/`  
+Frontend: `http://localhost:5173/`
 Health check: `GET http://localhost:3000/api/health`
 
 ## Authentication API
 
-| Method | Endpoint | Mục đích |
-| --- | --- | --- |
-| POST | `/api/auth/register` | Đăng ký Customer và hash password |
-| POST | `/api/auth/login` | Nhận access token và HttpOnly refresh cookie |
-| POST | `/api/auth/refresh` | Rotation refresh token |
-| POST | `/api/auth/logout` | Thu hồi refresh token và xóa cookie |
-| POST | `/api/auth/forgot-password` | Tạo reset token có thời hạn |
-| POST | `/api/auth/reset-password` | Đổi password bằng reset token |
-| POST | `/api/auth/change-password` | Đổi password khi đã đăng nhập |
+| Method | Endpoint                      | Mục đích                                    |
+| ------ | ----------------------------- | ---------------------------------------------- |
+| POST   | `/api/auth/register`        | Đăng ký Customer và hash password          |
+| POST   | `/api/auth/login`           | Nhận access token và HttpOnly refresh cookie |
+| POST   | `/api/auth/refresh`         | Rotation refresh token                         |
+| POST   | `/api/auth/logout`          | Thu hồi refresh token và xóa cookie         |
+| POST   | `/api/auth/forgot-password` | Tạo reset token có thời hạn                |
+| POST   | `/api/auth/reset-password`  | Đổi password bằng reset token               |
+| POST   | `/api/auth/change-password` | Đổi password khi đã đăng nhập           |
 
 Payload cho các luồng mật khẩu:
 
@@ -136,3 +136,42 @@ UPDATE dbo.Users SET isAdmin = 1 WHERE email = 'admin@example.com';
 `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` và `CLIENT_URL` trong `server/.env`.
 Không chạy migration tự động khi khởi động ứng dụng; sau khi kiểm tra trạng thái,
 chạy `npm run migration:run` thủ công.
+
+## Kiểm thử & Đảm bảo chất lượng
+
+Dự án triển khai kiểm thử tự động theo **5 tầng** (`Unit`, `Integration`, `API`, `UI/Component`, `NFR Security`) kết hợp kiểm thử thủ công bổ sung, chạy độc lập không cần kết nối SQL Server qua cơ chế stub/mock và tự động hóa trên **GitHub Actions** (`.github/workflows/ci.yml`).
+
+### Công nghệ kiểm thử
+
+- **Backend**: Node.js built-in test runner (`node --test`), `supertest` (API & Security HTTP test), `c8` (đo coverage), `eslint`.
+- **Frontend**: `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom`, `@vitest/coverage-v8` (đo coverage), `eslint`.
+
+### Chạy kiểm thử Backend (`server/`)
+
+```bash
+cd server
+npm test
+npm run test:unit
+npm run test:integration
+npm run test:api
+npm run test:nfr
+npm run test:coverage
+npm run lint
+```
+
+### Chạy kiểm thử Frontend (`client/`)
+
+```bash
+cd client
+npm test
+npm run test:coverage
+npm run lint
+npm run build
+```
+
+### Tài liệu & Bằng chứng kiểm thử (`docs/testing/`)
+
+- [Kế hoạch kiểm thử (`test-plan.md`)](docs/testing/test-plan.md)
+- [Bộ Test Case &amp; Ma trận truy vết AC (`test-cases.md`)](docs/testing/test-cases.md)
+- [Danh sách lỗi &amp; Vòng đời xử lý (`defect-log.md`)](docs/testing/defect-log.md)
+- [Bằng chứng thực thi &amp; Coverage (`execution-evidence.md`)](docs/testing/execution-evidence.md)
