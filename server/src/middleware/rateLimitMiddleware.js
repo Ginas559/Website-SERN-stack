@@ -74,11 +74,4 @@ const emailOtpResendRateLimiter = createRateLimiter({
     windowMs: 60 * 60 * 1000
 });
 
-module.exports = {
-    createRateLimiter,
-    loginRateLimiter,
-    refreshRateLimiter,
-    registrationRateLimiter,
-    emailOtpRateLimiter,
-    emailOtpResendRateLimiter
-};
+module.exports = { createRateLimiter, loginRateLimiter, refreshRateLimiter, registrationRateLimiter, emailOtpRateLimiter, emailOtpResendRateLimiter };
