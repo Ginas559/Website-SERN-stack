@@ -90,7 +90,6 @@ async function request(path, options = {}) {
   const data = response.status === 204 ? null : await response.json()
   if (!response.ok) {
     const error = new Error(data?.message || 'Đã xảy ra lỗi.')
-    error.status = response.status
     error.data = data
     throw error
   }
@@ -230,6 +229,12 @@ function App() {
     if (nextMode !== 'verify') {
       setForm((current) => ({ ...current, otp: '' }))
     }
+  }
+
+  function applyOtpErrorState(requestError) {
+    if (requestError.data?.expiresAt) setVerificationExpiresAt(requestError.data.expiresAt)
+    if (requestError.data?.lockedUntil) setVerificationLockedUntil(requestError.data.lockedUntil)
+    if (requestError.data?.otpExpired) setVerificationExpiresAt(new Date(0).toISOString())
   }
 
   const debouncedApplyFilters = useMemo(
@@ -512,7 +517,9 @@ function App() {
     } catch (submitError) {
       if (mode === 'register' && submitError.data?.accountCreated) {
         setVerificationEmail(submitError.data.email || form.email.trim())
-        setVerificationExpiresAt(submitError.data.expiresAt || null)
+        setVerificationExpiresAt(submitError.data.otpExpired
+          ? new Date(0).toISOString()
+          : submitError.data.expiresAt || null)
         setClockNow(Date.now())
         setForm((current) => ({ ...current, password: '', confirmPassword: '', otp: '' }))
         setMode('verify')
@@ -526,11 +533,7 @@ function App() {
         setMode('verify')
         setMessage(submitError.message)
       } else {
-        if (mode === 'verify') {
-          if (submitError.data?.expiresAt) setVerificationExpiresAt(submitError.data.expiresAt)
-          if (submitError.data?.lockedUntil) setVerificationLockedUntil(submitError.data.lockedUntil)
-          if (submitError.data?.otpExpired) setVerificationExpiresAt(new Date(0).toISOString())
-        }
+        if (mode === 'verify') applyOtpErrorState(submitError)
         setError(submitError.message)
       }
     } finally {
@@ -551,9 +554,7 @@ function App() {
       if (data.expiresAt) setVerificationExpiresAt(data.expiresAt)
       setMessage(data.message)
     } catch (resendError) {
-      if (resendError.data?.expiresAt) setVerificationExpiresAt(resendError.data.expiresAt)
-      if (resendError.data?.lockedUntil) setVerificationLockedUntil(resendError.data.lockedUntil)
-      if (resendError.data?.otpExpired) setVerificationExpiresAt(new Date(0).toISOString())
+      applyOtpErrorState(resendError)
       setError(resendError.message)
     } finally {
       setResendingOtp(false)

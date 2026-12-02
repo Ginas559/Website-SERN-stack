@@ -28,6 +28,58 @@ function emailOtpExpiresAt() {
     return new Date(Date.now() + EMAIL_OTP_LIFETIME_MS);
 }
 
+function createEmailOtp(userId, previousOtpHash) {
+    let otp;
+    let otpHash;
+    do {
+        otp = generateEmailOtp();
+        otpHash = emailOtpHash(userId, otp);
+    } while (previousOtpHash && matchesEmailOtp(previousOtpHash, otpHash));
+
+    return { otp, otpHash, expiresAt: emailOtpExpiresAt() };
+}
+
+function emailOtpLockedError(otp, attemptsRemaining) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((otp.LockedUntil.getTime() - Date.now()) / 1000));
+    const details = {
+        ...(attemptsRemaining === undefined ? {} : { attemptsRemaining }),
+        lockedUntil: otp.LockedUntil,
+        retryAfterSeconds,
+        expiresAt: otp.ExpiresAt
+    };
+    return new AppError("Bạn đã nhập sai OTP quá số lần cho phép. Vui lòng thử lại sau.", 429, undefined, {
+        code: "EMAIL_OTP_LOCKED",
+        details
+    });
+}
+
+async function sendEmailOtpOrInvalidateOnFailure({ email, userId, otp, otpHash, accountCreated = false }) {
+    try {
+        await sendEmailVerificationOtp(email, otp);
+    } catch {
+        const otpInvalidated = await userModel.expireEmailOtpIfMatches(userId, otpHash);
+        let message;
+        if (accountCreated && otpInvalidated) {
+            message = "Tài khoản đã được tạo nhưng email OTP chưa gửi được. Bạn có thể yêu cầu gửi mã mới ngay.";
+        } else if (accountCreated) {
+            message = "Tài khoản đã được tạo nhưng email OTP chưa gửi được. Hãy thử yêu cầu gửi lại mã.";
+        } else if (otpInvalidated) {
+            message = "Không gửi được email OTP mới. Mã chưa gửi đã được vô hiệu hóa; bạn có thể yêu cầu gửi lại ngay.";
+        } else {
+            message = "Không gửi được email OTP mới. Hãy thử yêu cầu gửi lại mã.";
+        }
+
+        throw new AppError(message, 503, undefined, {
+            code: "OTP_EMAIL_DELIVERY_FAILED",
+            exposeMessage: true,
+            details: {
+                ...(accountCreated ? { accountCreated: true } : {}),
+                ...(otpInvalidated ? { otpExpired: true } : {})
+            }
+        });
+    }
+}
+
 function throwEmailOtpStateError(user, otp) {
     if (Number(user.isVerified) === 1 || otp?.UsedAt) {
         throw new AppError("Email đã được xác minh hoặc mã OTP đã được sử dụng.", 409, undefined, {
@@ -40,11 +92,7 @@ function throwEmailOtpStateError(user, otp) {
         });
     }
     if (Number(otp.IsLocked) === 1) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((otp.LockedUntil.getTime() - Date.now()) / 1000));
-        throw new AppError("Bạn đã nhập sai OTP quá số lần cho phép. Vui lòng thử lại sau.", 429, undefined, {
-            code: "EMAIL_OTP_LOCKED",
-            details: { lockedUntil: otp.LockedUntil, retryAfterSeconds, expiresAt: otp.ExpiresAt }
-        });
+        throw emailOtpLockedError(otp);
     }
     if (Number(otp.IsExpired) === 1) {
         throw new AppError("Mã OTP đã hết hạn. Bạn có thể yêu cầu gửi mã mới.", 410, undefined, {
@@ -88,9 +136,7 @@ async function register({ username, fullName, email, phone, address, password })
     }
 
     const id = uuidv4();
-    const otp = generateEmailOtp();
-    const otpHash = emailOtpHash(id, otp);
-    const expiresAt = emailOtpExpiresAt();
+    const { otp, otpHash, expiresAt } = createEmailOtp(id);
     let createdUser;
     try {
         createdUser = await userModel.createPendingUserWithEmailOtp({
@@ -117,15 +163,7 @@ async function register({ username, fullName, email, phone, address, password })
         throw error;
     }
 
-    try {
-        await sendEmailVerificationOtp(email, otp);
-    } catch {
-        throw new AppError("Tài khoản đã được tạo nhưng email OTP chưa gửi được. Hãy yêu cầu gửi mã mới sau khi OTP hiện tại hết hạn.", 503, undefined, {
-            code: "OTP_EMAIL_DELIVERY_FAILED",
-            exposeMessage: true,
-            details: { accountCreated: true, expiresAt }
-        });
-    }
+    await sendEmailOtpOrInvalidateOnFailure({ email, userId: id, otp, otpHash, accountCreated: true });
 
     return {
         status: "pending_verification",
@@ -159,16 +197,7 @@ async function verifyEmail(email, otpValue) {
         const attempt = await userModel.recordIncorrectEmailOtpAttempt(user.id, otp.OtpHash);
         if (attempt) {
             if (Number(attempt.FailedAttempts) >= EMAIL_OTP_MAX_ATTEMPTS) {
-                const retryAfterSeconds = Math.max(1, Math.ceil((attempt.LockedUntil.getTime() - Date.now()) / 1000));
-                throw new AppError("Bạn đã nhập sai OTP quá số lần cho phép. Vui lòng thử lại sau.", 429, undefined, {
-                    code: "EMAIL_OTP_LOCKED",
-                    details: {
-                        attemptsRemaining: 0,
-                        lockedUntil: attempt.LockedUntil,
-                        retryAfterSeconds,
-                        expiresAt: attempt.ExpiresAt
-                    }
-                });
+                throw emailOtpLockedError(attempt, 0);
             }
             throw invalidEmailOtpError(attempt);
         }
@@ -220,14 +249,7 @@ async function resendEmailOtp(email) {
         };
     }
 
-    let otp = generateEmailOtp();
-    let otpHash = emailOtpHash(user.id, otp);
-    while (matchesEmailOtp(currentOtp.OtpHash, otpHash)) {
-        otp = generateEmailOtp();
-        otpHash = emailOtpHash(user.id, otp);
-    }
-
-    const expiresAt = emailOtpExpiresAt();
+    const { otp, otpHash, expiresAt } = createEmailOtp(user.id, currentOtp.OtpHash);
     const replaced = await userModel.replaceExpiredEmailOtp(user.id, currentOtp.OtpHash, otpHash, expiresAt);
     if (!replaced) {
         const latestUser = await userModel.findByEmail(normalizedEmail);
@@ -247,15 +269,12 @@ async function resendEmailOtp(email) {
         });
     }
 
-    try {
-        await sendEmailVerificationOtp(normalizedEmail, otp);
-    } catch {
-        throw new AppError("Không gửi được email OTP mới. Mã hiện tại đã được tạo và chỉ có thể gửi lại sau khi hết hạn.", 503, undefined, {
-            code: "OTP_EMAIL_DELIVERY_FAILED",
-            exposeMessage: true,
-            details: { expiresAt }
-        });
-    }
+    await sendEmailOtpOrInvalidateOnFailure({
+        email: normalizedEmail,
+        userId: user.id,
+        otp,
+        otpHash
+    });
 
     return {
         status: "otp_sent",
@@ -339,14 +358,4 @@ async function changePassword(userId, currentPassword, newPassword) {
     return { message: "Đổi mật khẩu thành công. Vui lòng đăng nhập lại." };
 }
 
-module.exports = {
-    register,
-    verifyEmail,
-    resendEmailOtp,
-    login,
-    refresh,
-    logout,
-    requestPasswordReset,
-    resetPassword,
-    changePassword
-};
+module.exports = { register, verifyEmail, resendEmailOtp, login, refresh, logout, requestPasswordReset, resetPassword, changePassword };
