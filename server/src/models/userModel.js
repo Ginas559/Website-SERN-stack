@@ -112,6 +112,20 @@ async function clearExpiredEmailOtpLock(userId) {
                   AND UsedAt IS NULL`);
 }
 
+async function expireEmailOtpIfMatches(userId, otpHash) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .input("otpHash", sql.Binary(32), otpHash)
+        .query(`UPDATE dbo.EmailVerificationOtps
+                SET ExpiresAt = SYSUTCDATETIME()
+                WHERE UserId = @userId
+                  AND OtpHash = @otpHash
+                  AND ExpiresAt > SYSUTCDATETIME()
+                  AND UsedAt IS NULL`);
+    return result.rowsAffected[0] === 1;
+}
+
 async function recordIncorrectEmailOtpAttempt(userId, otpHash) {
     const pool = await connectDB();
     const result = await pool.request()
@@ -502,6 +516,7 @@ module.exports = {
     createPendingUserWithEmailOtp,
     findEmailVerificationOtp,
     clearExpiredEmailOtpLock,
+    expireEmailOtpIfMatches,
     recordIncorrectEmailOtpAttempt,
     replaceExpiredEmailOtp,
     consumeEmailOtpAndVerifyUser,
