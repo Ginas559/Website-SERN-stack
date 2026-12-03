@@ -195,7 +195,7 @@ jobs:
           npm install --no-audit --no-fund
 
           echo "Stage: Run database migrations"
-          npm run migrate:run
+          npm run migration:run
 
           echo "Stage: Validate PM2 installation"
           if ! command -v pm2 >/dev/null 2>&1; then
