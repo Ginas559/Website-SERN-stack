@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
-import { RefreshIcon, BookIcon } from './common/Icons'
-import AdminConfirmModal from './AdminConfirmModal'
+import { RefreshIcon } from './common/Icons'
+import IsbnLookupModal from './IsbnLookupModal'
 
 function AdminBookTable({
   books = [],
@@ -20,7 +20,7 @@ function AdminBookTable({
 }) {
   const [sortBy, setSortBy] = useState('id')
   const [sortOrder, setSortOrder] = useState('desc')
-  const [pendingStatusBook, setPendingStatusBook] = useState(null)
+  const [isbnLookupOpen, setIsbnLookupOpen] = useState(false)
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
@@ -87,7 +87,7 @@ function AdminBookTable({
           <input
             type="text"
             className="admin-search-input"
-            placeholder="Tìm theo tiêu đề, tác giả..."
+            placeholder="Tìm theo tiêu đề, tác giả hoặc ISBN..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -110,14 +110,19 @@ function AdminBookTable({
             <span>Xóa bộ lọc</span>
           </button>
         </div>
-        <button type="button" className="admin-btn-primary" onClick={onOpenCreate}>
-          + Thêm ấn phẩm mới
-        </button>
+        <div className="admin-action-buttons">
+          <button type="button" className="admin-btn-primary" onClick={onOpenCreate}>
+            + Thêm ấn phẩm mới
+          </button>
+          <button type="button" className="admin-btn-secondary" onClick={() => setIsbnLookupOpen(true)}>
+            Quét ISBN
+          </button>
+        </div>
       </div>
 
       <div className="admin-table-wrapper">
         {loading && sortedBooks.length > 0 && <div className="admin-table-loading-bar" />}
-        <table className="admin-table admin-book-table">
+        <table className="admin-table">
           <thead>
             <tr>
               <th
@@ -189,18 +194,32 @@ function AdminBookTable({
               sortedBooks.map((book) => {
                 const isHidden = Boolean(book.isDelete)
                 return (
-                  <tr key={book.id} className={isHidden ? 'admin-row-muted' : ''}>
+                  <tr
+                    key={book.id}
+                    className={`admin-book-row ${isHidden ? 'admin-row-muted' : ''}`}
+                    onClick={() => onOpenEdit(book)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onOpenEdit(book)
+                      }
+                    }}
+                    tabIndex="0"
+                    role="button"
+                    aria-label={`Xem chi tiết ${book.title}`}
+                  >
                     <td className="admin-col-id">#{book.id}</td>
                     <td>
                       <div className="admin-book-item">
                         {book.image ? (
                           <img src={book.image} alt={book.title} className="admin-book-thumb" />
                         ) : (
-                          <div className="admin-book-thumb-placeholder"><BookIcon size={24} /></div>
+                          <div className="admin-book-thumb-placeholder">📖</div>
                         )}
                         <div>
                           <div className="admin-book-title">{book.title}</div>
                           <div className="admin-book-author">{book.author}</div>
+                          <div className="admin-book-isbn">ISBN: {book.isbn || 'Chưa cập nhật'}</div>
                         </div>
                       </div>
                     </td>
@@ -234,14 +253,20 @@ function AdminBookTable({
                         <button
                           type="button"
                           className="admin-btn-action edit"
-                          onClick={() => onOpenEdit(book)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onOpenEdit(book)
+                          }}
                         >
                           Sửa
                         </button>
                         <button
                           type="button"
                           className={`admin-btn-action ${isHidden ? 'restore' : 'hide'}`}
-                           onClick={() => setPendingStatusBook(book)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onToggleStatus(book)
+                          }}
                         >
                           {isHidden ? 'Hiện' : 'Ẩn'}
                         </button>
@@ -283,14 +308,11 @@ function AdminBookTable({
           </div>
         )}
       </div>
-      <AdminConfirmModal
-        isOpen={Boolean(pendingStatusBook)}
-        title={pendingStatusBook?.isDelete ? 'Xác nhận khôi phục ấn phẩm' : 'Xác nhận ẩn ấn phẩm'}
-        message={pendingStatusBook?.isDelete ? `Bạn có muốn khôi phục “${pendingStatusBook?.title || 'ấn phẩm này'}” để hiển thị lại không?` : `Bạn có muốn ẩn “${pendingStatusBook?.title || 'ấn phẩm này'}” khỏi cửa hàng không?`}
-        confirmLabel={pendingStatusBook?.isDelete ? 'Xác nhận khôi phục' : 'Xác nhận ẩn'}
-        danger={!pendingStatusBook?.isDelete}
-        onCancel={() => setPendingStatusBook(null)}
-        onConfirm={() => { const book = pendingStatusBook; setPendingStatusBook(null); onToggleStatus(book) }}
+      <IsbnLookupModal
+        isOpen={isbnLookupOpen}
+        onClose={() => setIsbnLookupOpen(false)}
+        onSelectBook={onOpenEdit}
+        adminMode
       />
     </div>
   )

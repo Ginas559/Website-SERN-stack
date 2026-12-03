@@ -630,6 +630,12 @@ function OrderHistoryPage({
                                 return null
                               })()}
                             </div>
+                            <div className="order-item-book-metadata">
+                              {it.author && <span>Tác giả: {it.author}</span>}
+                              {it.book_isbn && <span>ISBN: {it.book_isbn}</span>}
+                              {it.book_publisher && <span>Nhà xuất bản: {it.book_publisher}</span>}
+                              {it.book_publication_year && <span>Năm xuất bản: {it.book_publication_year}</span>}
+                            </div>
                             {order.status === 3 && (() => {
                               const hasReviewed = reviewedBookIds.has(Number(bookId)) || Boolean(it.isReviewed)
                               return (

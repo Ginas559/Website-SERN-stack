@@ -2,9 +2,9 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
-const bookColumns = "id, title, author, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount, purchase_price";
-const publicBookColumns = "id, title, author, price, description, image, publication_date, quantity, discount";
-const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount, INSERTED.purchase_price";
+const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount, purchase_price";
+const publicBookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount";
+const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.isbn, INSERTED.publisher, INSERTED.publication_year, INSERTED.edition, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount, INSERTED.purchase_price";
 
 async function syncBookCategories(transaction, bookId, categoryIds) {
     if (!Array.isArray(categoryIds)) {
@@ -52,6 +52,10 @@ async function syncBookCategories(transaction, bookId, categoryIds) {
 async function create({
     title,
     author,
+    isbn,
+    publisher = null,
+    publication_year = null,
+    edition = null,
     price,
     description = null,
     image = null,
@@ -73,6 +77,10 @@ async function create({
         const result = await bookReq
             .input("title", sql.NVarChar(255), title)
             .input("author", sql.NVarChar(255), author)
+            .input("isbn", sql.VarChar(13), isbn)
+            .input("publisher", sql.NVarChar(255), publisher)
+            .input("publication_year", sql.SmallInt, publication_year)
+            .input("edition", sql.NVarChar(100), edition)
             .input("price", sql.Int, price)
             .input("description", sql.NVarChar(sql.MAX), description)
             .input("image", sql.VarChar(255), image)
@@ -81,9 +89,9 @@ async function create({
             .input("discount", sql.Int, discount)
             .input("purchase_price", sql.Int, purchase_price)
             .query(`INSERT INTO dbo.books 
-                    (title, author, price, description, image, publication_date, quantity, discount, purchase_price) 
+                    (title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount, purchase_price) 
                     OUTPUT ${insertedBookColumns} 
-                    VALUES (@title, @author, @price, @description, @image, @publication_date, @quantity, @discount, @purchase_price)`);
+                    VALUES (@title, @author, @isbn, @publisher, @publication_year, @edition, @price, @description, @image, @publication_date, @quantity, @discount, @purchase_price)`);
 
         const createdBook = result.recordset[0];
 
@@ -154,7 +162,7 @@ async function findAllWithColumns(columns, {
 
     if (search && search.trim()) {
         request.input("search", sql.NVarChar(255), `%${search.trim()}%`);
-        conditions.push("(b.title LIKE @search OR b.author LIKE @search)");
+        conditions.push("(b.title LIKE @search OR b.author LIKE @search OR b.isbn LIKE @search OR b.publisher LIKE @search)");
     }
 
     if (categoryId) {
@@ -281,6 +289,22 @@ async function update(id, fields = {}, categoryIds = null) {
         if (fields.author !== undefined) {
             bookReq.input("author", sql.NVarChar(255), fields.author);
             setClauses.push("author = @author");
+        }
+        if (fields.isbn !== undefined) {
+            bookReq.input("isbn", sql.VarChar(13), fields.isbn);
+            setClauses.push("isbn = @isbn");
+        }
+        if (fields.publisher !== undefined) {
+            bookReq.input("publisher", sql.NVarChar(255), fields.publisher);
+            setClauses.push("publisher = @publisher");
+        }
+        if (fields.publication_year !== undefined) {
+            bookReq.input("publication_year", sql.SmallInt, fields.publication_year);
+            setClauses.push("publication_year = @publication_year");
+        }
+        if (fields.edition !== undefined) {
+            bookReq.input("edition", sql.NVarChar(100), fields.edition);
+            setClauses.push("edition = @edition");
         }
         if (fields.price !== undefined) {
             bookReq.input("price", sql.Int, fields.price);
@@ -433,6 +457,15 @@ async function findRelatedBooks(bookId, categoryIds = [], limit = 4) {
     return result.recordset;
 }
 
+async function findByIsbn(isbn, { includeDeleted = false } = {}) {
+    const pool = await connectDB();
+    const condition = includeDeleted ? "" : " AND isDelete = 0";
+    const result = await pool.request()
+        .input("isbn", sql.VarChar(13), isbn)
+        .query(`SELECT TOP 1 ${bookColumns} FROM dbo.books WHERE isbn = @isbn${condition} ORDER BY isDelete ASC, id DESC`);
+    return result.recordset[0] || null;
+}
+
 async function deductStock(bookId, quantity, transaction = null) {
     const pool = await connectDB();
     const executor = transaction || pool;
@@ -477,6 +510,7 @@ module.exports = {
     create,
     findById,
     findByIdClient,
+    findByIsbn,
     findAll,
     findAllClient,
     update,

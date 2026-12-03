@@ -526,7 +526,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
             <span>Lượng Đơn Hàng Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
           </h3>
               <p className="chart-panel-subtitle">
-                Tổng trong kỳ: <strong style={{ color: '#fffaf1' }}>{periodSummary.totalOrders || 0} đơn</strong> ({periodSummary.completedOrders || 0} hoàn thành)
+                Tổng trong kỳ: <strong style={{ color: '#0f172a' }}>{periodSummary.totalOrders || 0} đơn</strong> ({periodSummary.completedOrders || 0} hoàn thành)
               </p>
             </div>
             <span className="chart-period-badge">{periodSummary.totalOrders || 0} đơn</span>

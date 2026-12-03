@@ -596,6 +596,10 @@ function AdminOrderTable({
                           />
                           <div className="admin-order-item-info">
                             <div className="admin-order-item-title">{it.title || `Sách #${it.book_id}`}</div>
+                            {it.author && <div className="admin-order-item-meta">Tác giả: {it.author}</div>}
+                            {it.book_isbn && <div className="admin-order-item-meta">ISBN: {it.book_isbn}</div>}
+                            {it.book_publisher && <div className="admin-order-item-meta">Nhà xuất bản: {it.book_publisher}</div>}
+                            {it.book_publication_year && <div className="admin-order-item-meta">Năm xuất bản: {it.book_publication_year}</div>}
                             <div className="admin-order-item-qty">Số lượng: x{it.quantity}</div>
                           </div>
                           <div className="admin-order-item-price">

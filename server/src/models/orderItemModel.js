@@ -1,8 +1,8 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
-const orderItemColumns = "order_id, book_id, quantity, total, createdAt, updatedAt";
-const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.createdAt, INSERTED.updatedAt";
+const orderItemColumns = "order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, createdAt, updatedAt";
+const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.book_title, INSERTED.book_author, INSERTED.book_isbn, INSERTED.book_publisher, INSERTED.book_publication_year, INSERTED.book_edition, INSERTED.book_image, INSERTED.book_unit_price, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderItemWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -14,7 +14,20 @@ function handleOrderItemWriteError(error) {
     throw error;
 }
 
-async function create({ orderId, bookId, quantity, total }, transaction = null) {
+async function create({
+    orderId,
+    bookId,
+    quantity,
+    total,
+    bookTitle = null,
+    bookAuthor = null,
+    bookIsbn = null,
+    bookPublisher = null,
+    bookPublicationYear = null,
+    bookEdition = null,
+    bookImage = null,
+    bookUnitPrice = null,
+}, transaction = null) {
     const pool = await connectDB();
     const executor = transaction || pool;
 
@@ -25,9 +38,23 @@ async function create({ orderId, bookId, quantity, total }, transaction = null) 
             .input("book_id", sql.Int, Number(bookId))
             .input("quantity", sql.Int, Math.max(1, Number(quantity) || 1))
             .input("total", sql.Int, Math.max(0, Number(total) || 0))
-            .query(`INSERT INTO dbo.order_details (order_id, book_id, quantity, total, createdAt, updatedAt)
+            .input("book_title", sql.NVarChar(255), bookTitle)
+            .input("book_author", sql.NVarChar(255), bookAuthor)
+            .input("book_isbn", sql.VarChar(13), bookIsbn)
+            .input("book_publisher", sql.NVarChar(255), bookPublisher)
+            .input("book_publication_year", sql.SmallInt, bookPublicationYear)
+            .input("book_edition", sql.NVarChar(100), bookEdition)
+            .input("book_image", sql.VarChar(255), bookImage)
+            .input(
+                "book_unit_price",
+                sql.Int,
+                bookUnitPrice === null || bookUnitPrice === undefined
+                    ? Math.round((Number(total) || 0) / Math.max(1, Number(quantity) || 1))
+                    : Number(bookUnitPrice)
+            )
+            .query(`INSERT INTO dbo.order_details (order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, createdAt, updatedAt)
                     OUTPUT ${insertedOrderItemColumns}
-                    VALUES (@order_id, @book_id, @quantity, @total, GETDATE(), GETDATE())`);
+                    VALUES (@order_id, @book_id, @quantity, @total, @book_title, @book_author, @book_isbn, @book_publisher, @book_publication_year, @book_edition, @book_image, @book_unit_price, GETDATE(), GETDATE())`);
         return result.recordset[0];
     } catch (error) {
         handleOrderItemWriteError(error);
@@ -43,13 +70,23 @@ async function createMany(orderId, items = [], transaction = null) {
         if (!Number.isInteger(bookId) || bookId <= 0) continue;
         const quantity = Math.max(1, Number(item.quantity) || 1);
         const total = Math.max(0, Number(item.total) || 0);
+        const snapshot = {
+            bookTitle: item.bookTitle ?? item.book_title ?? null,
+            bookAuthor: item.bookAuthor ?? item.book_author ?? null,
+            bookIsbn: item.bookIsbn ?? item.isbn ?? item.book_isbn ?? null,
+            bookPublisher: item.bookPublisher ?? item.publisher ?? item.book_publisher ?? null,
+            bookPublicationYear: item.bookPublicationYear ?? item.publication_year ?? item.book_publication_year ?? null,
+            bookEdition: item.bookEdition ?? item.edition ?? item.book_edition ?? null,
+            bookImage: item.bookImage ?? item.image ?? item.book_image ?? null,
+            bookUnitPrice: item.bookUnitPrice ?? item.unitPrice ?? item.book_unit_price ?? null,
+        };
 
         if (consolidatedMap.has(bookId)) {
             const existing = consolidatedMap.get(bookId);
             existing.quantity += quantity;
             existing.total += total;
         } else {
-            consolidatedMap.set(bookId, { orderId, bookId, quantity, total });
+            consolidatedMap.set(bookId, { orderId, bookId, quantity, total, ...snapshot });
         }
     }
 
@@ -70,12 +107,20 @@ async function findByOrderId(orderId) {
                     od.book_id,
                     od.quantity,
                     od.total,
+                    od.book_title,
+                    od.book_author,
+                    od.book_isbn,
+                    od.book_publisher,
+                    od.book_publication_year,
+                    od.book_edition,
+                    od.book_image,
+                    od.book_unit_price,
                     od.createdAt,
                     od.updatedAt,
-                    b.title,
-                    b.author,
-                    b.price,
-                    b.image,
+                    COALESCE(od.book_title, b.title) AS title,
+                    COALESCE(od.book_author, b.author) AS author,
+                    COALESCE(od.book_unit_price, b.price) AS price,
+                    COALESCE(od.book_image, b.image) AS image,
                     b.discount AS book_discount,
                     b.quantity AS stock_quantity,
                     b.isDelete AS book_is_deleted
@@ -121,12 +166,20 @@ async function findByOrderIds(orderIds = []) {
                                         od.book_id,
                                         od.quantity,
                                         od.total,
+                                        od.book_title,
+                                        od.book_author,
+                                        od.book_isbn,
+                                        od.book_publisher,
+                                        od.book_publication_year,
+                                        od.book_edition,
+                                        od.book_image,
+                                        od.book_unit_price,
                                         od.createdAt,
                                         od.updatedAt,
-                                        b.title,
-                                        b.author,
-                                        b.price,
-                                        b.image,
+                                        COALESCE(od.book_title, b.title) AS title,
+                                        COALESCE(od.book_author, b.author) AS author,
+                                        COALESCE(od.book_unit_price, b.price) AS price,
+                                        COALESCE(od.book_image, b.image) AS image,
                                         b.discount AS book_discount,
                     b.quantity AS stock_quantity,
                     b.isDelete AS book_is_deleted

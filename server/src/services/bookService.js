@@ -66,6 +66,30 @@ function validateOptionalText(value, field, maxLength) {
     return normalizedValue;
 }
 
+function isDuplicateIsbnError(error) {
+    return (error?.number === 2601 || error?.number === 2627)
+        && String(error?.message || error?.originalError?.message || "").includes("UX_books_isbn_active");
+}
+
+function normalizeIsbn13(value) {
+    if (typeof value !== "string") {
+        throw new AppError("ISBN-13 không hợp lệ.", 400);
+    }
+    const isbn = value.replace(/[\s-]/g, "");
+    if (!/^\d{13}$/.test(isbn) || (!isbn.startsWith("978") && !isbn.startsWith("979"))) {
+        throw new AppError("ISBN phải là mã ISBN-13 hợp lệ bắt đầu bằng 978 hoặc 979.", 400);
+    }
+    const checksum = isbn
+        .slice(0, 12)
+        .split("")
+        .reduce((sum, digit, index) => sum + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
+    const expectedCheckDigit = (10 - (checksum % 10)) % 10;
+    if (expectedCheckDigit !== Number(isbn[12])) {
+        throw new AppError("ISBN-13 không hợp lệ do sai chữ số kiểm tra.", 400);
+    }
+    return isbn;
+}
+
 function validateRequiredText(value, emptyMessage, lengthMessage) {
     if (typeof value !== "string") {
         throw new AppError(emptyMessage, 400);
@@ -91,6 +115,10 @@ function validateCategoryIds(categoryIds) {
 async function createBook({
     title,
     author,
+    isbn,
+    publisher,
+    publication_year = null,
+    edition = null,
     price,
     description = null,
     image = null,
@@ -102,6 +130,12 @@ async function createBook({
 }) {
     const normalizedTitle = validateRequiredText(title, "Tiêu đề sách không được để trống.", "Tiêu đề sách không được vượt quá 255 ký tự.");
     const normalizedAuthor = validateRequiredText(author, "Tên tác giả không được để trống.", "Tên tác giả không được vượt quá 255 ký tự.");
+    const normalizedIsbn = normalizeIsbn13(isbn);
+    const normalizedPublisher = validateRequiredText(publisher, "Nhà xuất bản không được để trống.", "Nhà xuất bản không được vượt quá 255 ký tự.");
+    const normalizedPublicationYear = publication_year === null || publication_year === undefined
+        ? null
+        : validateNumber(publication_year, "Năm xuất bản phải từ 1000 đến 2100.", { min: 1000, max: 2100 });
+    const normalizedEdition = validateOptionalText(edition, "Phiên bản sách không hợp lệ.", 100);
     const normalizedCategoryIds = validateCategoryIds(categoryIds);
     const normalizedDescription = validateOptionalText(description, "Mô tả sách không hợp lệ.", 4000);
     const normalizedImage = validateOptionalText(image, "Ảnh sách không hợp lệ.", 255);
@@ -110,18 +144,30 @@ async function createBook({
     const normalizedDiscount = validateNumber(discount, "Tỉ lệ giảm giá phải từ 0% đến 100%.", { min: 0, max: 100 });
     const normalizedPurchasePrice = validateNumber(purchase_price, "Giá nhập kho không được nhỏ hơn 0.", { min: 0 });
 
-    const createdBook = await bookModel.create({
-        title: normalizedTitle,
-        author: normalizedAuthor,
-        price: normalizedPrice,
-        description: normalizedDescription,
-        image: normalizedImage,
-        publication_date: validatePublicationDate(publication_date),
-        quantity: normalizedQuantity,
-        discount: normalizedDiscount,
-        purchase_price: normalizedPurchasePrice,
-        categoryIds: normalizedCategoryIds,
-    });
+    let createdBook;
+    try {
+        createdBook = await bookModel.create({
+            title: normalizedTitle,
+            author: normalizedAuthor,
+            isbn: normalizedIsbn,
+            publisher: normalizedPublisher,
+            publication_year: normalizedPublicationYear,
+            edition: normalizedEdition,
+            price: normalizedPrice,
+            description: normalizedDescription,
+            image: normalizedImage,
+            publication_date: validatePublicationDate(publication_date),
+            quantity: normalizedQuantity,
+            discount: normalizedDiscount,
+            purchase_price: normalizedPurchasePrice,
+            categoryIds: normalizedCategoryIds,
+        });
+    } catch (error) {
+        if (isDuplicateIsbnError(error)) {
+            throw new AppError("ISBN này đã được gán cho một ấn phẩm đang kinh doanh.", 409, error);
+        }
+        throw error;
+    }
 
     const fullBook = await bookModel.findById(createdBook.id);
     return fullBook;
@@ -148,6 +194,14 @@ async function updateBook(id, updateData) {
     if (updateData.author !== undefined) {
         payload.author = validateRequiredText(updateData.author, "Tên tác giả không được để trống.", "Tên tác giả không được vượt quá 255 ký tự.");
     }
+    if (updateData.isbn !== undefined) payload.isbn = normalizeIsbn13(updateData.isbn);
+    if (updateData.publisher !== undefined) payload.publisher = validateRequiredText(updateData.publisher, "Nhà xuất bản không được để trống.", "Nhà xuất bản không được vượt quá 255 ký tự.");
+    if (updateData.publication_year !== undefined) {
+        payload.publication_year = updateData.publication_year === null
+            ? null
+            : validateNumber(updateData.publication_year, "Năm xuất bản phải từ 1000 đến 2100.", { min: 1000, max: 2100 });
+    }
+    if (updateData.edition !== undefined) payload.edition = validateOptionalText(updateData.edition, "Phiên bản sách không hợp lệ.", 100);
     if (updateData.price !== undefined) payload.price = validateNumber(updateData.price, "Giá bán sách phải lớn hơn 0.", { min: 1 });
     if (updateData.description !== undefined) payload.description = validateOptionalText(updateData.description, "Mô tả sách không hợp lệ.", 4000);
     if (updateData.image !== undefined) payload.image = validateOptionalText(updateData.image, "Ảnh sách không hợp lệ.", 255);
@@ -159,7 +213,15 @@ async function updateBook(id, updateData) {
     const categoryIds = updateData.categoryIds === undefined
         ? null
         : validateCategoryIds(updateData.categoryIds);
-    const updatedBook = await bookModel.update(bookId, payload, categoryIds);
+    let updatedBook;
+    try {
+        updatedBook = await bookModel.update(bookId, payload, categoryIds);
+    } catch (error) {
+        if (isDuplicateIsbnError(error)) {
+            throw new AppError("ISBN này đã được gán cho một ấn phẩm đang kinh doanh.", 409, error);
+        }
+        throw error;
+    }
     if (!updatedBook) {
         throw new AppError("Sách không còn ở trạng thái có thể chỉnh sửa.", 409);
     }
@@ -274,6 +336,42 @@ async function getClientBookDetail(id, relatedLimit = 4) {
     };
 }
 
+async function lookupBookByIsbn(isbn) {
+    const normalizedIsbn = normalizeIsbn13(isbn);
+    const matchedBook = await bookModel.findByIsbn(normalizedIsbn, { includeDeleted: true });
+
+    if (!matchedBook) {
+        return { found: false, status: "NOT_FOUND", isbn: normalizedIsbn };
+    }
+
+    if (matchedBook.isDelete) {
+        return { found: false, status: "INACTIVE", isbn: normalizedIsbn };
+    }
+
+    const book = await bookModel.findById(matchedBook.id);
+    return {
+        found: true,
+        status: Number(book.quantity) > 0 ? "AVAILABLE" : "OUT_OF_STOCK",
+        isbn: normalizedIsbn,
+        book: {
+            id: book.id,
+            title: book.title,
+            author: book.author,
+            isbn: book.isbn,
+            publisher: book.publisher,
+            publication_year: book.publication_year,
+            edition: book.edition,
+            price: book.price,
+            description: book.description,
+            image: book.image,
+            publication_date: book.publication_date,
+            quantity: book.quantity,
+            discount: book.discount,
+            categories: book.categories,
+        },
+    };
+}
+
 async function getAdminBooks(options = {}) {
     const { page, limit } = normalizePagination(options);
 
@@ -341,5 +439,6 @@ module.exports = {
     getBookById,
     getClientBooks,
     getClientBookDetail,
+    lookupBookByIsbn,
     getAdminBooks,
 };

@@ -244,6 +244,16 @@
   padding-bottom: 0;
 }
 
+.order-item-book-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 7px;
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
 .order-item-thumb {
   width: 52px;
   height: 72px;

@@ -322,7 +322,7 @@ function AdminOverviewDashboard({ onNavigateTab }) {
           </div>
           <div className="kpi-value">{loading && !dashboardData ? '...' : users.customers || 0}</div>
           <div className="kpi-subtext">
-            <span>Thành viên VIP: <strong style={{ color: '#e7b26a' }}>{users.vip || 0}</strong></span>
+            <span>Thành viên VIP: <strong style={{ color: '#b45309' }}>{users.vip || 0}</strong></span>
             <span>•</span>
             <span>Quản trị viên: <strong style={{ color: '#8b5cf6' }}>{users.admins || 0}</strong></span>
           </div>
@@ -530,7 +530,7 @@ function AdminOverviewDashboard({ onNavigateTab }) {
           <div className="payment-aov-strip">
             <div className="payment-aov-box">
               <span>Giá trị đơn TB (AOV)</span>
-              <strong style={{ color: '#e7b26a' }}>{formatVND(avgCompletedOrderValue)}</strong>
+              <strong style={{ color: '#b45309' }}>{formatVND(avgCompletedOrderValue)}</strong>
             </div>
             <div className="payment-aov-box">
               <span>Tỷ lệ hoàn thành</span>
