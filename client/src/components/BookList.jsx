@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BookCard from "./BookCard";
+import IsbnLookupModal from "./IsbnLookupModal";
 
 const MAX_PRICE_FILTER = 2147483647;
 
@@ -74,6 +75,7 @@ function BookList({
     loading = false,
     onRetry,
 }) {
+    const [isbnLookupOpen, setIsbnLookupOpen] = useState(false);
     const [activeThumb, setActiveThumb] = useState("max");
     const handleDebouncedInputChange = (field, value) => {
         if (onFilterChange) {
@@ -163,8 +165,13 @@ function BookList({
         <div className="books-container">
             <div className="books-header">
                 <h1 className="books-title">Cửa Hàng Sách</h1>
-                <div style={{ color: "#e7b26a", fontWeight: "700" }}>
-                    Tìm thấy: {total} cuốn sách
+                <div className="books-header-actions">
+                    <div style={{ color: "#e7b26a", fontWeight: "700" }}>
+                        Tìm thấy: {total} cuốn sách
+                    </div>
+                    <button type="button" className="isbn-lookup-open-button" onClick={() => setIsbnLookupOpen(true)}>
+                        Quét ISBN
+                    </button>
                 </div>
             </div>
 
@@ -172,7 +179,7 @@ function BookList({
                 <input
                     type="text"
                     className="filter-input"
-                    placeholder="Tìm theo tiêu đề hoặc tác giả..."
+                    placeholder="Tìm theo tiêu đề, tác giả hoặc ISBN..."
                     value={filters.search || ""}
                     onKeyDown={(e) => handleInputKeyDown(e, false)}
                     onChange={(e) => handleDebouncedInputChange("search", e.target.value)}
@@ -352,6 +359,11 @@ function BookList({
                     ) : null}
                 </>
             )}
+            <IsbnLookupModal
+                isOpen={isbnLookupOpen}
+                onClose={() => setIsbnLookupOpen(false)}
+                onSelectBook={(book) => onSelectBook(book.id)}
+            />
         </div>
     );
 }

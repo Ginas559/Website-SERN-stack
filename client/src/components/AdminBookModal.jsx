@@ -1,4 +1,20 @@
 import { useState } from 'react'
+import IsbnBarcode from './IsbnBarcode'
+
+function normalizeIsbn13(value) {
+  const normalized = value.replace(/[\s-]/g, '')
+  if (!/^\d{13}$/.test(normalized) || (!normalized.startsWith('978') && !normalized.startsWith('979'))) {
+    throw new Error('ISBN phải là mã ISBN-13 hợp lệ bắt đầu bằng 978 hoặc 979.')
+  }
+  const checksum = normalized
+    .slice(0, 12)
+    .split('')
+    .reduce((sum, digit, index) => sum + Number(digit) * (index % 2 === 0 ? 1 : 3), 0)
+  if ((10 - (checksum % 10)) % 10 !== Number(normalized[12])) {
+    throw new Error('ISBN-13 không hợp lệ do sai chữ số kiểm tra.')
+  }
+  return normalized
+}
 
 function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
   const activeCategoryIds = new Set(categories.map((category) => category.id))
@@ -12,6 +28,10 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
   const [formData, setFormData] = useState({
     title: mode === 'edit' && book ? (book.title || '') : '',
     author: mode === 'edit' && book ? (book.author || '') : '',
+    isbn: mode === 'edit' && book ? (book.isbn || '') : '',
+    publisher: mode === 'edit' && book ? (book.publisher || '') : '',
+    publication_year: mode === 'edit' && book && book.publication_year ? String(book.publication_year) : '',
+    edition: mode === 'edit' && book ? (book.edition || '') : '',
     price: mode === 'edit' && book && book.price !== undefined ? String(book.price) : '',
     purchase_price: mode === 'edit' && book && (book.purchase_price !== undefined || book.purchasePrice !== undefined) ? String(book.purchase_price ?? book.purchasePrice) : '',
     discount: mode === 'edit' && book && book.discount !== undefined ? String(book.discount) : '0',
@@ -56,6 +76,26 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       setError('Tên tác giả không được để trống.')
       return
     }
+    if (!formData.isbn.trim()) {
+      setError('ISBN-13 không được để trống.')
+      return
+    }
+    if (!formData.publisher.trim()) {
+      setError('Nhà xuất bản không được để trống.')
+      return
+    }
+    let normalizedIsbn
+    try {
+      normalizedIsbn = normalizeIsbn13(formData.isbn)
+    } catch (err) {
+      setError(err.message)
+      return
+    }
+    const publicationYear = formData.publication_year.trim() ? Number(formData.publication_year) : null
+    if (publicationYear !== null && (!Number.isInteger(publicationYear) || publicationYear < 1000 || publicationYear > 2100)) {
+      setError('Năm xuất bản phải là số nguyên từ 1000 đến 2100.')
+      return
+    }
     const priceNum = Number(formData.price)
     if (!priceNum || priceNum <= 0) {
       setError('Giá bán sách phải lớn hơn 0.')
@@ -82,6 +122,10 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       const payload = {
         title: formData.title.trim(),
         author: formData.author.trim(),
+        isbn: normalizedIsbn,
+        publisher: formData.publisher.trim(),
+        publication_year: publicationYear,
+        edition: formData.edition.trim() || null,
         price: priceNum,
         purchase_price: purchaseNum,
         discount: discountNum,
@@ -131,6 +175,27 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
                 placeholder="VD: Paulo Coelho"
                 required
               />
+            </div>
+          </div>
+          {formData.isbn.trim() ? <IsbnBarcode isbn={formData.isbn} showActions /> : null}
+          <div className="admin-form-row">
+            <div className="admin-form-group flex-1">
+              <label>ISBN-13 *</label>
+              <input type="text" name="isbn" value={formData.isbn} onChange={handleChange} placeholder="VD: 978-0-306-40615-7" maxLength="17" required />
+            </div>
+            <div className="admin-form-group flex-2">
+              <label>Nhà xuất bản *</label>
+              <input type="text" name="publisher" value={formData.publisher} onChange={handleChange} placeholder="VD: Nhà xuất bản Trẻ" maxLength="255" required />
+            </div>
+          </div>
+          <div className="admin-form-row">
+            <div className="admin-form-group flex-1">
+              <label>Năm xuất bản</label>
+              <input type="number" name="publication_year" value={formData.publication_year} onChange={handleChange} min="1000" max="2100" />
+            </div>
+            <div className="admin-form-group flex-2">
+              <label>Ấn bản / Lần in</label>
+              <input type="text" name="edition" value={formData.edition} onChange={handleChange} maxLength="100" />
             </div>
           </div>
           <div className="admin-form-row">

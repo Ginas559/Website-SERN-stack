@@ -109,6 +109,41 @@
   max-width: 720px;
 }
 
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.admin-stat-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.admin-stat-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.admin-stat-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.admin-stat-value.success {
+  color: #15803d;
+  background: transparent;
+  padding: 0;
+  border: none;
+}
+
 .admin-navigation-tabs {
   display: flex;
   flex-direction: column;
@@ -2346,6 +2381,12 @@ input[type="date"].admin-form-input {
   color: #64748b;
 }
 
+.admin-order-item-meta {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
 .admin-order-item-price {
   font-size: 0.95rem;
   font-weight: 700;
@@ -2720,4 +2761,19 @@ input[type="date"].admin-form-input {
   color: #ef4444;
   font-size: 0.86rem;
   font-weight: 500;
+}
+
+.admin-book-row {
+  cursor: pointer;
+}
+
+.admin-book-row:focus-visible {
+  outline: 2px solid #0088a9;
+  outline-offset: -2px;
+}
+
+.admin-book-isbn {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-top: 2px;
 }

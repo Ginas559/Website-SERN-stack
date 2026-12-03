@@ -703,3 +703,518 @@
     .books-grid { grid-template-columns: 1fr; }
     .price-slider-track-wrap { width: 150px; }
 }
+
+.books-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.isbn-lookup-open-button {
+    border: 0;
+    border-radius: 9px;
+    padding: 10px 16px;
+    background: #0088a9;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.isbn-lookup-open-button:hover {
+    background: #006f8a;
+}
+
+.isbn-lookup-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, 0.58);
+}
+
+.isbn-lookup-modal {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: min(720px, calc(100vw - 32px));
+    min-width: min(460px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    min-height: min(320px, calc(100vh - 80px));
+    max-height: calc(100vh - 80px);
+    overflow: auto;
+    resize: both;
+    padding: 26px;
+    border-radius: 18px;
+    background: #ffffff;
+    color: #132238;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.25);
+}
+
+.isbn-lookup-modal > *,
+.isbn-scanner > * {
+    flex-shrink: 0;
+}
+
+.isbn-lookup-modal > .isbn-scanner:has(.isbn-scanner-video-frame) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+}
+
+.isbn-lookup-header,
+.isbn-scanner-camera-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.isbn-lookup-kicker {
+    color: #0088a9;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+.isbn-lookup-header h2 {
+    margin: 5px 0 0;
+    color: #102a43;
+}
+
+.isbn-lookup-close {
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 1.8rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.isbn-lookup-description,
+.isbn-lookup-status,
+.isbn-scanner-error,
+.isbn-lookup-error {
+    margin: 10px 0;
+    color: #64748b;
+}
+
+.isbn-scanner-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+}
+
+.isbn-scanner-form input {
+    min-width: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 11px 12px;
+    font: inherit;
+    color: #132238;
+    background: #ffffff;
+}
+
+.isbn-scanner-form button,
+.isbn-scanner-camera-actions button,
+.isbn-lookup-primary {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 14px;
+    background: #0f766e;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.isbn-scanner-form button:disabled,
+.isbn-scanner-camera-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.isbn-scanner-camera-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.isbn-scanner-camera-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.isbn-scanner-camera-actions button svg,
+.isbn-lookup-history-toggle svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
+.isbn-scanner-camera-status {
+    color: #0f766e;
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.isbn-scanner-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+}
+
+.isbn-scanner-video-frame {
+    position: relative;
+    flex: 1 0 300px;
+    min-height: 240px;
+    margin-top: 14px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #0f172a;
+}
+
+.isbn-scanner-video,
+.isbn-scanner-video-placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.isbn-scanner-video {
+    object-fit: contain;
+}
+
+.isbn-scanner-video-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(15, 23, 42, 0.82);
+    color: #e2e8f0;
+    font-weight: 700;
+}
+
+.isbn-lookup-result {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid #a9d9e1;
+    border-top: 4px solid #0088a9;
+    border-radius: 14px;
+    background: #f4fcfd;
+    color: #132238;
+}
+
+.isbn-lookup-result-empty {
+    display: grid;
+    gap: 6px;
+    color: #475569;
+}
+
+.isbn-lookup-result-heading,
+.isbn-lookup-book-main,
+.isbn-lookup-book-details {
+    display: flex;
+    gap: 12px;
+}
+
+.isbn-lookup-result-heading {
+    align-items: center;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #cfe7eb;
+}
+
+.isbn-lookup-result-heading-text,
+.isbn-lookup-book-details,
+.isbn-lookup-detail-item,
+.isbn-lookup-history-content {
+    display: grid;
+    gap: 4px;
+}
+
+.isbn-lookup-result-heading-text span,
+.isbn-lookup-book-main p,
+.isbn-lookup-detail-item span,
+.isbn-lookup-history-item span {
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.isbn-lookup-result-heading-text strong,
+.isbn-lookup-isbn-highlight strong,
+.isbn-lookup-detail-item strong,
+.isbn-lookup-history-content strong {
+    color: #102a43;
+}
+
+.isbn-lookup-result-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 50%;
+    background: #d9f5ed;
+    color: #087f5b;
+}
+
+.isbn-lookup-result-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
+.isbn-lookup-status-badge {
+    margin-left: auto;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #e9fbf3;
+    color: #087f5b;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.isbn-lookup-book-main {
+    align-items: flex-start;
+    margin-top: 16px;
+}
+
+.isbn-lookup-book-main img,
+.isbn-lookup-book-placeholder {
+    width: 86px;
+    height: 116px;
+    flex: 0 0 86px;
+    border-radius: 9px;
+    object-fit: cover;
+    border: 1px solid #c9e1e5;
+}
+
+.isbn-lookup-book-placeholder {
+    display: grid;
+    place-items: center;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.isbn-lookup-book-main h3 {
+    margin: 3px 0 7px;
+    color: #0b1f30;
+}
+
+.isbn-lookup-isbn-highlight,
+.isbn-lookup-detail-item {
+    padding: 8px 10px;
+    border: 1px solid #d7e9ed;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.isbn-lookup-book-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 14px;
+}
+
+.isbn-lookup-detail-publisher {
+    grid-column: 1 / -1;
+}
+
+.isbn-lookup-primary,
+.isbn-lookup-secondary {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.isbn-lookup-secondary {
+    border: 1px solid #0088a9;
+    border-radius: 8px;
+    padding: 10px 14px;
+    background: #ffffff;
+    color: #007792;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.isbn-lookup-history-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.isbn-lookup-history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #d3e5e9;
+    border-radius: 9px;
+    padding: 8px;
+    background: #ffffff;
+    color: #132238;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.isbn-lookup-history-item:hover,
+.isbn-lookup-history-item:focus-visible {
+    background: #eef9fa;
+    border-color: #79cbd2;
+}
+
+.isbn-lookup-history-index {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e8eef3;
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.isbn-lookup-history-item img,
+.isbn-lookup-history-placeholder {
+    width: 40px;
+    height: 52px;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.isbn-lookup-history-placeholder {
+    display: grid;
+    place-items: center;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.56rem;
+    font-weight: 700;
+}
+
+.isbn-lookup-history-toggle {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 8px;
+}
+
+.detail-isbn-panel {
+    margin: 16px 0;
+    padding: 14px;
+    border: 1px solid #d7e5e9;
+    border-radius: 10px;
+    background: #f8fcfd;
+}
+
+.detail-isbn-metadata {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.detail-isbn-metadata div {
+    display: grid;
+    gap: 3px;
+}
+
+.detail-isbn-metadata span {
+    color: #607987;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.detail-isbn-metadata strong {
+    color: #0b1f30;
+    overflow-wrap: anywhere;
+}
+
+.detail-isbn-barcode {
+    margin-top: 14px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #d7e5e9;
+    border-radius: 6px;
+}
+
+.detail-isbn-barcode-label {
+    color: #607987;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.detail-isbn-barcode-svg {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.detail-isbn-bar {
+    fill: #111111;
+    shape-rendering: crispEdges;
+}
+
+.detail-isbn-barcode-caption,
+.detail-isbn-number {
+    fill: #111111;
+    font-family: Arial, sans-serif;
+}
+
+.detail-isbn-barcode-caption { font-size: 3.2px; font-weight: 700; }
+.detail-isbn-number { font-size: 4.6px; font-weight: 700; }
+
+.isbn-barcode-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.isbn-barcode-actions button {
+    padding: 7px 10px;
+    border: 1px solid #9ccbd4;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #007390;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.isbn-barcode-export-error {
+    margin: 8px 0 0;
+    color: #b42318;
+    font-size: 0.76rem;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .isbn-lookup-modal {
+        width: 100%;
+        min-width: 0;
+        padding: 18px;
+        resize: none;
+    }
+    .isbn-scanner-form { grid-template-columns: minmax(0, 1fr) auto; }
+    .isbn-lookup-history-toggle { grid-column: 1 / -1; justify-self: start; }
+    .isbn-lookup-book-details,
+    .detail-isbn-metadata { grid-template-columns: 1fr; }
+    .isbn-lookup-detail-publisher { grid-column: auto; }
+}
+

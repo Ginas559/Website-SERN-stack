@@ -30,6 +30,11 @@ async function getDetailClient(req, res) {
     res.json(book);
 }
 
+async function getByIsbn(req, res) {
+    const result = await bookService.lookupBookByIsbn(req.params.isbn);
+    res.json(result);
+}
+
 async function getAllAdmin(req, res) {
     const result = await bookService.getAdminBooks(req.query);
     res.json(result);
@@ -42,5 +47,6 @@ module.exports = {
     getById,
     getAllClient,
     getDetailClient,
+    getByIsbn,
     getAllAdmin,
 };

@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import BookCard from "./BookCard";
 import BookReviews from "./BookReviews";
 import { addToCart } from "../store/slices/cartSlice";
 import { addToWishlist, removeFromWishlist } from "../store/slices/wishlistSlice";
-import { BookIcon, HeartIcon, MaterialCommunityIcon } from './common/Icons';
+import IsbnBarcode from "./IsbnBarcode";
 
 function BookDetail({
     book,
@@ -27,11 +27,6 @@ function BookDetail({
     const [quantity, setQuantity] = useState(1);
     const [addedNotice, setAddedNotice] = useState(false);
     const [optimisticFavorite, setOptimisticFavorite] = useState(null);
-    const addedNoticeTimerRef = useRef(null);
-
-    useEffect(() => () => {
-        if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
-    }, []);
 
     const isFavoriteRedux = isAuthenticated && book && Array.isArray(reduxWishlist.items)
         ? reduxWishlist.items.some((it) => (it.bookId || it.id) === book.id)
@@ -138,17 +133,12 @@ function BookDetail({
                     });
                 }
                 localStorage.setItem("guestCart", JSON.stringify(current));
-                window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'));
             } catch {
                 return;
             }
         }
         setAddedNotice(true);
-        if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
-        addedNoticeTimerRef.current = setTimeout(() => {
-            setAddedNotice(false);
-            addedNoticeTimerRef.current = null;
-        }, 2500);
+        setTimeout(() => setAddedNotice(false), 2500);
     };
 
     const handleToggleFavorite = () => {
@@ -214,7 +204,7 @@ function BookDetail({
                         className="book-cover-placeholder" 
                         style={{ display: book.image ? "none" : "flex", fontSize: "4rem" }}
                     >
-                        <BookIcon size={64} />
+                        📚
                     </div>
                     {discount > 0 ? (
                         <span className="discount-badge">-{discount}%</span>
@@ -257,7 +247,6 @@ function BookDetail({
                                     </button>
                                     <input
                                         type="number"
-                                        inputMode="numeric"
                                         value={quantity}
                                         min="1"
                                         max={stockCount}
@@ -307,7 +296,7 @@ function BookDetail({
                                         boxSizing: "border-box"
                                     }}
                                 >
-                                    <><MaterialCommunityIcon name="cart" size={17} />Thêm vào giỏ hàng</>
+                                    🛒 Thêm vào giỏ hàng
                                 </button>
                             </>
                         ) : null}
@@ -330,7 +319,7 @@ function BookDetail({
                             }}
                             title={isFavorite ? "Bỏ thích" : "Thêm vào yêu thích"}
                         >
-                            <HeartIcon size={18} />
+                            <span>{isFavorite ? "❤️" : "🤍"}</span>
                             <span>{isFavorite ? "Đã thích" : "Yêu thích"}</span>
                         </button>
                     </div>
@@ -338,6 +327,18 @@ function BookDetail({
                     {addedNotice ? (
                         <div style={{ color: "#2e7d32", fontWeight: "600", marginBottom: "12px" }}>
                             ✓ Đã thêm {quantity} cuốn vào giỏ hàng thành công!
+                        </div>
+                    ) : null}
+
+                    {book.isbn ? (
+                        <div className="detail-isbn-panel">
+                            <div className="detail-isbn-metadata">
+                                <div><span>ISBN-13</span><strong>{book.isbn}</strong></div>
+                                <div><span>Nhà xuất bản</span><strong>{book.publisher || "Chưa cập nhật"}</strong></div>
+                                {book.publication_year ? <div><span>Năm xuất bản</span><strong>{book.publication_year}</strong></div> : null}
+                                {book.edition ? <div><span>Ấn bản</span><strong>{book.edition}</strong></div> : null}
+                            </div>
+                            <IsbnBarcode isbn={book.isbn} showActions />
                         </div>
                     ) : null}
 

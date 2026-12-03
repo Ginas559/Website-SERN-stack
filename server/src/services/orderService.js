@@ -117,7 +117,23 @@ async function createOrderFromCart(userId, orderPayload = {}) {
     }
 
     const { subtotal, totalQuantity, lineItems } = calculateSelectedItemsTotals(targetItems);
-    const orderItems = lineItems.map(({ bookId, quantity, total }) => ({ bookId, quantity, total }));
+    const targetItemsByBookId = new Map(targetItems.map((item) => [Number(item.book_id), item]));
+    const orderItems = lineItems.map(({ bookId, quantity, unitPrice, total }) => {
+        const source = targetItemsByBookId.get(Number(bookId));
+        return {
+            bookId,
+            quantity,
+            total,
+            unitPrice,
+            bookTitle: source?.title || null,
+            bookAuthor: source?.author || null,
+            bookIsbn: source?.isbn || null,
+            bookPublisher: source?.publisher || null,
+            bookPublicationYear: source?.publication_year || null,
+            bookEdition: source?.edition || null,
+            bookImage: source?.image || null,
+        };
+    });
     const estimatedWeightGrams = Math.min(20000, Math.max(300, totalQuantity * 350));
 
     let shippingCalculation;

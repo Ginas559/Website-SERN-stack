@@ -22,6 +22,20 @@ router.get(
 );
 
 router.get(
+    "/isbn/:isbn",
+    [
+        param("isbn")
+            .isString()
+            .trim()
+            .isLength({ min: 13, max: 17 })
+            .matches(/^[0-9 -]+$/)
+            .withMessage("ISBN-13 không hợp lệ."),
+    ],
+    validate,
+    controller.getByIsbn
+);
+
+router.get(
     "/:id",
     [
         param("id").isInt({ min: 1, max: MAX_INT32 }).withMessage("ID sách không hợp lệ."),
