@@ -30,4 +30,24 @@ async function sendPasswordResetEmail(email, token) {
     }
 }
 
-module.exports = { sendPasswordResetEmail };
+async function sendEmailVerificationOtp(email, otp) {
+    try {
+        await createTransporter().sendMail({
+            from: smtp.from,
+            to: email,
+            subject: "Mã xác minh email SERN Bookstore",
+            text: `Mã xác minh email của bạn là ${otp}. Mã có hiệu lực trong 1 giờ.`,
+            html: `<p>Mã xác minh email của bạn là <strong>${otp}</strong>.</p><p>Mã có hiệu lực trong 1 giờ. Nếu bạn không yêu cầu tạo tài khoản, hãy bỏ qua email này.</p>`,
+        });
+    } catch (error) {
+        console.error("Email verification OTP delivery failed.", {
+            code: error?.code,
+            responseCode: error?.responseCode,
+        });
+        throw new AppError("Không thể gửi email xác minh.", 503, undefined, {
+            code: "OTP_EMAIL_DELIVERY_FAILED",
+        });
+    }
+}
+
+module.exports = { sendPasswordResetEmail, sendEmailVerificationOtp };

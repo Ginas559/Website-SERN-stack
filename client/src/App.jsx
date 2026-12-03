@@ -39,7 +39,14 @@ function createEmptyAuthForm(token = '') {
     currentPassword: '',
     newPassword: '',
     token,
+    otp: '',
   }
+}
+
+function formatCountdown(seconds) {
+  const minutes = Math.floor(seconds / 60)
+  const remainingSeconds = seconds % 60
+  return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
 }
 
 function readStoredUser() {
@@ -81,7 +88,11 @@ async function request(path, options = {}) {
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   const response = await fetch(`${API_URL}${path}`, { ...options, headers, credentials: 'include' })
   const data = response.status === 204 ? null : await response.json()
-  if (!response.ok) throw new Error(data?.message || 'Đã xảy ra lỗi.')
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Đã xảy ra lỗi.')
+    error.data = data
+    throw error
+  }
   return data
 }
 
@@ -127,6 +138,23 @@ function App() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [resendingOtp, setResendingOtp] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState('')
+  const [verificationExpiresAt, setVerificationExpiresAt] = useState(null)
+  const [verificationLockedUntil, setVerificationLockedUntil] = useState(null)
+  const [clockNow, setClockNow] = useState(0)
+  const otpSecondsRemaining = verificationExpiresAt
+    ? Math.max(0, Math.ceil((Date.parse(verificationExpiresAt) - clockNow) / 1000))
+    : 0
+  const otpLockSecondsRemaining = verificationLockedUntil
+    ? Math.max(0, Math.ceil((Date.parse(verificationLockedUntil) - clockNow) / 1000))
+    : 0
+
+  useEffect(() => {
+    if (mode !== 'verify') return undefined
+    const intervalId = window.setInterval(() => setClockNow(Date.now()), 1000)
+    return () => window.clearInterval(intervalId)
+  }, [mode])
 
   useEffect(() => {
     const handleGuestCartUpdated = () => setGuestCartVersion((version) => version + 1)
@@ -187,11 +215,26 @@ function App() {
     navigateTo({ tab: 'books', bookId: Number(id) }, { viewOptions: options })
   }, [navigateTo])
 
-  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const update = (event) => {
+    const { name } = event.target
+    const value = name === 'otp'
+      ? event.target.value.replace(/\D/g, '').slice(0, 6)
+      : event.target.value
+    setForm((current) => ({ ...current, [name]: value }))
+  }
   const changeMode = (nextMode) => {
     setMode(nextMode)
     setMessage('')
     setError('')
+    if (nextMode !== 'verify') {
+      setForm((current) => ({ ...current, otp: '' }))
+    }
+  }
+
+  function applyOtpErrorState(requestError) {
+    if (requestError.data?.expiresAt) setVerificationExpiresAt(requestError.data.expiresAt)
+    if (requestError.data?.lockedUntil) setVerificationLockedUntil(requestError.data.lockedUntil)
+    if (requestError.data?.otpExpired) setVerificationExpiresAt(new Date(0).toISOString())
   }
 
   const debouncedApplyFilters = useMemo(
@@ -415,9 +458,12 @@ function App() {
       const path = mode === 'register' ? '/auth/register'
         : mode === 'forgot' ? '/auth/forgot-password'
           : mode === 'reset' ? '/auth/reset-password'
-            : mode === 'change' ? '/auth/change-password' : '/auth/login'
+            : mode === 'change' ? '/auth/change-password'
+              : mode === 'verify' ? '/auth/verify-email' : '/auth/login'
       const payload = mode === 'register'
         ? { username: form.username, fullName: form.fullName, email: form.email, phone: form.phone, address: form.address, password: form.password, confirmPassword: form.confirmPassword }
+        : mode === 'verify'
+          ? { email: verificationEmail || form.email, otp: form.otp }
         : mode === 'forgot'
           ? { email: form.email }
           : mode === 'reset'
@@ -438,9 +484,25 @@ function App() {
         if (mode === 'reset') syncBrowserUrl({ tab: 'account', bookId: null, adminTab: 'overview' }, { replace: true })
         setMessage(data.message)
       } else if (mode === 'register') {
+        setVerificationEmail(data.email || form.email.trim())
+        setVerificationExpiresAt(data.expiresAt || null)
+        setVerificationLockedUntil(null)
+        setClockNow(Date.now())
+        setForm((current) => ({ ...current, password: '', confirmPassword: '', otp: '' }))
+        setMode('verify')
+        setMessage(data.message)
+      } else if (mode === 'verify') {
+        setForm((current) => ({
+          ...current,
+          email: verificationEmail || current.email,
+          password: '',
+          confirmPassword: '',
+          otp: ''
+        }))
+        setVerificationExpiresAt(null)
+        setVerificationLockedUntil(null)
         setMode('login')
-        setForm({ ...form, password: '', confirmPassword: '' })
-        setMessage(data.message || 'Đăng ký thành công.')
+        setMessage(data.message)
       } else {
         setUser(data.user)
         sessionStorage.setItem('accessToken', data.accessToken)
@@ -453,9 +515,49 @@ function App() {
         setMessage('Đăng nhập thành công.')
       }
     } catch (submitError) {
-      setError(submitError.message)
+      if (mode === 'register' && submitError.data?.accountCreated) {
+        setVerificationEmail(submitError.data.email || form.email.trim())
+        setVerificationExpiresAt(submitError.data.otpExpired
+          ? new Date(0).toISOString()
+          : submitError.data.expiresAt || null)
+        setClockNow(Date.now())
+        setForm((current) => ({ ...current, password: '', confirmPassword: '', otp: '' }))
+        setMode('verify')
+        setError(submitError.message)
+      } else if (mode === 'login' && submitError.data?.code === 'EMAIL_NOT_VERIFIED') {
+        setVerificationEmail(form.email.trim())
+        setVerificationExpiresAt(submitError.data.expiresAt || null)
+        setVerificationLockedUntil(submitError.data.lockedUntil || null)
+        setClockNow(Date.now())
+        setForm((current) => ({ ...current, password: '', otp: '' }))
+        setMode('verify')
+        setMessage(submitError.message)
+      } else {
+        if (mode === 'verify') applyOtpErrorState(submitError)
+        setError(submitError.message)
+      }
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function resendEmailOtp() {
+    if (loading || resendingOtp || otpSecondsRemaining > 0) return
+    setError('')
+    setMessage('')
+    setResendingOtp(true)
+    try {
+      const data = await request('/auth/resend-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email: verificationEmail || form.email }),
+      })
+      if (data.expiresAt) setVerificationExpiresAt(data.expiresAt)
+      setMessage(data.message)
+    } catch (resendError) {
+      applyOtpErrorState(resendError)
+      setError(resendError.message)
+    } finally {
+      setResendingOtp(false)
     }
   }
 
@@ -640,23 +742,101 @@ function App() {
             <p>Hệ thống bán sách trực tuyến sử dụng SQL Server, Express, React và Node.js.</p>
           </section>
           <section className="card auth-card">
-            <div className="tabs">
-              <button className={mode === 'login' ? 'active' : ''} onClick={() => changeMode('login')}>Đăng nhập</button>
-              <button className={mode === 'register' ? 'active' : ''} onClick={() => changeMode('register')}>Đăng ký</button>
-            </div>
-            <h2>{mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Quên mật khẩu' : mode === 'reset' ? 'Đặt lại mật khẩu' : 'Chào mừng trở lại'}</h2>
-            <p className="muted">{mode === 'login' ? 'Đăng nhập để tiếp tục mua sắm.' : 'Nhập thông tin để tiếp tục.'}</p>
+            {mode !== 'verify' && (
+              <div className="tabs">
+                <button className={mode === 'login' ? 'active' : ''} onClick={() => changeMode('login')}>Đăng nhập</button>
+                <button className={mode === 'register' ? 'active' : ''} onClick={() => changeMode('register')}>Đăng ký</button>
+              </div>
+            )}
+            <h2>{mode === 'verify' ? 'Xác minh email' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Quên mật khẩu' : mode === 'reset' ? 'Đặt lại mật khẩu' : 'Chào mừng trở lại'}</h2>
+            <p className="muted">
+              {mode === 'verify'
+                ? `Nhập mã 6 chữ số đã gửi đến ${verificationEmail || form.email}.`
+                : mode === 'login'
+                  ? 'Đăng nhập để tiếp tục mua sắm.'
+                  : 'Nhập thông tin để tiếp tục.'}
+            </p>
             <form onSubmit={submit}>
-              {mode === 'register' && <label>Họ và tên<input name="fullName" value={form.fullName} onChange={update} required minLength="2" /></label>}
-              {mode === 'register' && <label>Username<input name="username" value={form.username} onChange={update} required minLength="3" /></label>}
-              {mode === 'register' && <label>Số điện thoại<input name="phone" value={form.phone} onChange={update} required /></label>}
-              {mode === 'register' && <label>Địa chỉ<input name="address" value={form.address} onChange={update} required minLength="2" /></label>}
-              {mode === 'reset' && !resetToken && <label>Mã đặt lại mật khẩu<input name="token" value={form.token} onChange={update} required autoComplete="off" /></label>}
-              {mode !== 'reset' && <label>Email<input type="email" name="email" value={form.email} onChange={update} required /></label>}
-              {mode !== 'forgot' && <label>Mật khẩu<input type="password" name="password" value={form.password} onChange={update} required minLength="8" /></label>}
-              {(mode === 'register' || mode === 'reset') && <label>Xác nhận mật khẩu<input type="password" name="confirmPassword" value={form.confirmPassword} onChange={update} required minLength="8" /></label>}
-              <button type="submit" disabled={loading}>{loading ? 'Đang xử lý...' : mode === 'register' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Gửi yêu cầu' : mode === 'reset' ? 'Đổi mật khẩu' : 'Đăng nhập'}</button>
+              {mode === 'verify' ? (
+                <>
+                  <label>
+                    Mã OTP
+                    <input
+                      name="otp"
+                      type="text"
+                      value={form.otp}
+                      onChange={update}
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength="6"
+                      disabled={otpLockSecondsRemaining > 0}
+                    />
+                  </label>
+                  {verificationExpiresAt && (
+                    <p className="muted">
+                      {otpSecondsRemaining > 0
+                        ? `Mã hết hạn sau ${formatCountdown(otpSecondsRemaining)}.`
+                        : 'Mã OTP đã hết hạn. Bạn có thể yêu cầu gửi mã mới.'}
+                    </p>
+                  )}
+                  {otpLockSecondsRemaining > 0 && (
+                    <p className="error">
+                      Có thể thử xác minh lại sau {formatCountdown(otpLockSecondsRemaining)}.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  {mode === 'register' && <label>Họ và tên<input name="fullName" value={form.fullName} onChange={update} required minLength="2" /></label>}
+                  {mode === 'register' && <label>Username<input name="username" value={form.username} onChange={update} required minLength="3" /></label>}
+                  {mode === 'register' && <label>Số điện thoại<input name="phone" value={form.phone} onChange={update} required /></label>}
+                  {mode === 'register' && <label>Địa chỉ<input name="address" value={form.address} onChange={update} required minLength="2" /></label>}
+                  {mode === 'reset' && !resetToken && <label>Mã đặt lại mật khẩu<input name="token" value={form.token} onChange={update} required autoComplete="off" /></label>}
+                  {mode !== 'reset' && <label>Email<input type="email" name="email" value={form.email} onChange={update} required /></label>}
+                  {mode !== 'forgot' && <label>Mật khẩu<input type="password" name="password" value={form.password} onChange={update} required minLength="8" /></label>}
+                  {(mode === 'register' || mode === 'reset') && <label>Xác nhận mật khẩu<input type="password" name="confirmPassword" value={form.confirmPassword} onChange={update} required minLength="8" /></label>}
+                </>
+              )}
+              <button
+                type="submit"
+                disabled={loading || (mode === 'verify' && (
+                  form.otp.length !== 6
+                  || otpLockSecondsRemaining > 0
+                  || Boolean(verificationExpiresAt && otpSecondsRemaining === 0)
+                ))}
+              >
+                {loading
+                  ? 'Đang xử lý...'
+                  : mode === 'verify'
+                    ? 'Xác minh email'
+                    : mode === 'register'
+                      ? 'Tạo tài khoản'
+                      : mode === 'forgot'
+                        ? 'Gửi yêu cầu'
+                        : mode === 'reset'
+                          ? 'Đổi mật khẩu'
+                          : 'Đăng nhập'}
+              </button>
             </form>
+            {mode === 'verify' && (
+              <>
+                <button
+                  className="link"
+                  type="button"
+                  onClick={resendEmailOtp}
+                  disabled={loading || resendingOtp || otpSecondsRemaining > 0}
+                >
+                  {resendingOtp
+                    ? 'Đang gửi...'
+                    : otpSecondsRemaining > 0
+                      ? `Gửi lại OTP sau ${formatCountdown(otpSecondsRemaining)}`
+                      : 'Gửi lại OTP'}
+                </button>
+                <button className="link" type="button" onClick={() => changeMode('login')}>Quay lại đăng nhập</button>
+              </>
+            )}
             {mode === 'login' && <button className="link" onClick={() => changeMode('forgot')}>Quên mật khẩu?</button>}
             {(mode === 'forgot' || mode === 'reset') && <button className="link" onClick={() => changeMode('login')}>Quay lại đăng nhập</button>}
             {message && <p className="success">{message}</p>}

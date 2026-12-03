@@ -1,4 +1,6 @@
 const AppError = require("../utils/AppError");
+const userModel = require("../models/userModel");
+const { authRateLimits } = require("../config/config");
 
 const stores = new Map();
 const MAX_RATE_LIMIT_ENTRIES = 10000;
@@ -44,16 +46,36 @@ function createRateLimiter({ name, maxRequests, windowMs, keyGenerator = (req) =
     };
 }
 
-const loginRateLimiter = createRateLimiter({
-    name: "login",
-    maxRequests: process.env.AUTH_LOGIN_RATE_LIMIT_MAX || 10,
-    windowMs: process.env.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000
-});
-
 const refreshRateLimiter = createRateLimiter({
     name: "refresh",
     maxRequests: process.env.AUTH_REFRESH_RATE_LIMIT_MAX || 20,
     windowMs: process.env.AUTH_REFRESH_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000
 });
 
-module.exports = { createRateLimiter, loginRateLimiter, refreshRateLimiter };
+async function changePasswordRateLimiter(req, res, next) {
+    try {
+        const result = await userModel.consumeRateLimit(
+            "change-password",
+            String(req.user.id),
+            authRateLimits.changePasswordLimit,
+            authRateLimits.changePasswordWindowMs
+        );
+        if (!result.allowed) {
+            res.set("Retry-After", String(result.retryAfterSeconds));
+            return next(new AppError(
+                "Bạn đã thực hiện quá nhiều yêu cầu đổi mật khẩu. Vui lòng thử lại sau.",
+                429,
+                undefined,
+                {
+                    code: "CHANGE_PASSWORD_RATE_LIMITED",
+                    details: { retryAfterSeconds: result.retryAfterSeconds }
+                }
+            ));
+        }
+        return next();
+    } catch (error) {
+        return next(error);
+    }
+}
+
+module.exports = { createRateLimiter, refreshRateLimiter, changePasswordRateLimiter };

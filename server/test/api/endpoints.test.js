@@ -72,8 +72,8 @@ describe("API: Express endpoints (supertest)", () => {
         const adminToken = jwtUtils.generateAccessToken({ id: "u-adm", email: "a@test.com", role: "Admin" });
 
         stubs.stub(userModel, "findStatusById", async (id) => {
-            if (id === "u-cust") return { id, role: "Customer", isDelete: 0 };
-            if (id === "u-adm") return { id, role: "Admin", isDelete: 0 };
+            if (id === "u-cust") return { id, role: "Customer", isDelete: 0, isVerified: 1 };
+            if (id === "u-adm") return { id, role: "Admin", isDelete: 0, isVerified: 1 };
             return null;
         });
         stubs.stub(discountModel, "findAll", async () => ({
