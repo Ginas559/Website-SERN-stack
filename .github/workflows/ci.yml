@@ -37,11 +37,14 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Run Frontend Unit & UI Tests with Coverage
+        run: npm run test:coverage
+
       - name: Build frontend
         run: npm run build
 
   backend:
-    name: Backend - ESLint
+    name: Backend - Lint, Test and Coverage
     runs-on: ubuntu-latest
 
     defaults:
@@ -60,7 +63,15 @@ jobs:
           cache-dependency-path: server/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Run Backend Unit, Integration, API & NFR Tests with Coverage
+        env:
+          ACCESS_TOKEN_SECRET: ci-test-access-secret-key
+          REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
+          VNP_TMN_CODE: CITESTTMN
+          VNP_HASH_SECRET: CITESTHASHSECRET123456
+        run: npm run test:coverage
