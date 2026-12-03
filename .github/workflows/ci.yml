@@ -28,7 +28,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
   backend-lint:
     name: Backend - ESLint
@@ -46,7 +46,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run ESLint
         run: npm run lint
 
@@ -66,7 +66,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run unit tests
         run: npm run test:unit
         env:
@@ -91,7 +91,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run integration tests
         run: npm run test:integration
         env:
@@ -116,7 +116,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run API tests
         run: npm run test:api
         env:
@@ -141,7 +141,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run security tests
         run: npm run test:nfr
         env:
@@ -166,7 +166,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run coverage
         run: npm run test:coverage
         env:
@@ -191,7 +191,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
   frontend-lint:
     name: Frontend - ESLint
@@ -209,7 +209,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run ESLint
         run: npm run lint
 
@@ -229,7 +229,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run tests
         run: npm test
 
@@ -249,7 +249,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Run coverage
         run: npm run test:coverage
 
@@ -269,6 +269,6 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Build frontend
         run: npm run build
