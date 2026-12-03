@@ -1,0 +1,72 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { setupTestEnv } = require("../helpers/testEnv");
+
+setupTestEnv();
+
+const {
+    SHIPPING_RULE,
+    calculateDiscountedUnitPrice,
+    calculateShippingFee,
+    calculateSelectedItemsTotals,
+    isShippingPromotion
+} = require("../../src/utils/pricing");
+const {
+    DELIVERY_ZONE,
+    isHoChiMinh,
+    isInternalCityHcm,
+    resolveShippingZone
+} = require("../../src/utils/shippingZone");
+
+describe("Unit: pricing utils", () => {
+    it("TC-UNIT-PRICE-01: tinh don gia sau giam gia hop le va ca bien 0%/100%", () => {
+        assert.equal(calculateDiscountedUnitPrice(100000, 0), 100000);
+        assert.equal(calculateDiscountedUnitPrice(100000, 15), 85000);
+        assert.equal(calculateDiscountedUnitPrice(100000, 100), 0);
+        assert.equal(calculateDiscountedUnitPrice(-5000, 20), 0);
+        assert.equal(calculateDiscountedUnitPrice(100000, 150), 0);
+    });
+
+    it("TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000)", () => {
+        assert.equal(calculateShippingFee(0), 0);
+        assert.equal(calculateShippingFee(249999), SHIPPING_RULE.standardFee);
+        assert.equal(calculateShippingFee(250000), 0);
+        assert.equal(calculateShippingFee(500000), 0);
+        assert.equal(calculateShippingFee(100000, { freeThreshold: 100000, standardFee: 30000 }), 0);
+    });
+
+    it("TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon", () => {
+        const result = calculateSelectedItemsTotals([
+            { book_id: 1, price: 100000, discount: 10, quantity: 2 },
+            { bookId: 2, price: 50000, discount: 0, quantity: 1 }
+        ]);
+        assert.equal(result.subtotal, 230000);
+        assert.equal(result.totalQuantity, 3);
+        assert.equal(result.lineItems.length, 2);
+        assert.deepEqual(result.lineItems[0], {
+            bookId: 1,
+            quantity: 2,
+            unitPrice: 90000,
+            total: 180000
+        });
+    });
+
+    it("TC-UNIT-PRICE-04: nhan dien ma khuyen mai FREESHIP", () => {
+        assert.equal(isShippingPromotion({ code: "freeship50" }), true);
+        assert.equal(isShippingPromotion({ code: "  FREESHIP_MAX " }), true);
+        assert.equal(isShippingPromotion({ code: "BOOK20" }), false);
+        assert.equal(isShippingPromotion(null), false);
+    });
+
+    it("TC-UNIT-PRICE-05: phan loai vung giao hang theo ma tinh/quan (shippingZone)", () => {
+        assert.equal(isHoChiMinh(202), true);
+        assert.equal(isHoChiMinh(201), false);
+        assert.equal(isInternalCityHcm(1442), true);
+        assert.equal(isInternalCityHcm(9999), false);
+
+        assert.equal(resolveShippingZone({ provinceId: 202, districtId: 1451 }), DELIVERY_ZONE.INTERNAL_CITY);
+        assert.equal(resolveShippingZone({ provinceId: 202, districtId: 9999 }), DELIVERY_ZONE.HCM_SUBURBAN);
+        assert.equal(resolveShippingZone({ provinceId: 201, districtId: 1451 }), DELIVERY_ZONE.OUTSIDE_HCM);
+        assert.equal(resolveShippingZone(), DELIVERY_ZONE.OUTSIDE_HCM);
+    });
+});
