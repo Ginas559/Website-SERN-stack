@@ -4,11 +4,8 @@ const controller = require("../controllers/authController");
 const validate = require("../middleware/validateMiddleware");
 const { protect } = require("../middleware/authMiddleware");
 const {
-    loginRateLimiter,
     refreshRateLimiter,
-    registrationRateLimiter,
-    emailOtpRateLimiter,
-    emailOtpResendRateLimiter
+    changePasswordRateLimiter
 } = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
@@ -26,15 +23,15 @@ router.post("/register", [
     passwordRule(),
     body("confirmPassword").custom((value, { req }) => value === req.body.password)
         .withMessage("Mật khẩu xác nhận không khớp."),
-], validate, registrationRateLimiter, controller.register);
+], validate, controller.register);
 router.post("/verify-email", [
     body("email").trim().isEmail().withMessage("Email không hợp lệ."),
     body("otp").trim().matches(/^\d{6}$/).withMessage("Mã OTP phải gồm 6 chữ số."),
-], validate, emailOtpRateLimiter, controller.verifyEmail);
+], validate, controller.verifyEmail);
 router.post("/resend-otp", [
     body("email").trim().isEmail().withMessage("Email không hợp lệ."),
-], validate, emailOtpResendRateLimiter, controller.resendEmailOtp);
-router.post("/login", [body("email").trim().isEmail().withMessage("Email không hợp lệ."), body("password").notEmpty().withMessage("Vui lòng nhập mật khẩu.")], validate, loginRateLimiter, controller.login);
+], validate, controller.resendEmailOtp);
+router.post("/login", [body("email").trim().isEmail().withMessage("Email không hợp lệ."), body("password").notEmpty().withMessage("Vui lòng nhập mật khẩu.")], validate, controller.login);
 router.post("/refresh", refreshRateLimiter, controller.refresh);
 router.post("/logout", controller.logout);
 router.post("/forgot-password", [body("email").trim().isEmail().withMessage("Email không hợp lệ.")], validate, controller.forgotPassword);
@@ -48,6 +45,6 @@ router.post("/change-password", [
     body("currentPassword").notEmpty().withMessage("Vui lòng nhập mật khẩu hiện tại."),
     passwordRule("newPassword"),
     body("confirmPassword").custom((value, { req }) => value === req.body.newPassword).withMessage("Mật khẩu xác nhận không khớp."),
-], validate, controller.changePassword);
+], validate, changePasswordRateLimiter, controller.changePassword);
 
 module.exports = router;
