@@ -178,11 +178,11 @@ jobs:
           fi
 
           cd "$DEPLOY_DIR/client"
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
 
           cd "$DEPLOY_DIR/server"
-          npm ci
+          npm install --no-audit --no-fund
 
           if ! command -v pm2 >/dev/null 2>&1; then
             echo "Deployment failed: PM2 is not installed or is not on PATH." >&2
