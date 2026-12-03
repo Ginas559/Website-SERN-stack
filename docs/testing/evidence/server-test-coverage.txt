@@ -1,0 +1,124 @@
+
+> server@1.0.0 test:coverage
+> c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js
+
+◇ injected env (0) from .env
+▶ API: Express endpoints (supertest)
+  ✔ TC-API-01: GET / va GET /api/health tra ve 200 OK (50.6228ms)
+  ✔ TC-API-02: GET route khong ton tai tra ve 404 (6.1293ms)
+  ✔ TC-API-03: POST /api/auth/register & /api/auth/login chan payload khong hop le voi 400 (268.7505ms)
+  ✔ TC-API-04: Endpoint yeu cau dang nhap (/api/cart, /api/orders) tra ve 401 khi thieu token (9.178ms)
+  ✔ TC-API-05: GET /api/discounts tra ve 200 va danh sach khuyen mai tu model (6.6912ms)
+  ✔ TC-API-06: Admin endpoint tra ve 403 neu Customer goi, va 200 neu Admin goi (14.2402ms)
+  ✔ TC-API-07: GET /api/books va /api/books/:id chan tham so sai voi 400 (7.996ms)
+  ✔ TC-API-08: GET /api/payment/vnpay/ipn tra ve RspCode 97 khi checksum sai (4.4356ms)
+  ✔ TC-API-09: GET /api/shipper/assignments chan Customer voi 403 (5.1193ms)
+✔ API: Express endpoints (supertest) (374.988ms)
+◇ injected env (0) from .env
+▶ Integration: authMiddleware + jwt + rateLimitMiddleware
+  ✔ TC-INT-AUTH-01: protect + jwt xac thuc token hop le va chan token thieu/bi khoa (10.2716ms)
+  ✔ TC-INT-AUTH-02: optionalAuth cho phep guest va bo qua token loi (1.0039ms)
+  ✔ TC-INT-AUTH-03: restrictTo chan role khong hop le voi 403 (0.4585ms)
+  ✔ TC-INT-AUTH-04: createRateLimiter chan request thu N+1 voi ma 429 va Retry-After (0.7222ms)
+✔ Integration: authMiddleware + jwt + rateLimitMiddleware (14.0798ms)
+◇ injected env (0) from .env
+▶ Integration: orderService.createOrderFromCart
+  ✔ TC-INT-ORD-01: chan thong tin nguoi nhan va phuong thuc thanh toan khong hop le (5.5299ms)
+  ✔ TC-INT-ORD-02: chan gio hang khong ton tai, gio rong hoac sach vuot ton kho (2.1437ms)
+  ✔ TC-INT-ORD-03: phat hien sai lech phi van chuyen GHN (expectedShippingFee mismatch -> 409) (28.3556ms)
+✔ Integration: orderService.createOrderFromCart (38.2321ms)
+◇ injected env (0) from .env
+▶ NFR Security: Auth, RBAC, Payload Limit & Integrity
+  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (49.6332ms)
+  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (8.7458ms)
+{
+  method: 'POST',
+  path: '/api/auth/login',
+  statusCode: 413,
+  error: PayloadTooLargeError: request entity too large
+      at readStream (Website-SERN-stack\server\node_modules\raw-body\index.js:163:17)
+      at getRawBody (Website-SERN-stack\server\node_modules\raw-body\index.js:116:12)
+      at read (Website-SERN-stack\server\node_modules\body-parser\lib\read.js:134:3)
+      at jsonParser (Website-SERN-stack\server\node_modules\body-parser\lib\types\json.js:60:5)
+      at Layer.handleRequest (Website-SERN-stack\server\node_modules\router\lib\layer.js:152:17)
+      at trimPrefix (Website-SERN-stack\server\node_modules\router\index.js:342:13)
+      at Website-SERN-stack\server\node_modules\router\index.js:297:9
+      at processParams (Website-SERN-stack\server\node_modules\router\index.js:582:12)
+      at next (Website-SERN-stack\server\node_modules\router\index.js:291:5)
+      at cors (Website-SERN-stack\server\node_modules\cors\lib\index.js:188:7) {
+    expected: 15393,
+    length: 15393,
+    limit: 10240,
+    type: 'entity.too.large'
+  }
+}
+  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (10.6343ms)
+  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (1.2921ms)
+  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (0.7702ms)
+✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (72.4592ms)
+◇ injected env (0) from .env
+▶ Unit: authService & jwt
+  ✔ TC-UNIT-AUTH-01: tao va giai ma Access/Refresh JWT token hop le (7.2726ms)
+  ✔ TC-UNIT-AUTH-02: register thanh cong va chan trung username/email (398.2721ms)
+  ✔ TC-UNIT-AUTH-03: login chan sai mat khau, tai khoan bi khoa va cap token khi hop le (10.031ms)
+  ✔ TC-UNIT-AUTH-04: refresh token rotation va chan token bi thu hoi (1.3351ms)
+✔ Unit: authService & jwt (418.161ms)
+▶ Unit: cartService
+  ✔ TC-UNIT-CART-01: addItem chan bookId va quantity khong hop le (ca am va ca bien) (3.6543ms)
+  ✔ TC-UNIT-CART-02: addItem chan sach khong ton tai, het hang, vuot ton kho va them thanh cong (1.7229ms)
+  ✔ TC-UNIT-CART-03: updateItemQuantity chan sach khong co trong gio va cap nhat thanh cong (0.9567ms)
+  ✔ TC-UNIT-CART-04: removeItem va clearCart xoa dung san pham va chan sach khong co trong gio (0.9482ms)
+  ✔ TC-UNIT-CART-05: calculateCartSummary tinh tong goc, tien giam va phi ship (0.6745ms)
+  ✔ TC-UNIT-CART-06: validateCart phat hien gio trong, sach het hang, ngung kinh doanh va doi gia (1.1893ms)
+  ✔ TC-UNIT-CART-07: applyCoupon chan ma rong/gio trong va ap ma thanh cong cho item duoc chon (2.0194ms)
+✔ Unit: cartService (13.8727ms)
+▶ Unit: discountService
+  ✔ TC-UNIT-DISC-01: createDiscount chan du lieu am, % > 100, ngay ket thuc < ngay bat dau (3.5986ms)
+  ✔ TC-UNIT-DISC-02: calculateDiscountValue tinh giam gia PERCENT co tran maxDiscountValue va FIXED (0.6336ms)
+  ✔ TC-UNIT-DISC-03: getDiscountByCode chan ma het han, chua den ngay ap dung, het luot (1.4476ms)
+  ✔ TC-UNIT-DISC-04: validateAndCalculatePromotion tinh giam gia don hang va FREESHIP (27.2852ms)
+✔ Unit: discountService (35.0742ms)
+◇ injected env (0) from .env
+▶ Unit: paymentService (VNPAY)
+  ✔ TC-UNIT-PAY-01: sortObject & buildSignData sap xep key va encode dung chuan (3.8217ms)
+  ✔ TC-UNIT-PAY-02: getVnpayResponseText tra ve thong diep dung va fallback (0.394ms)
+  ✔ TC-UNIT-PAY-03: generatePaymentUrl tao URL hop le va verifyPaymentSignature xac thuc dung (2.9445ms)
+  ✔ TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen (3.6702ms)
+  ✔ TC-UNIT-PAY-05: processPaymentReturn xu ly thanh cong va that bai dung chuan (4.2575ms)
+  ✔ TC-UNIT-PAY-06: processPaymentIPN tra ve ma RspCode dung cho checksum sai, don da xac nhan va thanh cong (2.4139ms)
+✔ Unit: paymentService (VNPAY) (20.3099ms)
+▶ Unit: pricing utils
+  ✔ TC-UNIT-PRICE-01: tinh don gia sau giam gia hop le va ca bien 0%/100% (2.2263ms)
+  ✔ TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000) (0.2701ms)
+  ✔ TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon (0.9911ms)
+  ✔ TC-UNIT-PRICE-04: nhan dien ma khuyen mai FREESHIP (0.1469ms)
+  ✔ TC-UNIT-PRICE-05: phan loai vung giao hang theo ma tinh/quan (shippingZone) (0.2404ms)
+✔ Unit: pricing utils (5.4527ms)
+ℹ tests 47
+ℹ suites 9
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10081.3397
+-------------------------|---------|----------|---------|---------|---------------------------------
+File                     | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s               
+-------------------------|---------|----------|---------|---------|---------------------------------
+All files                |   77.36 |    69.02 |   84.61 |   77.36 |                                 
+ middleware              |   87.34 |    80.76 |     100 |   87.34 |                                 
+  authMiddleware.js      |   84.05 |       80 |     100 |   84.05 | 27-28,30-31,50-56               
+  errorMiddleware.js     |     100 |    85.71 |     100 |     100 | 2                               
+  rateLimitMiddleware.js |   84.74 |    73.33 |     100 |   84.74 | 19-25,28-29                     
+  validateMiddleware.js  |     100 |      100 |     100 |     100 |                                 
+ services                |   73.57 |    64.03 |   77.77 |   73.57 |                                 
+  authService.js         |   66.66 |    76.92 |   63.63 |   66.66 | ...81-89,91-101,103-108,110-118 
+  cartService.js         |   82.41 |    57.14 |   83.33 |   82.41 | ...-422,426-427,429-430,432-433 
+  discountService.js     |   60.73 |    61.64 |   66.66 |   60.73 | ...-341,344-345,348-349,362-377 
+  paymentService.js      |   80.42 |    73.21 |     100 |   80.42 | ...-229,234-235,240-241,245-268 
+ utils                   |     100 |    88.23 |     100 |     100 |                                 
+  AppError.js            |     100 |    66.66 |     100 |     100 | 6                               
+  jwt.js                 |     100 |      100 |     100 |     100 |                                 
+  pricing.js             |     100 |    84.21 |     100 |     100 | 9,29-36                         
+  shippingZone.js        |     100 |      100 |     100 |     100 |                                 
+-------------------------|---------|----------|---------|---------|---------------------------------

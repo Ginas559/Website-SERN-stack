@@ -1,0 +1,31 @@
+
+> client@0.0.0 test:coverage
+> vitest run --coverage
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mWebsite-SERN-stack/client[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32m✓[39m src/test/pricing.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/test/cartSlice.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/test/components.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 651[2mms[22m[39m
+   [32m✓[39m Client UI/Component Flow Tests [2m(5)[22m
+     [33m[2m✓[22m[39m TC-FE-UI-01: CartSummary hien thi mien phi ship, trang thai nut checkout va goi callback[33m 355[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 23:13:05
+[2m   Duration [22m 7.83s[2m (environment 73%, setup 12%, import 9%, tests 3%, worker 1%, transform 1%)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+------------------|---------|----------|---------|---------|--------------------
+File              | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s  
+------------------|---------|----------|---------|---------|--------------------
+All files         |   71.51 |    55.37 |    62.5 |   72.15 |                    
+ components       |   73.68 |    59.21 |    62.5 |      76 |                    
+  BookCard.jsx    |   71.69 |    58.57 |   53.84 |   74.46 | ...,80-82,86,91-99 
+  CartSummary.jsx |     100 |    66.66 |     100 |     100 | 29,51              
+  EmptyCart.jsx   |     100 |      100 |     100 |     100 |                    
+ store/slices     |   70.37 |    48.88 |    62.5 |   70.37 |                    
+  cartSlice.js    |   70.37 |    48.88 |    62.5 |   70.37 | ...209-214,225-227 
+------------------|---------|----------|---------|---------|--------------------
