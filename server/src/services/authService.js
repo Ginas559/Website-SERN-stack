@@ -5,7 +5,7 @@ const userModel = require("../models/userModel");
 const AppError = require("../utils/AppError");
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../utils/jwt");
 const { refreshTokenExpiresIn, refreshTokenSecret, resetTokenExpiresMinutes, authRateLimits } = require("../config/config");
-const { sendPasswordResetEmail, sendEmailVerificationOtp } = require("./emailService");
+const emailService = require("./emailService");
 const { generateEmailOtp, hashEmailOtp, matchesEmailOtp } = require("../utils/emailOtp");
 
 const EMAIL_OTP_LIFETIME_MS = 60 * 60 * 1000;
@@ -55,7 +55,7 @@ function emailOtpLockedError(otp, attemptsRemaining) {
 
 async function sendEmailOtpOrInvalidateOnFailure({ email, userId, otp, otpHash, accountCreated = false }) {
     try {
-        await sendEmailVerificationOtp(email, otp);
+        await emailService.sendEmailVerificationOtp(email, otp);
     } catch {
         const otpInvalidated = await userModel.expireEmailOtpIfMatches(userId, otpHash);
         let message;
@@ -372,7 +372,7 @@ async function requestPasswordReset(email) {
     }
     const saved = await userModel.saveResetToken(normalizedEmail, userModel.hashResetToken(token), expiresAt);
     if (saved) {
-        sendPasswordResetEmail(normalizedEmail, token).catch(() => {
+        emailService.sendPasswordResetEmail(normalizedEmail, token).catch(() => {
             console.error("Password reset email delivery failed.");
         });
     }

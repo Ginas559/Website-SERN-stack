@@ -7,6 +7,7 @@ setupTestEnv();
 
 const authService = require("../../src/services/authService");
 const userModel = require("../../src/models/userModel");
+const emailService = require("../../src/services/emailService");
 const jwtUtils = require("../../src/utils/jwt");
 
 const stubs = createStubManager();
@@ -30,9 +31,10 @@ describe("Unit: authService & jwt", () => {
     });
 
     it("TC-UNIT-AUTH-02: register thanh cong va chan trung username/email", async () => {
+        stubs.stub(emailService, "sendEmailVerificationOtp", async () => true);
         stubs.stub(userModel, "findByUsername", async (u) => (u === "taken" ? { id: "1" } : null));
         stubs.stub(userModel, "findByEmail", async (e) => (e === "taken@example.com" ? { id: "2" } : null));
-        stubs.stub(userModel, "create", async (data) => ({ ...data, full_name: data.fullName, role: "Customer" }));
+        stubs.stub(userModel, "createPendingUserWithEmailOtp", async (data) => ({ ...data, full_name: data.fullName, role: "Customer", isVerified: 0 }));
 
         await assert.rejects(
             () => authService.register({
@@ -77,10 +79,11 @@ describe("Unit: authService & jwt", () => {
                 return { id: "u-b", email, password: hash, isDelete: 1, blockReason: "Vi pham", role: "Customer" };
             }
             if (email === "active@example.com") {
-                return { id: "u-a", username: "active", full_name: "Active", email, password: hash, isDelete: 0, role: "Customer" };
+                return { id: "u-a", username: "active", full_name: "Active", email, password: hash, isDelete: 0, isVerified: 1, role: "Customer" };
             }
             return null;
         });
+        stubs.stub(userModel, "runLoginRateLimitAttempt", async (userId, verifyPassword) => ({ passwordMatches: await verifyPassword(), blocked: false }));
         stubs.stub(userModel, "saveRefreshToken", async () => true);
 
         await assert.rejects(() => authService.login({ email: "none@example.com", password: "Secret123" }), /không chính xác/);
