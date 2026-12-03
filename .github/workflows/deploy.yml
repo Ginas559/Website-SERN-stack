@@ -48,7 +48,10 @@ jobs:
                   len(host) <= 253
                   and all(
                       len(label) <= 63
-                      and re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                      and re.fullmatch(
+                          r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?",
+                          label
+                      )
                       for label in labels
                   )
               )
@@ -108,10 +111,10 @@ jobs:
 
           ssh_target="$EC2_USER@$EC2_HOST"
           ssh_options=(
-            -i "$key_file" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
+            -i "$key_file"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
             -o UserKnownHostsFile="$known_hosts_file"
             -o ConnectTimeout=15
           )
@@ -163,13 +166,16 @@ jobs:
             exit 1
           fi
 
+          echo "Stage: Fetch latest source"
           git fetch origin dev
+
           remote_env_path="$(git ls-tree -r --name-only FETCH_HEAD -- server/.env)"
           if [ -n "$remote_env_path" ]; then
             echo "Deployment aborted: origin/dev tracks server/.env; refusing to overwrite it." >&2
             exit 1
           fi
 
+          echo "Stage: Update source code"
           git merge --ff-only FETCH_HEAD
 
           if [ ! -f server/.env ]; then
@@ -177,18 +183,27 @@ jobs:
             exit 1
           fi
 
+          echo "Stage: Install frontend dependencies"
           cd "$DEPLOY_DIR/client"
           npm install --no-audit --no-fund
+
+          echo "Stage: Build frontend"
           npm run build
 
+          echo "Stage: Install backend dependencies"
           cd "$DEPLOY_DIR/server"
           npm install --no-audit --no-fund
 
+          echo "Stage: Run database migrations"
+          npm run migrate:run
+
+          echo "Stage: Validate PM2 installation"
           if ! command -v pm2 >/dev/null 2>&1; then
             echo "Deployment failed: PM2 is not installed or is not on PATH." >&2
             exit 1
           fi
 
+          echo "Stage: Check existing backend process"
           process_exists="$(pm2 jlist | node -e '
             let input = "";
             process.stdin.on("data", (chunk) => { input += chunk; });
@@ -200,12 +215,14 @@ jobs:
             });
           ')"
 
+          echo "Stage: Restart or start backend"
           if [ "$process_exists" = "yes" ]; then
             pm2 restart bookstore-backend
           else
             pm2 start server.js --name bookstore-backend
           fi
 
+          echo "Stage: Verify backend status"
           for attempt in {1..10}; do
             process_status="$(pm2 jlist | node -e '
               let input = "";
