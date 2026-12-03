@@ -14,6 +14,14 @@ module.exports = {
     accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
     refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
     resetTokenExpiresMinutes: Number(process.env.RESET_TOKEN_EXPIRES_MINUTES || 30),
+    authRateLimits: {
+        loginFailedLimit: 5,
+        loginFailedWindowMs: 15 * 60 * 1000,
+        changePasswordLimit: 5,
+        changePasswordWindowMs: 15 * 60 * 1000,
+        forgotPasswordLimit: 5,
+        forgotPasswordWindowMs: 60 * 60 * 1000,
+    },
     smtp: {
         host: process.env.SMTP_HOST,
         port: Number(process.env.SMTP_PORT || 587),

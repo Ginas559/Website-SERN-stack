@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require("uuid");
 const userModel = require("../models/userModel");
 const AppError = require("../utils/AppError");
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../utils/jwt");
-const { refreshTokenExpiresIn, refreshTokenSecret, resetTokenExpiresMinutes } = require("../config/config");
+const { refreshTokenExpiresIn, refreshTokenSecret, resetTokenExpiresMinutes, authRateLimits } = require("../config/config");
 const { sendPasswordResetEmail, sendEmailVerificationOtp } = require("./emailService");
 const { generateEmailOtp, hashEmailOtp, matchesEmailOtp } = require("../utils/emailOtp");
 
@@ -285,9 +285,29 @@ async function resendEmailOtp(email) {
 
 async function login({ email, password }) {
     const user = await userModel.findByEmail(normalizeEmail(email), { includeDeleted: true });
-    if (!user || !(await bcrypt.compare(password, user.password))) {
+    if (!user) {
         throw new AppError("Email hoặc mật khẩu không chính xác.", 401);
     }
+
+    const loginAttempt = await userModel.runLoginRateLimitAttempt(
+        user.id,
+        () => bcrypt.compare(password, user.password)
+    );
+    if (loginAttempt.blocked) {
+        throw new AppError(
+            "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau.",
+            429,
+            undefined,
+            {
+                code: "LOGIN_RATE_LIMITED",
+                details: { retryAfterSeconds: loginAttempt.retryAfterSeconds }
+            }
+        );
+    }
+    if (!loginAttempt.passwordMatches) {
+        throw new AppError("Email hoặc mật khẩu không chính xác.", 401);
+    }
+
     if (user.isDelete) {
         const reasonMsg = user.blockReason ? ` Lý do: ${user.blockReason}.` : "";
         throw new AppError(`Tài khoản của bạn đã bị khóa.${reasonMsg} Vui lòng liên hệ bộ phận hỗ trợ/quản trị viên để được giải quyết.`, 403);
@@ -333,6 +353,23 @@ async function requestPasswordReset(email) {
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + resetTokenExpiresMinutes * 60000);
     const normalizedEmail = normalizeEmail(email);
+    const rateLimit = await userModel.consumeRateLimit(
+        "forgot-password-send",
+        normalizedEmail,
+        authRateLimits.forgotPasswordLimit,
+        authRateLimits.forgotPasswordWindowMs
+    );
+    if (!rateLimit.allowed) {
+        throw new AppError(
+            "Bạn đã gửi quá nhiều yêu cầu khôi phục mật khẩu. Vui lòng thử lại sau.",
+            429,
+            undefined,
+            {
+                code: "FORGOT_PASSWORD_RATE_LIMITED",
+                details: { retryAfterSeconds: rateLimit.retryAfterSeconds }
+            }
+        );
+    }
     const saved = await userModel.saveResetToken(normalizedEmail, userModel.hashResetToken(token), expiresAt);
     if (saved) {
         sendPasswordResetEmail(normalizedEmail, token).catch(() => {

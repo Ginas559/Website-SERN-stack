@@ -12,6 +12,13 @@ function errorHandler(error, req, res, next) {
         });
     }
 
+    if (statusCode === 429) {
+        const retryAfterSeconds = Number(error.details?.retryAfterSeconds);
+        if (Number.isInteger(retryAfterSeconds) && retryAfterSeconds > 0) {
+            res.set("Retry-After", String(retryAfterSeconds));
+        }
+    }
+
     const response = {
         message: exposeError ? error.message : "Đã xảy ra lỗi máy chủ."
     };
