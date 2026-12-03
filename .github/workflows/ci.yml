@@ -12,66 +12,263 @@ on:
       - main
 
 jobs:
-  frontend:
-    name: Frontend - Lint and Build
+  backend-install:
+    name: Backend - Install dependencies
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: client
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Run ESLint
-        run: npm run lint
-
-      - name: Run Frontend Unit & UI Tests with Coverage
-        run: npm run test:coverage
-
-      - name: Build frontend
-        run: npm run build
-
-  backend:
-    name: Backend - Lint, Test and Coverage
-    runs-on: ubuntu-latest
-
     defaults:
       run:
         working-directory: server
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: server/package-lock.json
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+  backend-lint:
+    name: Backend - ESLint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run Backend Unit, Integration, API & NFR Tests with Coverage
+  backend-unit-tests:
+    name: Backend - Unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run unit tests
+        run: npm run test:unit
         env:
           ACCESS_TOKEN_SECRET: ci-test-access-secret-key
           REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
           VNP_TMN_CODE: CITESTTMN
           VNP_HASH_SECRET: CITESTHASHSECRET123456
+
+  backend-integration-tests:
+    name: Backend - Integration tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run integration tests
+        run: npm run test:integration
+        env:
+          ACCESS_TOKEN_SECRET: ci-test-access-secret-key
+          REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
+          VNP_TMN_CODE: CITESTTMN
+          VNP_HASH_SECRET: CITESTHASHSECRET123456
+
+  backend-api-tests:
+    name: Backend - API tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run API tests
+        run: npm run test:api
+        env:
+          ACCESS_TOKEN_SECRET: ci-test-access-secret-key
+          REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
+          VNP_TMN_CODE: CITESTTMN
+          VNP_HASH_SECRET: CITESTHASHSECRET123456
+
+  backend-security-tests:
+    name: Backend - Security tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run security tests
+        run: npm run test:nfr
+        env:
+          ACCESS_TOKEN_SECRET: ci-test-access-secret-key
+          REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
+          VNP_TMN_CODE: CITESTTMN
+          VNP_HASH_SECRET: CITESTHASHSECRET123456
+
+  backend-coverage:
+    name: Backend - Coverage
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run coverage
         run: npm run test:coverage
+        env:
+          ACCESS_TOKEN_SECRET: ci-test-access-secret-key
+          REFRESH_TOKEN_SECRET: ci-test-refresh-secret-key
+          VNP_TMN_CODE: CITESTTMN
+          VNP_HASH_SECRET: CITESTHASHSECRET123456
+
+  frontend-install:
+    name: Frontend - Install dependencies
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+  frontend-lint:
+    name: Frontend - ESLint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run ESLint
+        run: npm run lint
+
+  frontend-tests:
+    name: Frontend - Unit and UI tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run tests
+        run: npm test
+
+  frontend-coverage:
+    name: Frontend - Coverage
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run coverage
+        run: npm run test:coverage
+
+  frontend-build:
+    name: Frontend - Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build frontend
+        run: npm run build
