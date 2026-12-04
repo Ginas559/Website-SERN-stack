@@ -372,6 +372,17 @@
     transition: all 0.2s ease;
 }
 
+.coupon-error {
+    margin-top: 8px;
+    color: #b42318;
+    background: #fff1f0;
+    border: 1px solid #f3b6b2;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
 .coupon-btn:hover {
     background-color: #007390;
 }
