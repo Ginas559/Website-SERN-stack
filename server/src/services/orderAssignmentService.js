@@ -2,6 +2,7 @@ const { v4: uuidv4, validate: validateUuid } = require("uuid");
 const { sql } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
+const auditLogService = require("./auditLogService");
 
 function parseGhnInfo(value) {
     if (!value) return {};
@@ -157,7 +158,11 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
         }, transaction);
 
         await transaction.commit();
-        return assignment;
+        return {
+            ...assignment,
+            beforeData: { assignment: null, order: { id: normalizedOrderId, status: Number(order.status) } },
+            afterData: { assignment, order: { id: normalizedOrderId, status: Number(order.status) } }
+        };
     } catch (error) {
         try {
             await transaction.rollback();
@@ -168,7 +173,7 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
     }
 }
 
-async function updateAssignmentByShipper({ assignmentId, shipperId, action, rejectionReason = null } = {}) {
+async function updateAssignmentByShipper({ assignmentId, shipperId, action, rejectionReason = null, auditRequest = null } = {}) {
     const normalizedAssignmentId = validateId(assignmentId, "Mã phân công");
     const normalizedShipperId = validateId(shipperId, "ID shipper");
     const normalizedAction = String(action || "").trim().toUpperCase();
@@ -224,6 +229,16 @@ async function updateAssignmentByShipper({ assignmentId, shipperId, action, reje
             throw new AppError("Phân công đã được xử lý bởi thao tác khác.", 409);
         }
 
+        if (normalizedAction === "ACCEPT" && auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "UPDATE_ORDER_STATUS",
+                entityType: "ORDER",
+                entityId: assignment.order_id,
+                beforeData: { id: assignment.order_id, status: assignment.orderStatus },
+                afterData: { id: assignment.order_id, status: 2 }
+            }, transaction);
+        }
+
         await transaction.commit();
         return updated;
     } catch (error) {
@@ -236,7 +251,7 @@ async function updateAssignmentByShipper({ assignmentId, shipperId, action, reje
     }
 }
 
-async function completeAssignment({ assignmentId, shipperId, note = null, codCollected = false } = {}) {
+async function completeAssignment({ assignmentId, shipperId, note = null, codCollected = false, auditRequest = null } = {}) {
     const normalizedAssignmentId = validateId(assignmentId, "Mã phân công");
     const normalizedShipperId = validateId(shipperId, "ID shipper");
     const cleanNote = note === null || note === undefined ? null : String(note).trim();
@@ -277,6 +292,16 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
         const updated = await orderAssignmentModel.updateCompleted(normalizedAssignmentId, normalizedShipperId, cleanNote || null, transaction);
         if (!updated) {
             throw new AppError("Phân công đã được xử lý bởi thao tác khác.", 409);
+        }
+
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "UPDATE_ORDER_STATUS",
+                entityType: "ORDER",
+                entityId: assignment.order_id,
+                beforeData: { id: assignment.order_id, status: assignment.orderStatus },
+                afterData: { id: assignment.order_id, status: 3 }
+            }, transaction);
         }
 
         await transaction.commit();

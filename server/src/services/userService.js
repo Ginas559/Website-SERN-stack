@@ -2,6 +2,12 @@ const userModel = require("../models/userModel");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
+const auditLogService = require("./auditLogService");
+
+function userStatusSnapshot(user) {
+    if (!user) return null;
+    return { id: user.id, isDelete: user.isDelete, blockReason: user.blockReason };
+}
 
 function validateProfileUpdate({ fullName, phoneNumber, address, avatar }) {
     if (fullName !== undefined) {
@@ -172,7 +178,7 @@ async function getAdminUserById(userId) {
     return user;
 }
 
-async function blockUser(targetUserId, { blockReason = null } = {}, adminId) {
+async function blockUser(targetUserId, { blockReason = null } = {}, adminId, auditRequest = null) {
     if (!targetUserId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
@@ -213,6 +219,15 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId) {
             throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
         }
         await orderAssignmentModel.cancelActiveByShipperId(targetUserId, "Tài khoản shipper đã bị khóa.", transaction);
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "BLOCK_USER",
+                entityType: "USER",
+                entityId: blockedUser.id,
+                beforeData: userStatusSnapshot(user),
+                afterData: userStatusSnapshot(blockedUser),
+            }, transaction);
+        }
         await transaction.commit();
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }
@@ -226,7 +241,7 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId) {
     return blockedUser;
 }
 
-async function restoreUser(targetUserId) {
+async function restoreUser(targetUserId, auditRequest = null) {
     if (!targetUserId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
@@ -240,20 +255,37 @@ async function restoreUser(targetUserId) {
         return user;
     }
 
-    const restoredUser = await userModel.restore(targetUserId);
-    if (!restoredUser) {
-        throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const restoredUser = await userModel.restore(targetUserId, transaction);
+        if (!restoredUser) {
+            throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
+        }
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "RESTORE_USER",
+                entityType: "USER",
+                entityId: restoredUser.id,
+                beforeData: userStatusSnapshot(user),
+                afterData: userStatusSnapshot(restoredUser),
+            }, transaction);
+        }
+        await transaction.commit();
+        return restoredUser;
+    } catch (error) {
+        await transaction.rollback().catch(() => null);
+        throw error;
     }
-
-    return restoredUser;
 }
 
-async function changeUserStatus(targetUserId, { isDelete, blockReason = null } = {}, adminId) {
+async function changeUserStatus(targetUserId, { isDelete, blockReason = null } = {}, adminId, auditRequest = null) {
     if (Number(isDelete) === 1) {
-        return blockUser(targetUserId, { blockReason }, adminId);
+        return blockUser(targetUserId, { blockReason }, adminId, auditRequest);
     }
     if (Number(isDelete) === 0) {
-        return restoreUser(targetUserId);
+        return restoreUser(targetUserId, auditRequest);
     }
     throw new AppError("Trạng thái isDelete không hợp lệ.", 400);
 }

@@ -650,10 +650,11 @@ async function block(id, blockReason = null, transaction = null) {
     return result.recordset[0] || null;
 }
 
-async function restore(id) {
+async function restore(id, transaction = null) {
     const pool = await connectDB();
+    const executor = transaction || pool;
     try {
-        const result = await pool.request()
+        const result = await new sql.Request(executor)
             .input("id", sql.Char(36), id)
             .query(`UPDATE dbo.Users
                     SET isDelete = 0, blockReason = NULL, updatedAt = GETDATE()

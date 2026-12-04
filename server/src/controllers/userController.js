@@ -60,7 +60,8 @@ async function adminChangeStatus(req, res, next) {
         const user = await userService.changeUserStatus(
             req.params.id,
             { isDelete: req.body.isDelete, blockReason: req.body.blockReason },
-            req.user.id
+            req.user.id,
+            req
         );
         return res.status(200).json({
             status: "success",
@@ -77,7 +78,8 @@ async function adminBlockUser(req, res, next) {
         const user = await userService.blockUser(
             req.params.id,
             { blockReason: req.body.blockReason || req.body.reason },
-            req.user.id
+            req.user.id,
+            req
         );
         return res.status(200).json({
             status: "success",
@@ -91,7 +93,7 @@ async function adminBlockUser(req, res, next) {
 
 async function adminRestoreUser(req, res, next) {
     try {
-        const user = await userService.restoreUser(req.params.id);
+        const user = await userService.restoreUser(req.params.id, req);
         return res.status(200).json({
             status: "success",
             message: "Đã khôi phục người dùng thành công.",

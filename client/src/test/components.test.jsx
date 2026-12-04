@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import CartSummary from '../components/CartSummary'
 import EmptyCart from '../components/EmptyCart'
 import BookCard from '../components/BookCard'
+import AdminAuditLogTable from '../components/AdminAuditLogTable'
+import auditLogService from '../services/auditLogService'
+
+vi.mock('../services/auditLogService', () => ({
+  default: { getAdminAuditLogs: vi.fn() },
+}))
 
 afterEach(() => {
   cleanup()
@@ -128,5 +134,51 @@ describe('Client UI/Component Flow Tests', () => {
     const saved = JSON.parse(localStorage.getItem('guestWishlist') || '[]')
     expect(saved).toHaveLength(1)
     expect(saved[0].id).toBe(202)
+  })
+
+  it('TC-FE-UI-AUDIT-01: Audit Log hien thi ban ghi va snapshot', async () => {
+    auditLogService.getAdminAuditLogs.mockResolvedValueOnce({
+      data: [{
+        id: 1,
+        createdAt: '2026-12-04T08:00:00.000Z',
+        actor_username: 'admin01',
+        action: 'UPDATE_BOOK',
+        entity_type: 'BOOK',
+        entity_id: 42,
+        before_data: { title: 'Cu' },
+        after_data: { title: 'Moi' },
+      }],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    })
+
+    render(<AdminAuditLogTable />)
+
+    expect(await screen.findByText('UPDATE_BOOK')).toBeInTheDocument()
+    expect(screen.getByText(/admin01/)).toBeInTheDocument()
+    expect(screen.getAllByText('title', { exact: true }).length).toBe(2)
+    expect(screen.getAllByText('Cu', { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Moi', { exact: true }).length).toBeGreaterThan(0)
+  })
+
+  it('TC-FE-UI-AUDIT-02: Audit Log gui filter va phan trang', async () => {
+    auditLogService.getAdminAuditLogs
+      .mockResolvedValueOnce({ data: [], pagination: { page: 1, limit: 20, total: 21, totalPages: 2 } })
+      .mockResolvedValue({ data: [], pagination: { page: 2, limit: 20, total: 21, totalPages: 2 } })
+
+    const user = userEvent.setup()
+    render(<AdminAuditLogTable />)
+    await screen.findByText('Chưa có bản ghi audit.')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc hành động' }), 'UPDATE_BOOK')
+    await waitFor(() => expect(auditLogService.getAdminAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ action: 'UPDATE_BOOK' })))
+
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }))
+    await waitFor(() => expect(auditLogService.getAdminAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })))
+  })
+
+  it('TC-FE-UI-AUDIT-03: Audit Log hien thi loi API', async () => {
+    auditLogService.getAdminAuditLogs.mockRejectedValueOnce(new Error('Loi ket noi'))
+    render(<AdminAuditLogTable />)
+    expect(await screen.findByText('Loi ket noi')).toBeInTheDocument()
   })
 })

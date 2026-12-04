@@ -59,7 +59,7 @@ function getStatusBadge(status) {
   }
 }
 
-function AdminOverviewDashboard({ onNavigateTab }) {
+function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
   const [timeRange, setTimeRange] = useState('7days')
   const [groupBy, setGroupBy] = useState('day')
   const [customStart, setCustomStart] = useState('')
@@ -150,7 +150,7 @@ function AdminOverviewDashboard({ onNavigateTab }) {
     return () => {
       isCurrent = false
     }
-  }, [queryParams, refreshTrigger])
+  }, [queryParams, refreshTrigger, refreshKey])
 
   const overview = dashboardData?.overview || {}
   const revenue = overview.revenue || {}
