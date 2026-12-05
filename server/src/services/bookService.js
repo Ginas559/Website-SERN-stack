@@ -1,4 +1,6 @@
 const bookModel = require("../models/bookModel");
+const branchModel = require("../models/branchModel");
+const branchInventoryModel = require("../models/branchInventoryModel");
 const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
@@ -258,13 +260,49 @@ async function changeBookStatus(id, isDelete) {
     return { message: "Khôi phục kinh doanh sách thành công.", isDelete: 0 };
 }
 
-async function getBookById(id) {
+async function resolveBranchContext(rawBranchId, { activeOnly = false } = {}) {
+    if (rawBranchId !== undefined && rawBranchId !== null && rawBranchId !== "") {
+        const branchId = Number(rawBranchId);
+        if (!Number.isInteger(branchId) || branchId <= 0 || branchId > MAX_INT32) {
+            throw new AppError("Mã chi nhánh không hợp lệ.", 400);
+        }
+        const branch = await branchModel.findById(branchId, { includeDeleted: false });
+        if (!branch || (activeOnly && !branch.is_active)) {
+            throw new AppError("Không tìm thấy chi nhánh.", 404);
+        }
+        return { branch, explicit: true };
+    }
+    const defaultBranch = await branchModel.findDefault();
+    return { branch: defaultBranch, explicit: false };
+}
+
+function applyBranchStockToBook(book, branch, stockQuantity, explicit) {
+    if (!book || !branch) return book;
+    const totalQuantity = Number(book.quantity) || 0;
+    const branchQuantity = Number(stockQuantity) || 0;
+    return {
+        ...book,
+        branch_id: branch.id,
+        branch_quantity: branchQuantity,
+        total_quantity: totalQuantity,
+        quantity: explicit ? branchQuantity : totalQuantity,
+    };
+}
+
+async function getBookById(id, options = {}) {
     const bookId = validateBookId(id);
     const book = await bookModel.findById(bookId, { includeDeleted: true });
     if (!book) {
         throw new AppError("Không tìm thấy ấn phẩm sách yêu cầu.", 404);
     }
-    return book;
+    const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: false });
+    const branchStocks = await branchInventoryModel.getStockSummaryByBook(bookId);
+    const matchedStock = branch ? branchStocks.find((item) => Number(item.branch_id) === Number(branch.id)) : null;
+    const enrichedBook = applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit);
+    return {
+        ...enrichedBook,
+        branchStocks,
+    };
 }
 
 async function getClientBooks(options = {}) {
@@ -310,7 +348,9 @@ async function getClientBooks(options = {}) {
 
     const search = typeof options.search === "string" ? options.search.trim() : "";
 
-    return await bookModel.findAllClient({
+    const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: true });
+
+    const result = await bookModel.findAllClient({
         page,
         limit,
         search,
@@ -320,18 +360,36 @@ async function getClientBooks(options = {}) {
         sort,
         includeDeleted: false,
     });
+
+    if (branch && result.books.length > 0) {
+        const stockMap = await branchInventoryModel.getStockByBranchMap(
+            branch.id,
+            result.books.map((book) => book.id)
+        );
+        result.books = result.books.map((book) =>
+            applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
+        );
+    }
+
+    return result;
 }
 
-async function getClientBookDetail(id, relatedLimit = 4) {
+async function getClientBookDetail(id, relatedLimit = 4, options = {}) {
     const bookId = validateBookId(id);
     const book = await bookModel.findByIdClient(bookId);
     if (!book || book.isDelete) {
         throw new AppError("Không tìm thấy ấn phẩm sách yêu cầu.", 404);
     }
+    const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: true });
+    const branchStocks = await branchInventoryModel.getStockSummaryByBook(bookId);
+    const matchedStock = branch ? branchStocks.find((item) => Number(item.branch_id) === Number(branch.id)) : null;
+    const enrichedBook = applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit);
+
     const categoryIds = (book.categories || []).map((cat) => cat.id);
     const relatedBooks = await bookModel.findRelatedBooks(bookId, categoryIds, relatedLimit);
     return {
-        ...book,
+        ...enrichedBook,
+        branchStocks,
         relatedBooks,
     };
 }
@@ -419,7 +477,9 @@ async function getAdminBooks(options = {}) {
 
     const search = typeof options.search === "string" ? options.search.trim() : "";
 
-    return await bookModel.findAll({
+    const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: false });
+
+    const result = await bookModel.findAll({
         page,
         limit,
         search,
@@ -430,6 +490,18 @@ async function getAdminBooks(options = {}) {
         includeDeleted: true,
         isDelete,
     });
+
+    if (branch && result.books.length > 0) {
+        const stockMap = await branchInventoryModel.getStockByBranchMap(
+            branch.id,
+            result.books.map((book) => book.id)
+        );
+        result.books = result.books.map((book) =>
+            applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
+        );
+    }
+
+    return result;
 }
 
 module.exports = {

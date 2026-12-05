@@ -1,4 +1,5 @@
 const { sql, connectDB } = require("../config/connectDB");
+const branchInventoryModel = require("./branchInventoryModel");
 const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
@@ -64,6 +65,7 @@ async function create({
     discount = 0,
     purchase_price = 0,
     categoryIds = [],
+    defaultBranchId = null,
 }) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -98,6 +100,11 @@ async function create({
         if (categoryIds !== null && categoryIds !== undefined) {
             await syncBookCategories(transaction, createdBook.id, categoryIds);
         }
+
+        await branchInventoryModel.seedBookAcrossBranches(transaction, createdBook.id, {
+            defaultBranchId,
+            initialQuantity: quantity,
+        });
 
         await transaction.commit();
         isTransactionActive = false;
@@ -364,6 +371,18 @@ async function update(id, fields = {}, categoryIds = null) {
 
         if (categoryIds !== null && categoryIds !== undefined) {
             await syncBookCategories(transaction, id, categoryIds);
+        }
+
+        if (fields.quantity !== undefined) {
+            const syncedTotal = await branchInventoryModel.setDefaultBranchStockInTransaction(
+                transaction,
+                id,
+                fields.quantity,
+                fields.branchId || null
+            );
+            if (syncedTotal !== null && syncedTotal !== undefined) {
+                updatedBook.quantity = syncedTotal;
+            }
         }
 
         await transaction.commit();
