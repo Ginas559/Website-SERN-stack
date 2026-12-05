@@ -140,6 +140,11 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
         if (shipper.role !== "Shipper") {
             throw new AppError("Tài khoản được chọn không có role Shipper.", 400);
         }
+        if (order.branch_id !== null && order.branch_id !== undefined) {
+            if (shipper.branch_id === null || shipper.branch_id === undefined || Number(shipper.branch_id) !== Number(order.branch_id)) {
+                throw new AppError("Chỉ được phân công shipper thuộc cùng chi nhánh với đơn hàng.", 400);
+            }
+        }
 
         const assigner = await orderAssignmentModel.findUserForAssignment(normalizedAssignedBy, transaction);
         if (!assigner || assigner.isDelete === 1) {
@@ -147,6 +152,11 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
         }
         if (assigner.role !== "Admin") {
             throw new AppError("Chỉ Admin mới được phân công đơn hàng.", 403);
+        }
+        if (assigner.branch_id !== null && assigner.branch_id !== undefined && order.branch_id !== null && order.branch_id !== undefined) {
+            if (Number(assigner.branch_id) !== Number(order.branch_id)) {
+                throw new AppError("Bạn không có quyền phân công đơn hàng của chi nhánh khác.", 403);
+            }
         }
 
         const assignment = await orderAssignmentModel.create({

@@ -1,4 +1,5 @@
 const { sql, connectDB } = require("../config/connectDB");
+const AppError = require("../utils/AppError");
 
 async function getStockByBranch(branchId, bookId) {
     const pool = await connectDB();
@@ -271,6 +272,51 @@ async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = n
         `);
 }
 
+async function deductStock(branchId, bookId, quantity, transaction) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .input("quantity", sql.Int, quantity)
+        .query(`
+            UPDATE dbo.branch_inventory
+            SET quantity = quantity - @quantity,
+                updatedAt = SYSUTCDATETIME()
+            WHERE branch_id = @branch_id
+              AND book_id = @book_id
+              AND quantity >= @quantity
+        `);
+    if (result.rowsAffected[0] === 0) {
+        throw new AppError("Sản phẩm tại chi nhánh đã chọn không đủ số lượng tồn kho.", 409);
+    }
+    return syncBookTotalQuantity(executor, bookId);
+}
+
+async function restoreStock(branchId, bookId, quantity, transaction) {
+    const executor = transaction || await connectDB();
+    const updateResult = await new sql.Request(executor)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .input("quantity", sql.Int, quantity)
+        .query(`
+            UPDATE dbo.branch_inventory
+            SET quantity = quantity + @quantity,
+                updatedAt = SYSUTCDATETIME()
+            WHERE branch_id = @branch_id AND book_id = @book_id
+        `);
+    if (updateResult.rowsAffected[0] === 0) {
+        await new sql.Request(executor)
+            .input("branch_id", sql.Int, branchId)
+            .input("book_id", sql.Int, bookId)
+            .input("quantity", sql.Int, quantity)
+            .query(`
+                INSERT INTO dbo.branch_inventory (branch_id, book_id, quantity)
+                VALUES (@branch_id, @book_id, @quantity)
+            `);
+    }
+    return syncBookTotalQuantity(executor, bookId);
+}
+
 module.exports = {
     getStockByBranch,
     getStockByBranchMap,
@@ -280,5 +326,7 @@ module.exports = {
     syncBooksTotalQuantityForBranch,
     setDefaultBranchStockInTransaction,
     setStock,
-    seedBookAcrossBranches
+    seedBookAcrossBranches,
+    deductStock,
+    restoreStock
 };

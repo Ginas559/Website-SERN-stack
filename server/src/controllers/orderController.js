@@ -22,7 +22,8 @@ async function cancelOrder(req, res, next) {
         const result = await orderService.cancelOrder(req.params.id, userId, {
             reason: req.body.reason,
             currentStatus: req.body.currentStatus,
-            actorRole: req.user.role
+            actorRole: req.user.role,
+            actorUser: req.user
         });
         return res.status(200).json({
             status: "success",
@@ -36,10 +37,11 @@ async function cancelOrder(req, res, next) {
 
 async function updateStatus(req, res, next) {
     try {
-        const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
+        const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin", actorUser: req.user });
         const result = await orderService.updateOrderStatus(req.params.id, req.body.status, {
             currentStatus: req.body.currentStatus,
-            note: req.body.note
+            note: req.body.note,
+            actorUser: req.user
         });
         await auditLogService.recordBestEffort(req, { action: "UPDATE_ORDER_STATUS", entityType: "ORDER", entityId: req.params.id, beforeData: beforeOrder, afterData: result });
         return res.status(200).json({
@@ -54,7 +56,7 @@ async function updateStatus(req, res, next) {
 
 async function getAllOrdersForAdmin(req, res, next) {
     try {
-        const result = await orderService.getAllOrdersForAdmin(req.query);
+        const result = await orderService.getAllOrdersForAdmin(req.query, req.user);
         return res.status(200).json({
             status: "success",
             data: result
@@ -106,7 +108,7 @@ async function getUserOrders(req, res, next) {
 async function getOrderDetails(req, res, next) {
     try {
         const userId = req.user.id;
-        const result = await orderService.getOrderDetails(req.params.id, userId, { actorRole: req.user.role });
+        const result = await orderService.getOrderDetails(req.params.id, userId, { actorRole: req.user.role, actorUser: req.user });
         return res.status(200).json({
             status: "success",
             data: result

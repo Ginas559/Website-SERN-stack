@@ -255,6 +255,10 @@ async function adminDeleteBranch(id) {
     if (totalStock > 0) {
         throw new AppError("Không thể xóa chi nhánh vẫn còn sách tồn kho.", 400);
     }
+    const hasActiveOrders = await branchModel.hasActiveOrdersByBranch(id);
+    if (hasActiveOrders) {
+        throw new AppError("Không thể xóa chi nhánh đang có đơn hàng chưa hoàn tất.", 400);
+    }
     return branchModel.softDelete(id);
 }
 

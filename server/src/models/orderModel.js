@@ -3,8 +3,8 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 
-const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt";
-const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt";
+const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt";
+const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -62,6 +62,7 @@ async function create(orderData, transaction = null) {
         const result = await req
             .input("id", sql.Char(36), orderId)
             .input("user_id", sql.Char(36), orderData.userId || orderData.user_id || null)
+            .input("branch_id", sql.Int, orderData.branchId !== undefined && orderData.branchId !== null ? Number(orderData.branchId) : null)
             .input("total", sql.Int, Math.max(0, Number(orderData.total) || 0))
             .input("total_quantity", sql.Int, Math.max(0, Number(orderData.totalQuantity || orderData.total_quantity) || 0))
             .input("status", sql.Int, Number.isInteger(orderData.status) ? orderData.status : 0)
@@ -72,9 +73,9 @@ async function create(orderData, transaction = null) {
             .input("ghn_response", sql.NVarChar(sql.MAX), typeof orderData.ghnResponse === "object" ? JSON.stringify(orderData.ghnResponse) : (orderData.ghnResponse || null))
             .input("ghn_code", sql.VarChar(255), orderData.ghnCode || null)
             .input("ghn_fee", sql.Int, Math.max(0, Number(orderData.ghnFee) || 0))
-            .query(`INSERT INTO dbo.orders (id, user_id, total, total_quantity, status, pay_url, discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
+            .query(`INSERT INTO dbo.orders (id, user_id, branch_id, total, total_quantity, status, pay_url, discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
                     OUTPUT ${insertedOrderColumns}
-                    VALUES (@id, @user_id, @total, @total_quantity, @status, @pay_url, @discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, GETDATE(), GETDATE())`);
+                    VALUES (@id, @user_id, @branch_id, @total, @total_quantity, @status, @pay_url, @discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, GETDATE(), GETDATE())`);
 
         return result.recordset[0];
     } catch (error) {
@@ -108,11 +109,14 @@ async function findById(id, { includeItems = true } = {}) {
     const result = await pool.request()
         .input("id", sql.Char(36), id)
         .query(`SELECT ${qualifiedOrderColumns},
+                       br.code AS branch_code,
+                       br.name AS branch_name,
                        currentAssignment.status AS assignment_status,
                        currentAssignment.note AS assignment_note,
                        currentAssignment.completion_note AS assignment_completion_note,
                        assignmentShipper.full_name AS assignment_shipper_name
                 FROM dbo.orders
+                LEFT JOIN dbo.branches br ON br.id = dbo.orders.branch_id
                 OUTER APPLY (
                     SELECT TOP 1 oa.status, oa.note, oa.completion_note, oa.shipper_id
                     FROM dbo.order_assignments oa
@@ -282,6 +286,7 @@ async function findAllForAdmin({
     status = null,
     paymentMethod = null,
     deliveryType = null,
+    branchId = null,
     fromDate = null,
     toDate = null,
     sortBy = "createdAt",
@@ -328,6 +333,12 @@ async function findAllForAdmin({
         listReq.input("deliveryType", sql.VarChar(20), deliveryType);
     }
 
+    if (branchId !== null && branchId !== undefined) {
+        conditions.push("o.branch_id = @branchId");
+        countReq.input("branchId", sql.Int, Number(branchId));
+        listReq.input("branchId", sql.Int, Number(branchId));
+    }
+
     if (fromDate) {
         conditions.push("o.createdAt >= @fromDate");
         countReq.input("fromDate", sql.DateTime, new Date(fromDate));
@@ -356,6 +367,7 @@ async function findAllForAdmin({
     const countQuery = `
         SELECT COUNT(*) AS total 
         FROM dbo.orders o
+        LEFT JOIN dbo.branches br ON br.id = o.branch_id
         LEFT JOIN dbo.Users u ON o.user_id = u.id
         ${whereClause}
     `;
@@ -369,6 +381,9 @@ async function findAllForAdmin({
         SELECT 
             o.id,
             o.user_id,
+            o.branch_id,
+            br.code AS branch_code,
+            br.name AS branch_name,
             o.total,
             o.total_quantity,
             o.status,
@@ -395,6 +410,7 @@ async function findAllForAdmin({
             assignmentShipper.full_name AS assignment_shipper_name,
             assignmentShipper.email AS assignment_shipper_email
         FROM dbo.orders o
+        LEFT JOIN dbo.branches br ON br.id = o.branch_id
         LEFT JOIN dbo.Users u ON o.user_id = u.id
         OUTER APPLY (
              SELECT TOP 1 oa.id, oa.shipper_id, oa.status, oa.isActive, oa.rejectionReason, oa.cancellationReason, oa.note, oa.completion_note

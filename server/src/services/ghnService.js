@@ -1,5 +1,6 @@
 const AppError = require("../utils/AppError");
 const storePolicyService = require("./storePolicyService");
+const branchModel = require("../models/branchModel");
 const { DELIVERY_ZONE, resolveShippingZone } = require("../utils/shippingZone");
 
 const GHN_CONFIG = Object.freeze({
@@ -189,6 +190,36 @@ async function validateAddressSelection({ provinceId, districtId, wardCode }) {
     };
 }
 
+async function resolveOriginBranchConfig({ branchId = null, originDistrictId = null, originWardCode = null, ghnShopId = null } = {}) {
+    if (originDistrictId) {
+        return {
+            originDistrictId: Number(originDistrictId),
+            originWardCode: originWardCode || null,
+            ghnShopId: ghnShopId || null
+        };
+    }
+    if (branchId !== undefined && branchId !== null && branchId !== "") {
+        const parsedBranchId = Number(branchId);
+        if (!Number.isInteger(parsedBranchId) || parsedBranchId <= 0) {
+            throw new AppError("Mã chi nhánh không hợp lệ.", 400);
+        }
+        const branch = await branchModel.findById(parsedBranchId, { includeDeleted: false });
+        if (!branch || !branch.is_active) {
+            throw new AppError("Không tìm thấy chi nhánh đang hoạt động.", 404);
+        }
+        return {
+            originDistrictId: Number(branch.district_id),
+            originWardCode: branch.ward_code || null,
+            ghnShopId: branch.ghn_shop_id || null
+        };
+    }
+    return {
+        originDistrictId: GHN_CONFIG.defaultOriginDistrictId,
+        originWardCode: null,
+        ghnShopId: null
+    };
+}
+
 async function calculateShippingFee({
     toDistrictId,
     toWardCode,
@@ -198,7 +229,11 @@ async function calculateShippingFee({
     heightCm = 10,
     insuranceValue = 0,
     orderTotal = 0,
-    provinceId = null
+    provinceId = null,
+    branchId = null,
+    originDistrictId = null,
+    originWardCode = null,
+    ghnShopId = null
 }) {
     const addressSelection = await validateAddressSelection({
         provinceId,
@@ -227,8 +262,15 @@ async function calculateShippingFee({
         throw new AppError("Vui lòng cung cấp cả toDistrictId và toWardCode để tính phí vận chuyển liên tỉnh.", 400);
     }
 
+    const originConfig = await resolveOriginBranchConfig({
+        branchId,
+        originDistrictId,
+        originWardCode,
+        ghnShopId
+    });
+
     const payload = {
-        from_district_id: GHN_CONFIG.defaultOriginDistrictId,
+        from_district_id: originConfig.originDistrictId || GHN_CONFIG.defaultOriginDistrictId,
         service_type_id: 2,
         to_district_id: Number(toDistrictId),
         to_ward_code: toWardCode ? String(toWardCode) : "",
@@ -238,9 +280,14 @@ async function calculateShippingFee({
         weight: Math.min(20000, Math.max(200, Math.round(Number(weightInGrams) || 500))),
         insurance_value: Math.min(5000000, Math.max(0, Math.round(Number(insuranceValue) || Number(orderTotal) || 0)))
     };
+    if (originConfig.originWardCode) {
+        payload.from_ward_code = String(originConfig.originWardCode);
+    }
 
+    const requestHeaders = originConfig.ghnShopId ? { ShopId: String(originConfig.ghnShopId) } : undefined;
     const ghnResult = await fetchGhnApi("/v2/shipping-order/fee", {
         method: "POST",
+        headers: requestHeaders,
         body: JSON.stringify(payload)
     });
     const calculatedGhnFee = Number(ghnResult?.total);
@@ -270,7 +317,8 @@ async function createShippingOrder({
     items = [],
     codAmount = 0,
     insuranceValue = 0,
-    clientOrderCode = ""
+    clientOrderCode = "",
+    originBranch = null
 }) {
     if (!toName || !toPhone || !toAddress || !toDistrictId || !toWardCode) {
         throw new AppError("Thiếu thông tin người nhận hàng bắt buộc để tạo vận đơn GHN.", 400);
@@ -311,12 +359,12 @@ async function createShippingOrder({
             payment_type_id: 1,
             note: "Cho xem hàng, không cho thử",
             required_note: "CHOXEMHANGKHONGTHU",
-            from_name: process.env.GHN_FROM_NAME || "BookStore HCMUTE",
-            from_phone: process.env.GHN_FROM_PHONE || "0900000000",
-            from_address: process.env.GHN_FROM_ADDRESS || "Số 1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức, Hồ Chí Minh",
-            from_district_name: process.env.GHN_FROM_DISTRICT || "Thành Phố Thủ Đức",
-            from_province_name: process.env.GHN_FROM_PROVINCE || "TP. Hồ Chí Minh",
-            from_ward_name: process.env.GHN_FROM_WARD || "Phường Linh Chiểu",
+            from_name: originBranch?.name || process.env.GHN_FROM_NAME || "BookStore HCMUTE",
+            from_phone: originBranch?.phone || process.env.GHN_FROM_PHONE || "0900000000",
+            from_address: originBranch?.address || process.env.GHN_FROM_ADDRESS || "Số 1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức, Hồ Chí Minh",
+            from_district_name: originBranch?.district_name || process.env.GHN_FROM_DISTRICT || "Thành Phố Thủ Đức",
+            from_province_name: originBranch?.province_name || process.env.GHN_FROM_PROVINCE || "TP. Hồ Chí Minh",
+            from_ward_name: originBranch?.ward_name || process.env.GHN_FROM_WARD || "Phường Linh Chiểu",
             client_order_code: cleanOrderCode || undefined,
             to_name: String(toName).trim().slice(0, 100),
             to_phone: cleanPhone,
@@ -334,8 +382,10 @@ async function createShippingOrder({
             items: ghnItems.length > 0 ? ghnItems : [{ name: "Sách", quantity: 1, price: 50000 }]
         };
 
+        const requestHeaders = originBranch?.ghn_shop_id ? { ShopId: String(originBranch.ghn_shop_id) } : undefined;
         return await fetchGhnApi("/v2/shipping-order/create", {
             method: "POST",
+            headers: requestHeaders,
             body: JSON.stringify(payload)
         });
     } finally {

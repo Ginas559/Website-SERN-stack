@@ -179,6 +179,14 @@ async function getTotalStockByBranch(branchId) {
     return Number(result.recordset[0]?.totalStock || 0);
 }
 
+async function hasActiveOrdersByBranch(branchId) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("branch_id", sql.Int, branchId)
+        .query("SELECT TOP 1 1 AS hasActive FROM dbo.orders WHERE branch_id = @branch_id AND status IN (0, 1, 2)");
+    return result.recordset.length > 0;
+}
+
 async function softDelete(id) {
     const pool = await connectDB();
     const result = await pool.request()
@@ -202,5 +210,6 @@ module.exports = {
     create,
     update,
     getTotalStockByBranch,
+    hasActiveOrdersByBranch,
     softDelete
 };

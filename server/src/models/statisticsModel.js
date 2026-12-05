@@ -1,7 +1,9 @@
 const { sql, connectDB } = require("../config/connectDB");
 
-async function getOverviewMetrics() {
+async function getOverviewMetrics({ branchId = null } = {}) {
     const pool = await connectDB();
+    const hasBranch = branchId !== null && branchId !== undefined;
+    const ordersWhere = hasBranch ? "WHERE branch_id = @branchId" : "";
 
     const ordersQuery = `
         SELECT 
@@ -20,18 +22,31 @@ async function getOverviewMetrics() {
             COALESCE(SUM(CASE WHEN payment_method = 'COD' AND status = 3 THEN total ELSE 0 END), 0) AS codRevenue,
             COALESCE(SUM(CASE WHEN payment_method = 'VNPAY' AND status = 3 THEN total ELSE 0 END), 0) AS vnpayRevenue
         FROM dbo.orders
+        ${ordersWhere}
     `;
 
-    const booksQuery = `
-        SELECT 
-            COUNT(1) AS totalBooks,
-            COUNT(CASE WHEN quantity = 0 THEN 1 END) AS outOfStockBooks,
-            COUNT(CASE WHEN quantity > 0 AND quantity <= 10 THEN 1 END) AS lowStockBooks,
-            COUNT(CASE WHEN quantity > 10 THEN 1 END) AS inStockBooks,
-            COALESCE(SUM(quantity), 0) AS totalInventoryQuantity
-        FROM dbo.books
-        WHERE isDelete = 0
-    `;
+    const booksQuery = hasBranch
+        ? `
+            SELECT
+                COUNT(1) AS totalBooks,
+                COUNT(CASE WHEN ISNULL(bi.quantity, 0) = 0 THEN 1 END) AS outOfStockBooks,
+                COUNT(CASE WHEN ISNULL(bi.quantity, 0) > 0 AND ISNULL(bi.quantity, 0) <= 10 THEN 1 END) AS lowStockBooks,
+                COUNT(CASE WHEN ISNULL(bi.quantity, 0) > 10 THEN 1 END) AS inStockBooks,
+                COALESCE(SUM(ISNULL(bi.quantity, 0)), 0) AS totalInventoryQuantity
+            FROM dbo.books b
+            LEFT JOIN dbo.branch_inventory bi ON bi.book_id = b.id AND bi.branch_id = @branchId
+            WHERE b.isDelete = 0
+        `
+        : `
+            SELECT 
+                COUNT(1) AS totalBooks,
+                COUNT(CASE WHEN quantity = 0 THEN 1 END) AS outOfStockBooks,
+                COUNT(CASE WHEN quantity > 0 AND quantity <= 10 THEN 1 END) AS lowStockBooks,
+                COUNT(CASE WHEN quantity > 10 THEN 1 END) AS inStockBooks,
+                COALESCE(SUM(quantity), 0) AS totalInventoryQuantity
+            FROM dbo.books
+            WHERE isDelete = 0
+        `;
 
     const usersQuery = `
         SELECT 
@@ -66,9 +81,16 @@ async function getOverviewMetrics() {
         WHERE isDelete = 0
     `;
 
+    const ordersReq = pool.request();
+    const booksReq = pool.request();
+    if (hasBranch) {
+        ordersReq.input("branchId", sql.Int, Number(branchId));
+        booksReq.input("branchId", sql.Int, Number(branchId));
+    }
+
     const [ordersRes, booksRes, usersRes, reviewsRes, promosRes] = await Promise.all([
-        pool.request().query(ordersQuery),
-        pool.request().query(booksQuery),
+        ordersReq.query(ordersQuery),
+        booksReq.query(booksQuery),
         pool.request().query(usersQuery),
         pool.request().query(reviewsQuery),
         pool.request().query(promotionsQuery)
@@ -136,20 +158,25 @@ async function getOverviewMetrics() {
     };
 }
 
-async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "day" }) {
+async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "day", branchId = null }) {
     const pool = await connectDB();
     const req = pool.request();
     const dateLen = groupBy === "month" ? 7 : 10;
 
-    let whereClause = "";
+    const conditions = [];
     if (startDate && endDate) {
-        whereClause = "WHERE createdAt >= @startDate AND createdAt <= @endDate";
+        conditions.push("createdAt >= @startDate AND createdAt <= @endDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
         req.input("endDate", sql.DateTime, new Date(endDate));
     } else if (startDate) {
-        whereClause = "WHERE createdAt >= @startDate";
+        conditions.push("createdAt >= @startDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
     }
+    if (branchId !== null && branchId !== undefined) {
+        conditions.push("branch_id = @branchId");
+        req.input("branchId", sql.Int, Number(branchId));
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     const query = `
         SELECT 
@@ -204,11 +231,15 @@ async function getUsersTimeSeries({ startDate, endDate, groupBy = "day" }) {
     return res.recordset;
 }
 
-async function getTopSellingBooks({ limit = 5 }) {
+async function getTopSellingBooks({ limit = 5, branchId = null }) {
     const pool = await connectDB();
     const safeLimit = Math.max(1, Math.min(50, Number(limit) || 5));
 
     const req = pool.request().input("limit", sql.Int, safeLimit);
+    const branchCondition = branchId !== null && branchId !== undefined ? "AND o.branch_id = @branchId" : "";
+    if (branchId !== null && branchId !== undefined) {
+        req.input("branchId", sql.Int, Number(branchId));
+    }
     const query = `
         SELECT TOP (@limit)
             b.id,
@@ -223,7 +254,7 @@ async function getTopSellingBooks({ limit = 5 }) {
         FROM dbo.order_details od
         JOIN dbo.orders o ON od.order_id = o.id
         JOIN dbo.books b ON od.book_id = b.id
-        WHERE o.status = 3 AND b.isDelete = 0
+        WHERE o.status = 3 AND b.isDelete = 0 ${branchCondition}
         GROUP BY b.id, b.title, b.author, b.price, b.discount, b.image, b.quantity
         ORDER BY totalSold DESC, totalRevenue DESC
     `;
@@ -332,15 +363,20 @@ async function getTopRatedBooks({ limit = 5 } = {}) {
     return res.recordset;
 }
 
-async function getRecentOrders({ limit = 5 }) {
+async function getRecentOrders({ limit = 5, branchId = null }) {
     const pool = await connectDB();
     const safeLimit = Math.max(1, Math.min(20, Number(limit) || 5));
 
     const req = pool.request().input("limit", sql.Int, safeLimit);
+    const branchWhere = branchId !== null && branchId !== undefined ? "WHERE o.branch_id = @branchId" : "";
+    if (branchId !== null && branchId !== undefined) {
+        req.input("branchId", sql.Int, Number(branchId));
+    }
     const query = `
         SELECT TOP (@limit)
             o.id,
             o.user_id,
+            o.branch_id,
             o.total,
             o.status,
             o.payment_method,
@@ -349,6 +385,7 @@ async function getRecentOrders({ limit = 5 }) {
             u.email AS customerEmail
         FROM dbo.orders o
         LEFT JOIN dbo.Users u ON o.user_id = u.id
+        ${branchWhere}
         ORDER BY o.createdAt DESC
     `;
 

@@ -3,7 +3,7 @@ const { sql, connectDB } = require("../config/connectDB");
 async function findOrderForAssignment(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
-        .query(`SELECT TOP 1 id, status, ghn_info
+        .query(`SELECT TOP 1 id, status, ghn_info, branch_id
                 FROM dbo.orders WITH (UPDLOCK, HOLDLOCK)
                 WHERE id = @orderId`);
     return result.recordset[0] || null;
@@ -13,7 +13,7 @@ async function findUserForAssignment(userId, transaction) {
     const executor = transaction || await connectDB();
     const result = await new sql.Request(executor)
         .input("userId", sql.Char(36), userId)
-        .query(`SELECT TOP 1 id, role, isDelete
+        .query(`SELECT TOP 1 id, role, isDelete, branch_id
                 FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
                 WHERE id = @userId`);
     return result.recordset[0] || null;
