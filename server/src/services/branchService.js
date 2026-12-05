@@ -1,6 +1,10 @@
 const branchModel = require("../models/branchModel");
+const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
+
+const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
+const PHONE_REGEX = /^0[35789]\d{8}$/;
 
 function normalizeOptionalString(value) {
     if (value === undefined) return undefined;
@@ -17,10 +21,59 @@ function normalizeRequiredString(value, label) {
     return trimmed;
 }
 
+function normalizeBranchCode(value) {
+    const code = normalizeRequiredString(value, "Mã chi nhánh").toUpperCase();
+    if (!BRANCH_CODE_REGEX.test(code)) {
+        throw new AppError("Mã chi nhánh chỉ được gồm chữ cái, số, dấu gạch ngang hoặc gạch dưới (2-20 ký tự).", 400);
+    }
+    return code;
+}
+
+function normalizeOptionalPhone(value) {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const trimmed = String(value).trim().replace(/\D/g, "");
+    if (!trimmed) return null;
+    const normalized = trimmed.startsWith("84") && trimmed.length === 11
+        ? `0${trimmed.slice(2)}`
+        : trimmed;
+    if (!PHONE_REGEX.test(normalized)) {
+        throw new AppError("Số điện thoại chi nhánh không hợp lệ (yêu cầu 10 chữ số Việt Nam).", 400);
+    }
+    return normalized;
+}
+
 function assertHcmProvince(provinceId) {
     if (Number(provinceId) !== HCM_PROVINCE_ID) {
         throw new AppError("Hiện tại hệ thống chỉ hỗ trợ chi nhánh trong TP. Hồ Chí Minh.", 400);
     }
+}
+
+async function resolveHcmLocation({ districtId, wardCode = null }) {
+    if (!ghnService.GHN_CONFIG.token) {
+        return { districtName: undefined, wardName: undefined };
+    }
+
+    const districts = await ghnService.getDistricts(HCM_PROVINCE_ID);
+    const matchedDistrict = districts.find((district) => Number(district.districtId) === Number(districtId));
+    if (!matchedDistrict) {
+        throw new AppError("Quận/Huyện không thuộc TP. Hồ Chí Minh.", 400);
+    }
+
+    let wardName = null;
+    if (wardCode) {
+        const wards = await ghnService.getWards(districtId);
+        const matchedWard = wards.find((ward) => String(ward.wardCode) === String(wardCode));
+        if (!matchedWard) {
+            throw new AppError("Phường/Xã không thuộc Quận/Huyện đã chọn.", 400);
+        }
+        wardName = matchedWard.wardName;
+    }
+
+    return {
+        districtName: matchedDistrict.districtName,
+        wardName
+    };
 }
 
 async function getPublicBranches() {
@@ -48,9 +101,10 @@ async function adminGetBranchById(id) {
 }
 
 async function adminCreateBranch(payload = {}) {
-    const code = normalizeRequiredString(payload.code, "Mã chi nhánh").toUpperCase();
+    const code = normalizeBranchCode(payload.code);
     const name = normalizeRequiredString(payload.name, "Tên chi nhánh");
     const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
+    const phone = normalizeOptionalPhone(payload.phone);
     const provinceId = payload.provinceId !== undefined && payload.provinceId !== null
         ? Number(payload.provinceId)
         : HCM_PROVINCE_ID;
@@ -61,6 +115,9 @@ async function adminCreateBranch(payload = {}) {
         throw new AppError("Mã quận/huyện không hợp lệ.", 400);
     }
 
+    const wardCode = normalizeOptionalString(payload.wardCode) ?? null;
+    const resolvedLocation = await resolveHcmLocation({ districtId, wardCode });
+
     const existing = await branchModel.findByCode(code);
     if (existing) {
         throw new AppError("Mã chi nhánh đã tồn tại.", 409);
@@ -70,13 +127,15 @@ async function adminCreateBranch(payload = {}) {
         code,
         name,
         address,
-        phone: normalizeOptionalString(payload.phone) ?? null,
+        phone: phone ?? null,
         provinceId,
         provinceName: normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh",
         districtId,
-        districtName: normalizeOptionalString(payload.districtName) ?? null,
-        wardCode: normalizeOptionalString(payload.wardCode) ?? null,
-        wardName: normalizeOptionalString(payload.wardName) ?? null,
+        districtName: resolvedLocation.districtName ?? normalizeOptionalString(payload.districtName) ?? null,
+        wardCode,
+        wardName: wardCode
+            ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
+            : null,
         ghnShopId: normalizeOptionalString(payload.ghnShopId) ?? null,
         isActive: payload.isActive !== undefined ? Boolean(payload.isActive) : true
     });
@@ -91,7 +150,7 @@ async function adminUpdateBranch(id, payload = {}) {
     const fields = {};
 
     if (payload.code !== undefined) {
-        const nextCode = normalizeRequiredString(payload.code, "Mã chi nhánh").toUpperCase();
+        const nextCode = normalizeBranchCode(payload.code);
         if (nextCode !== existing.code) {
             const duplicate = await branchModel.findByCode(nextCode);
             if (duplicate && duplicate.id !== existing.id) {
@@ -110,7 +169,7 @@ async function adminUpdateBranch(id, payload = {}) {
     }
 
     if (payload.phone !== undefined) {
-        fields.phone = normalizeOptionalString(payload.phone);
+        fields.phone = normalizeOptionalPhone(payload.phone);
     }
 
     if (payload.provinceId !== undefined) {
@@ -123,24 +182,45 @@ async function adminUpdateBranch(id, payload = {}) {
         fields.provinceName = normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh";
     }
 
+    const nextDistrictId = payload.districtId !== undefined ? Number(payload.districtId) : existing.district_id;
     if (payload.districtId !== undefined) {
-        const districtId = Number(payload.districtId);
-        if (!Number.isInteger(districtId) || districtId <= 0) {
+        if (!Number.isInteger(nextDistrictId) || nextDistrictId <= 0) {
             throw new AppError("Mã quận/huyện không hợp lệ.", 400);
         }
-        fields.districtId = districtId;
+        fields.districtId = nextDistrictId;
     }
 
-    if (payload.districtName !== undefined) {
-        fields.districtName = normalizeOptionalString(payload.districtName);
-    }
-
+    const nextWardCode = payload.wardCode !== undefined
+        ? normalizeOptionalString(payload.wardCode)
+        : existing.ward_code;
     if (payload.wardCode !== undefined) {
-        fields.wardCode = normalizeOptionalString(payload.wardCode);
+        fields.wardCode = nextWardCode;
     }
 
-    if (payload.wardName !== undefined) {
-        fields.wardName = normalizeOptionalString(payload.wardName);
+    if (payload.districtId !== undefined || payload.wardCode !== undefined) {
+        const resolvedLocation = await resolveHcmLocation({
+            districtId: nextDistrictId,
+            wardCode: nextWardCode
+        });
+        if (resolvedLocation.districtName !== undefined) {
+            fields.districtName = resolvedLocation.districtName;
+        } else if (payload.districtName !== undefined) {
+            fields.districtName = normalizeOptionalString(payload.districtName);
+        }
+        if (nextWardCode === null) {
+            fields.wardName = null;
+        } else if (resolvedLocation.wardName !== undefined) {
+            fields.wardName = resolvedLocation.wardName;
+        } else if (payload.wardName !== undefined) {
+            fields.wardName = normalizeOptionalString(payload.wardName);
+        }
+    } else {
+        if (payload.districtName !== undefined) {
+            fields.districtName = normalizeOptionalString(payload.districtName);
+        }
+        if (payload.wardName !== undefined) {
+            fields.wardName = normalizeOptionalString(payload.wardName);
+        }
     }
 
     if (payload.ghnShopId !== undefined) {
@@ -165,6 +245,10 @@ async function adminDeleteBranch(id) {
     }
     if (existing.is_default) {
         throw new AppError("Không thể xóa chi nhánh mặc định.", 400);
+    }
+    const totalStock = await branchModel.getTotalStockByBranch(id);
+    if (totalStock > 0) {
+        throw new AppError("Không thể xóa chi nhánh vẫn còn sách tồn kho.", 400);
     }
     return branchModel.softDelete(id);
 }

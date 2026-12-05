@@ -30,8 +30,8 @@ adminRouter.post(
             .notEmpty()
             .withMessage("Vui lòng nhập mã chi nhánh.")
             .bail()
-            .isLength({ max: 20 })
-            .withMessage("Mã chi nhánh không được vượt quá 20 ký tự.")
+            .matches(/^[A-Za-z0-9_-]{2,20}$/)
+            .withMessage("Mã chi nhánh chỉ được gồm chữ cái, số, dấu gạch ngang hoặc gạch dưới (2-20 ký tự).")
             .bail(),
         body("name")
             .trim()
@@ -90,8 +90,8 @@ adminRouter.put(
             .notEmpty()
             .withMessage("Mã chi nhánh không được để trống.")
             .bail()
-            .isLength({ max: 20 })
-            .withMessage("Mã chi nhánh không được vượt quá 20 ký tự.")
+            .matches(/^[A-Za-z0-9_-]{2,20}$/)
+            .withMessage("Mã chi nhánh chỉ được gồm chữ cái, số, dấu gạch ngang hoặc gạch dưới (2-20 ký tự).")
             .bail(),
         body("name")
             .optional()

@@ -171,6 +171,14 @@ async function update(id, fields = {}) {
     }
 }
 
+async function getTotalStockByBranch(branchId) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("branch_id", sql.Int, branchId)
+        .query("SELECT ISNULL(SUM(quantity), 0) AS totalStock FROM dbo.branch_inventory WHERE branch_id = @branch_id");
+    return Number(result.recordset[0]?.totalStock || 0);
+}
+
 async function softDelete(id) {
     const pool = await connectDB();
     const result = await pool.request()
@@ -193,5 +201,6 @@ module.exports = {
     findDefault,
     create,
     update,
+    getTotalStockByBranch,
     softDelete
 };
