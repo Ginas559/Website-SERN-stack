@@ -1,4 +1,6 @@
+const { sql, connectDB } = require("../config/connectDB");
 const discountModel = require("../models/discountModel");
+const auditLogService = require("./auditLogService");
 const storePolicyService = require("./storePolicyService");
 const AppError = require("../utils/AppError");
 const {
@@ -209,13 +211,14 @@ async function updateDiscount(id, discountData) {
     return updated;
 }
 
-async function changeDiscountStatus(id, isDelete) {
+async function changeDiscountStatus(id, isDelete, auditRequest = null) {
     const numId = Number(id);
     if (!Number.isInteger(numId) || numId <= 0) {
         throw new AppError("ID khuyến mãi không hợp lệ.", 400);
     }
 
-    const targetFlag = isDelete ? 1 : 0;
+    const targetFlag = Number(isDelete);
+    if (targetFlag !== 0 && targetFlag !== 1) throw new AppError("Trạng thái isDelete không hợp lệ.", 400);
     const existing = await discountModel.findById(numId, { includeDeleted: true });
     if (!existing) {
         throw new AppError("Không tìm thấy chương trình khuyến mãi.", 404);
@@ -225,30 +228,30 @@ async function changeDiscountStatus(id, isDelete) {
         return existing;
     }
 
-    let updated;
-    if (targetFlag === 1) {
-        updated = await discountModel.softDelete(numId);
-    } else {
-        const activeDuplicate = await discountModel.findByCode(
-            existing.code,
-            { includeDeleted: false }
-        );
-        if (activeDuplicate && activeDuplicate.id !== numId) {
-            throw new AppError("Mã khuyến mãi này đã tồn tại và đang hoạt động.", 409);
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const updated = targetFlag === 1
+            ? await discountModel.softDelete(numId, transaction)
+            : await discountModel.restore(numId, transaction);
+        if (!updated) throw new AppError("Trạng thái chương trình khuyến mãi đã thay đổi, vui lòng thử lại.", 409);
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: targetFlag === 1 ? "ARCHIVE_DISCOUNT" : "RESTORE_DISCOUNT",
+                entityType: "DISCOUNT",
+                entityId: numId,
+                beforeData: existing,
+                afterData: updated,
+            }, transaction);
         }
-        updated = await discountModel.restore(numId);
+        await transaction.commit();
+        return updated;
+    } catch (error) {
+        await transaction.rollback().catch(() => null);
+        throw error;
     }
-
-    if (!updated) {
-        throw new AppError(
-            "Trạng thái chương trình khuyến mãi đã thay đổi, vui lòng thử lại.",
-            409
-        );
-    }
-
-    return updated;
 }
-
 async function getAdminDiscounts({
     page = 1,
     limit = 10,

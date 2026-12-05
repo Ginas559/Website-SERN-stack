@@ -204,9 +204,7 @@ function BookReviews({
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
 
-  const isAuthenticated = Boolean(
-    localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')
-  )
+  const isAuthenticated = Boolean(localStorage.getItem('accessToken'))
   const currentUserId = currentUser?.id || null
   const hasAdminRole = Boolean(
     isAuthenticated &&
@@ -916,6 +914,76 @@ function BookReviews({
     ? reviews.filter((rev) => rev.id !== userReview.id)
     : reviews
   const paginationItems = getPaginationNumbers(page, totalPages)
+  const handlePaginationClick = (nextPage) => {
+    document.activeElement?.blur()
+    handleCancelEdit()
+    handleCancelReply()
+    fetchReviewsData(activeTab, nextPage)
+  }
+
+  const paginationPanel = totalPages > 1 ? (
+    <div className="reviews-pagination-panel" aria-label="Phân trang đánh giá và hỏi đáp">
+      <div className="reviews-pagination-context">
+        <MaterialCommunityIcon name="message" size={18} />
+        <span>
+          <strong>Phân trang đánh giá &amp; hỏi đáp</strong>
+        </span>
+      </div>
+      <div className="reviews-pagination" role="navigation" aria-label="Các trang đánh giá">
+        <button
+          type="button"
+          className="btn-page"
+          disabled={page <= 1 || loading}
+          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
+          onFocus={(event) => event.currentTarget.blur()}
+          onClick={(event) => {
+            event.currentTarget.blur()
+            handlePaginationClick(page - 1)
+          }}
+        >
+          ←
+        </button>
+        {paginationItems.map((item) =>
+          typeof item === 'string' ? (
+            <span key={item} className="reviews-pagination-ellipsis">...</span>
+          ) : (
+            <button
+              type="button"
+              key={item}
+              className={`btn-page ${page === item ? 'active' : ''}`}
+              aria-label={`Trang đánh giá ${item}`}
+              aria-current={page === item ? 'page' : undefined}
+              disabled={loading}
+              onPointerDown={(event) => event.preventDefault()}
+              onMouseDown={(event) => event.preventDefault()}
+              onFocus={(event) => event.currentTarget.blur()}
+              onClick={(event) => {
+                event.currentTarget.blur()
+                handlePaginationClick(item)
+              }}
+            >
+              {item}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          className="btn-page"
+          disabled={page >= totalPages || loading}
+          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
+          onFocus={(event) => event.currentTarget.blur()}
+          onClick={(event) => {
+            event.currentTarget.blur()
+            handlePaginationClick(page + 1)
+          }}
+        >
+          →
+        </button>
+      </div>
+    </div>
+  ) : null
 
   return (
     <section id="book-reviews-section" className="reviews-container" aria-label="Đánh giá và thảo luận từ độc giả">
@@ -1079,6 +1147,7 @@ function BookReviews({
             })}
           </div>
 
+          {paginationPanel}
           <div className="reviews-list-stage">
             {loading && reviews.length === 0 ? (
               <div className="reviews-empty-box">Đang tải danh sách đánh giá...</div>
@@ -1151,6 +1220,7 @@ function BookReviews({
             </div>
           )}
 
+          {paginationPanel}
           <div className="reviews-list-stage">
             {loading && discussions.length === 0 ? (
               <div className="reviews-empty-box">Đang tải danh sách thảo luận...</div>
@@ -1170,53 +1240,6 @@ function BookReviews({
         </div>
       )}
 
-      {totalPages > 1 ? (
-        <div className="reviews-pagination">
-          <button
-            type="button"
-            className="btn-page"
-            disabled={page <= 1 || loading}
-            onClick={() => {
-              handleCancelEdit()
-              handleCancelReply()
-              fetchReviewsData(activeTab, page - 1)
-            }}
-          >
-            ←
-          </button>
-          {paginationItems.map((item) =>
-            typeof item === 'string' ? (
-              <span key={item} style={{ padding: '0 4px', color: '#8c8273' }}>...</span>
-            ) : (
-              <button
-                type="button"
-                key={item}
-                className={`btn-page ${page === item ? 'active' : ''}`}
-                disabled={loading}
-                onClick={() => {
-                  handleCancelEdit()
-                  handleCancelReply()
-                  fetchReviewsData(activeTab, item)
-                }}
-              >
-                {item}
-              </button>
-            )
-          )}
-          <button
-            type="button"
-            className="btn-page"
-            disabled={page >= totalPages || loading}
-            onClick={() => {
-              handleCancelEdit()
-              handleCancelReply()
-              fetchReviewsData(activeTab, page + 1)
-            }}
-          >
-            →
-          </button>
-        </div>
-      ) : null}
     </section>
   )
 }

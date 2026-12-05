@@ -377,9 +377,10 @@ async function update(id, fields = {}, categoryIds = null) {
     }
 }
 
-async function softDelete(id) {
+async function softDelete(id, transaction = null) {
     const pool = await connectDB();
-    const result = await pool.request()
+    const executor = transaction || pool;
+    const result = await new sql.Request(executor)
         .input("id", sql.Int, id)
         .query(`UPDATE dbo.books 
                 SET isDelete = 1, updatedAt = GETDATE() 
@@ -388,9 +389,10 @@ async function softDelete(id) {
     return result.recordset[0] || null;
 }
 
-async function restore(id) {
+async function restore(id, transaction = null) {
     const pool = await connectDB();
-    const result = await pool.request()
+    const executor = transaction || pool;
+    const result = await new sql.Request(executor)
         .input("id", sql.Int, id)
         .query(`UPDATE dbo.books 
                 SET isDelete = 0, updatedAt = GETDATE() 

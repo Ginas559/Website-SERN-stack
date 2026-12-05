@@ -1,8 +1,8 @@
 # Bộ Test Case & Ma Trận Truy Vết Acceptance Criteria (Traceability Matrix)
 
 > Các Acceptance Criteria (AC) được trích xuất trực tiếp từ mã nguồn và các nhánh tính năng Jira (`KAN-79` đến `KAN-131`) của dự án.
-> - **Tổng số Test Case**: 64 (59 Automated + 5 Manual E2E Exploratory)
-> - **Tỉ lệ tự động hóa**: `59 / 64 = 92.19%`
+> - **Tổng số Test Case**: 77 (72 Automated + 5 Manual E2E Exploratory)
+> - **Tỉ lệ tự động hóa**: `72 / 77 = 93.51%`
 
 ---
 
@@ -36,6 +36,10 @@
 | `TC-UNIT-CART-05` | AC-CART-05 (KAN-90 Tổng giỏ hàng) | Positive | `calculateCartSummary` tính tổng tiền gốc, tiền giảm giá và phí ship | `subtotal = 200000`, `discountTotal = 40000`, `finalTotal = 160000`, `shippingFee = 25000` | Automated (Pass) |
 | `TC-UNIT-CART-06` | AC-CART-06 (KAN-90 Kiểm tra giỏ) | Positive + Negative | `validateCart` kiểm tra giỏ trống, hết hàng, ngừng kinh doanh, đổi giá | Trả trạng thái `OUT_OF_STOCK`, `DISCONTINUED`, `PRICE_CHANGED` | Automated (Pass) |
 | `TC-UNIT-CART-07` | AC-CART-07 (KAN-114 Mã KM giỏ) | Positive + Negative | `applyCoupon` chặn mã rỗng và áp mã `sale20` cho sản phẩm chọn | `couponCode = "SALE20"`, `discountAmount = 20000` | Automated (Pass) |
+| `TC-AUDIT-UNIT-01` | AC-AUDIT-01 (Snapshot security) | Negative + Boundary | Sanitize snapshot chứa password/token/OTP và giới hạn 20.000 ký tự | Redact trường nhạy cảm; payload quá lớn bị từ chối | Automated (Pass) |
+| `TC-AUDIT-UNIT-02` | AC-AUDIT-02 (No-op/date validation) | Negative | No-op update và date range đảo | Không ghi no-op; date range trả lỗi validation | Automated (Pass) |
+| `TC-AUDIT-UNIT-03` | AC-AUDIT-07 (Request context) | Positive | Trích xuất actor, IP và user-agent từ request | Context audit đầy đủ và an toàn | Automated (Pass) |
+
 
 ---
 
@@ -50,6 +54,8 @@
 | `TC-INT-ORD-01` | AC-ORD-01 (KAN-98 Validate đơn) | Negative | Chặn `userId` null, tên rỗng, SĐT sai định dạng VN, địa chỉ rỗng, PTTT `BITCOIN` | Ném `AppError 400/401` | Automated (Pass) |
 | `TC-INT-ORD-02` | AC-ORD-02 (KAN-99 Tồn kho đơn) | Negative | Chặn giỏ không tồn tại, giỏ rỗng, hoặc đặt vượt tồn kho sách | Ném `AppError 400/404` | Automated (Pass) |
 | `TC-INT-ORD-03` | AC-ORD-03 (KAN-130 Đồng bộ phí GHN) | Boundary + Negative | Phát hiện sai lệch `expectedShippingFee` so với phí GHN tính toán | Ném `AppError 409` yêu cầu kiểm tra lại | Automated (Pass) |
+| `TC-AUDIT-INT-01` | AC-AUDIT-03 (Transaction integrity) | Negative | Insert audit thất bại trong luồng transaction-aware | Business mutation rollback | Automated (Pass) |
+
 
 ---
 
@@ -66,6 +72,10 @@
 | `TC-API-07` | AC-BOOK-01 (KAN-82 Books API) | Negative | `GET /api/books?page=0` & `/api/books/abc` | `400 Bad Request` | Automated (Pass) |
 | `TC-API-08` | AC-PAY-07 (KAN-103 VNPAY IPN) | Negative | `GET /api/payment/vnpay/ipn?vnp_SecureHash=invalid` | `200 OK`, `RspCode: "97"` | Automated (Pass) |
 | `TC-API-09` | AC-SHIP-02 (KAN-131 Shipper RBAC) | Negative | `Customer` gọi `GET /api/shipper/assignments` | `403 Forbidden` | Automated (Pass) |
+| `TC-AUDIT-API-01` | AC-AUDIT-04 (Admin RBAC) | Negative | Customer gọi `GET /api/admin/audit-logs` | `403 Forbidden` | Automated (Pass) |
+| `TC-AUDIT-API-02` | AC-AUDIT-05 (Filter/pagination) | Positive + Boundary | Admin lọc action/entity/date và phân trang | `200`, dữ liệu và metadata đúng | Automated (Pass) |
+| `TC-AUDIT-API-03` | AC-AUDIT-08 (Date range validation) | Negative | Admin gửi date range đảo | `400` với thông báo validation | Automated (Pass) |
+
 
 ---
 
@@ -78,6 +88,8 @@
 | `TC-NFR-SEC-03` | AC-SEC-03 (Payload Limit 10kb) | Boundary + Negative | Gửi JSON body 15KB tới `/api/auth/login` | `413 Payload Too Large` | Automated (Pass) |
 | `TC-NFR-SEC-04` | AC-SEC-04 (VNPAY Hash Integrity) | Negative | Đảo 1 ký tự đầu của `vnp_SecureHash` | `verifyPaymentSignature` trả `false` | Automated (Pass) |
 | `TC-NFR-SEC-05` | AC-SEC-05 (Secret Hygiene) | Positive | Kiểm tra `config.js` đọc secret từ `process.env`, không hardcode | Không chứa secret tĩnh | Automated (Pass) |
+| `TC-AUDIT-NFR-01` | AC-AUDIT-06 (SQL/security) | Negative | Kiểm tra SQL parameterization và snapshot redaction | Không SQL injection; không lộ credential | Automated (Pass) |
+
 
 ---
 
@@ -97,10 +109,14 @@
 | `TC-FE-UI-03` | AC-FE-UI-03 (KAN-93 EmptyCart) | Positive | Hiển thị `"Giỏ hàng đang trống"` và click `"Tiếp tục mua sắm"` | Gọi callback `onExploreBooks` | Automated (Pass) |
 | `TC-FE-UI-04` | AC-FE-UI-04 (KAN-84 BookCard) | Positive | Tính giá giảm `25%` (`150.000 đ`), bấm tim và bấm `"Xem chi tiết"` | Gọi `onToggleFavorite(book, true)` và `onSelectBook(101)` | Automated (Pass) |
 | `TC-FE-UI-05` | AC-FE-UI-05 (KAN-94 Guest Wish) | Positive | Guest bấm tim trên `BookCard` | Lưu sách ID `202` vào `localStorage.guestWishlist` | Automated (Pass) |
+| `TC-AUDIT-UI-01` | AC-AUDIT-UI-01 (Admin Audit Log) | Positive | Mở tab Nhật ký quản trị và hiển thị row/snapshot | Render đúng style Admin và JSON snapshot | Automated (Pass) |
+| `TC-AUDIT-UI-02` | AC-AUDIT-UI-02 (Audit interaction) | Positive + Negative | Chọn filter, chuyển trang, empty/loading/error | Gọi API đúng query và hiển thị trạng thái | Automated (Pass) |
+| `TC-AUDIT-UI-03` | AC-AUDIT-UI-03 (Loading and empty state) | Boundary | API trả danh sách rỗng hoặc đang tải | Hiển thị đúng trạng thái, không lỗi layout | Automated (Pass) |
+
 
 ---
 
-## 6. Kiểm thử Thủ công Bổ sung (Manual E2E Exploratory — 5 ca)
+## 6. Kiểm thử Thủ công (Manual E2E Exploratory — 5 ca)
 
 | ID | Feature / AC | Mô tả kiểm thử thủ công | Trạng thái |
 | :--- | :--- | :--- | :--- |
