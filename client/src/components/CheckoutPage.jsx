@@ -55,6 +55,7 @@ function CheckoutPage({
     const [activeAddress, setActiveAddress] = useState(initialAddress);
     const [paymentMethod, setPaymentMethod] = useState('COD');
     const [couponInput, setCouponInput] = useState('');
+    const [couponError, setCouponError] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState(null);
     const [appliedDiscount, setAppliedDiscount] = useState(0);
     const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
@@ -306,12 +307,16 @@ function CheckoutPage({
         if (e && e.preventDefault) e.preventDefault();
         const code = (overrideCode || couponInput).trim().toUpperCase();
         if (!code) {
-            triggerToast('Vui lòng nhập mã giảm giá.', 'warning');
+            const message = 'Vui lòng nhập mã giảm giá.';
+            setCouponError(message);
+            triggerToast(message, 'warning');
             return;
         }
 
         if (subtotal <= 0) {
-            triggerToast('Đơn hàng không có sản phẩm để áp dụng mã.', 'warning');
+            const message = 'Đơn hàng không có sản phẩm để áp dụng mã.';
+            setCouponError(message);
+            triggerToast(message, 'warning');
             return;
         }
 
@@ -324,11 +329,14 @@ function CheckoutPage({
             setAppliedCoupon(res);
             setAppliedDiscount(Number(res.discountAmount) || 0);
             setCouponInput(code);
+            setCouponError('');
             triggerToast(res.message || `Áp dụng mã ${code} thành công: Giảm ${formatCurrency(res.discountAmount)}.`, 'success');
         } catch (err) {
+            const message = err.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.';
             setAppliedCoupon(null);
             setAppliedDiscount(0);
-            triggerToast(err.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.', 'warning');
+            setCouponError(message);
+            triggerToast(message, 'warning');
         } finally {
             setIsValidatingCoupon(false);
         }
@@ -338,6 +346,7 @@ function CheckoutPage({
         setAppliedCoupon(null);
         setAppliedDiscount(0);
         setCouponInput('');
+        setCouponError('');
         triggerToast('Đã gỡ mã giảm giá.', 'info');
     }, [triggerToast]);
 
@@ -948,14 +957,18 @@ function CheckoutPage({
                                     </button>
                                 </div>
                             ) : (
-                                <form onSubmit={handleApplyCoupon} className="coupon-section">
+                                <>
+                                    <form onSubmit={handleApplyCoupon} className="coupon-section">
                                     <input
                                         type="text"
                                         placeholder="Nhập mã ưu đãi (ví dụ: GIAM10K)"
                                         value={couponInput}
                                         maxLength={30}
                                         className="coupon-input"
-                                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                                        onChange={(e) => {
+                                            setCouponInput(e.target.value.toUpperCase());
+                                            if (couponError) setCouponError('');
+                                        }}
                                     />
                                     <button
                                         type="submit"
@@ -965,6 +978,10 @@ function CheckoutPage({
                                         {isValidatingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
                                     </button>
                                 </form>
+                                {couponError && (
+                                    <div className="coupon-error" role="alert">{couponError}</div>
+                                )}
+                                </>
                             )}
 
                             {availableDiscounts.length > 0 && !appliedCoupon && (

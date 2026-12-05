@@ -1,17 +1,53 @@
 const bookService = require("../services/bookService");
+const auditLogService = require("../services/auditLogService");
+
+function bookSnapshot(book) {
+    if (!book) return null;
+    return {
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        isbn: book.isbn,
+        publisher: book.publisher,
+        publication_year: book.publication_year,
+        edition: book.edition,
+        price: book.price,
+        description: book.description,
+        image: book.image,
+        publication_date: book.publication_date,
+        quantity: book.quantity,
+        discount: book.discount,
+        purchase_price: book.purchase_price,
+        isDelete: book.isDelete,
+    };
+}
 
 async function create(req, res) {
     const book = await bookService.createBook(req.body);
+    await auditLogService.recordBestEffort(req, {
+        action: "CREATE_BOOK",
+        entityType: "BOOK",
+        entityId: book.id,
+        afterData: bookSnapshot(book),
+    });
     res.status(201).json(book);
 }
 
 async function update(req, res) {
+    const beforeBook = await bookService.getBookById(req.params.id);
     const book = await bookService.updateBook(req.params.id, req.body);
+    await auditLogService.recordBestEffort(req, {
+        action: "UPDATE_BOOK",
+        entityType: "BOOK",
+        entityId: book.id,
+        beforeData: bookSnapshot(beforeBook),
+        afterData: bookSnapshot(book),
+    });
     res.json(book);
 }
 
 async function changeStatus(req, res) {
-    const result = await bookService.changeBookStatus(req.params.id, req.body.isDelete);
+    const result = await bookService.changeBookStatus(req.params.id, req.body.isDelete, req);
     res.json(result);
 }
 
@@ -41,6 +77,7 @@ async function getAllAdmin(req, res) {
 }
 
 module.exports = {
+    bookSnapshot,
     create,
     update,
     changeStatus,

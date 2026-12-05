@@ -11,7 +11,7 @@
     "test:integration": "node --test test/integration/*.test.js",
     "test:api": "node --test test/api/*.test.js",
     "test:nfr": "node --test test/nfr/*.test.js",
-    "test:coverage": "c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
+    "test:coverage": "c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
     "migration:status": "node src/migration/migrationRunner.js status",
     "migration:run": "node src/migration/migrationRunner.js run"
   },

@@ -23,7 +23,8 @@ async function acceptAssignment(req, res, next) {
         const result = await orderAssignmentService.updateAssignmentByShipper({
             assignmentId: req.params.id,
             shipperId: req.user.id,
-            action: "ACCEPT"
+            action: "ACCEPT",
+            auditRequest: req
         });
         return res.status(200).json({ status: "success", message: "Đã nhận đơn hàng.", data: result });
     } catch (error) {
@@ -51,7 +52,8 @@ async function completeAssignment(req, res, next) {
             assignmentId: req.params.id,
             shipperId: req.user.id,
             note: req.body.note,
-            codCollected: req.body.codCollected
+            codCollected: req.body.codCollected,
+            auditRequest: req
         });
         return res.status(200).json({ status: "success", message: "Đã hoàn tất giao hàng.", data: result });
     } catch (error) {

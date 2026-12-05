@@ -2,8 +2,19 @@ const bookModel = require("../models/bookModel");
 const branchModel = require("../models/branchModel");
 const branchInventoryModel = require("../models/branchInventoryModel");
 const AppError = require("../utils/AppError");
-
 const MAX_INT32 = 2147483647;
+const { sql, connectDB } = require("../config/connectDB");
+const auditLogService = require("./auditLogService");
+
+function bookAuditSnapshot(book) {
+    if (!book) return null;
+    return {
+        id: book.id,
+        title: book.title,
+        isDelete: book.isDelete,
+    };
+}
+
 
 function validateBookId(id) {
     const bookId = Number(id);
@@ -230,7 +241,7 @@ async function updateBook(id, updateData) {
     return await bookModel.findById(bookId);
 }
 
-async function changeBookStatus(id, isDelete) {
+async function changeBookStatus(id, isDelete, auditRequest = null) {
     const bookId = validateBookId(id);
 
     const existingBook = await bookModel.findById(bookId, { includeDeleted: true });
@@ -249,15 +260,29 @@ async function changeBookStatus(id, isDelete) {
         };
     }
 
-    if (flag === 1) {
-        const deletedBook = await bookModel.softDelete(bookId);
-        if (!deletedBook) throw new AppError("Trạng thái sách đã thay đổi, vui lòng thử lại.", 409);
-        return { message: "Ngừng kinh doanh sách thành công.", isDelete: 1 };
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const changedBook = flag === 1
+            ? await bookModel.softDelete(bookId, transaction)
+            : await bookModel.restore(bookId, transaction);
+        if (!changedBook) throw new AppError("Trạng thái sách đã thay đổi, vui lòng thử lại.", 409);
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: flag === 1 ? "ARCHIVE_BOOK" : "RESTORE_BOOK",
+                entityType: "BOOK",
+                entityId: bookId,
+                beforeData: bookAuditSnapshot(existingBook),
+                afterData: bookAuditSnapshot(changedBook),
+            }, transaction);
+        }
+        await transaction.commit();
+        return { message: flag === 1 ? "Ngừng kinh doanh sách thành công." : "Khôi phục kinh doanh sách thành công.", isDelete: flag };
+    } catch (error) {
+        await transaction.rollback().catch(() => null);
+        throw error;
     }
-
-    const restoredBook = await bookModel.restore(bookId);
-    if (!restoredBook) throw new AppError("Trạng thái sách đã thay đổi, vui lòng thử lại.", 409);
-    return { message: "Khôi phục kinh doanh sách thành công.", isDelete: 0 };
 }
 
 async function resolveBranchContext(rawBranchId, { activeOnly = false } = {}) {
