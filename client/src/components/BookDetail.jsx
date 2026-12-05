@@ -1,19 +1,21 @@
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import BookCard from "./BookCard";
 import BookReviews from "./BookReviews";
 import { addToCart } from "../store/slices/cartSlice";
 import { addToWishlist, removeFromWishlist } from "../store/slices/wishlistSlice";
-import IsbnBarcode from "./IsbnBarcode";
+import { BookIcon, HeartIcon, MaterialCommunityIcon } from './common/Icons';
+import { formatCurrency } from '../utils/formatters';
+import IsbnBarcode from './IsbnBarcode';
+import BookShippingInfo from './BookShippingInfo';
 
 function BookDetail({
     book,
-    loading = false,
-    error = "",
-    onRetry,
     onBack,
     onSelectBook,
     onAddToCart,
+    onBuyNow,
     currentUser,
     onRequireLogin,
     initialReviewTab = 'reviews',
@@ -22,18 +24,34 @@ function BookDetail({
 }) {
     const dispatch = useDispatch();
     const reduxWishlist = useSelector((state) => state.wishlist);
-    const isAuthenticated = Boolean(sessionStorage.getItem('accessToken'));
+    const isAuthenticated = Boolean(localStorage.getItem('accessToken'));
 
     const [quantity, setQuantity] = useState(1);
     const [addedNotice, setAddedNotice] = useState(false);
+    const [isBuyingNow, setIsBuyingNow] = useState(false);
     const [optimisticFavorite, setOptimisticFavorite] = useState(null);
+    const [relatedPage, setRelatedPage] = useState(1);
+    const addedNoticeTimerRef = useRef(null);
 
-    const isFavoriteRedux = isAuthenticated && book && Array.isArray(reduxWishlist.items)
+    const relatedBooks = Array.isArray(book?.relatedBooks) ? book.relatedBooks : [];
+    const relatedPageSize = 4;
+    const relatedTotalPages = relatedBooks.length > relatedPageSize
+        ? Math.ceil(relatedBooks.length / relatedPageSize)
+        : 1;
+    const visibleRelatedBooks = relatedBooks.slice(
+        (relatedPage - 1) * relatedPageSize,
+        relatedPage * relatedPageSize
+    );
+
+    useEffect(() => () => {
+        if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
+    }, []);
+
+    const isFavoriteRedux = isAuthenticated && Array.isArray(reduxWishlist.items)
         ? reduxWishlist.items.some((it) => (it.bookId || it.id) === book.id)
         : null;
 
     const [isFavoriteLocal, setIsFavoriteLocal] = useState(() => {
-        if (!book) return false;
         try {
             const current = JSON.parse(localStorage.getItem('guestWishlist') || '[]');
             return current.some((it) => (it.bookId || it.id) === book.id);
@@ -52,55 +70,37 @@ function BookDetail({
         const hasReviewFocus = searchParams.get('focus') === 'review';
         const hasReviewHash = window.location.hash === '#book-reviews-section';
 
-        if (hasDiscussionTab || hasReviewFocus || hasReviewHash || scrollToReviews || scrollToOwnReview) {
-            const timer = setTimeout(() => {
+        let timer = null;
+        const frame = requestAnimationFrame(() => {
+            if (!(hasDiscussionTab || hasReviewFocus || hasReviewHash || scrollToReviews)) {
+                window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+                return;
+            }
+
+            timer = setTimeout(() => {
                 const section = document.getElementById('book-reviews-section');
                 if (section) {
                     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
             }, 180);
-            return () => clearTimeout(timer);
-        }
-    }, [book?.id, scrollToReviews, scrollToOwnReview]);
 
-    if (loading) {
-        return (
-            <div className="books-container">
-                <div className="empty-state" aria-live="polite">
-                    <h3>Đang tải thông tin sách...</h3>
-                    <p>Vui lòng đợi trong giây lát</p>
-                </div>
-            </div>
-        );
-    }
+        });
 
-    if (error) {
-        return (
-            <div className="books-container">
-                <div className="empty-state error-state" role="alert">
-                    <h3>Không thể tải thông tin sách</h3>
-                    <p>{error}</p>
-                    {onRetry ? (
-                        <button type="button" className="filter-btn-reset" onClick={onRetry}>
-                            Thử lại
-                        </button>
-                    ) : null}
-                </div>
-            </div>
-        );
-    }
+        return () => {
+            cancelAnimationFrame(frame);
+            if (timer) clearTimeout(timer);
+        };
+    }, [book?.id, scrollToReviews]);
 
     if (!book) return null;
 
     const discount = Number(book.discount) || 0;
     const originalPrice = Number(book.price) || 0;
-    const finalPrice = discount > 0 
-        ? Math.round(originalPrice * (100 - discount) / 100) 
+    const finalPrice = discount > 0
+        ? Math.round(originalPrice * (100 - discount) / 100)
         : originalPrice;
 
-    const formatPrice = (val) => Number(val).toLocaleString("vi-VN") + " đ";
-
-    const pubDate = book.publication_date 
+    const pubDate = book.publication_date
         ? new Date(book.publication_date).toLocaleDateString("vi-VN")
         : null;
 
@@ -133,12 +133,17 @@ function BookDetail({
                     });
                 }
                 localStorage.setItem("guestCart", JSON.stringify(current));
+                window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'));
             } catch {
                 return;
             }
         }
         setAddedNotice(true);
-        setTimeout(() => setAddedNotice(false), 2500);
+        if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
+        addedNoticeTimerRef.current = setTimeout(() => {
+            setAddedNotice(false);
+            addedNoticeTimerRef.current = null;
+        }, 2500);
     };
 
     const handleToggleFavorite = () => {
@@ -181,40 +186,151 @@ function BookDetail({
         }
     };
 
+    const handleBuyNow = async () => {
+        if (!inStock || !onBuyNow || isBuyingNow) return;
+        setIsBuyingNow(true);
+        try {
+            await onBuyNow(book, quantity);
+        } finally {
+            setIsBuyingNow(false);
+        }
+    };
+
     return (
-        <div className="books-container">
+        <div className="books-container detail-page">
             <button type="button" className="detail-back-btn" onClick={onBack}>
-                ← Quay lại danh sách sách
+                <span aria-hidden="true">←</span> Quay lại danh sách sách
             </button>
 
+            <div className="detail-breadcrumb">Nhà sách <span aria-hidden="true">/</span> Chi tiết sản phẩm</div>
+
             <div className="book-detail-card">
-                <div className="detail-cover-wrap">
-                    {book.image ? (
-                        <img 
-                            src={book.image} 
-                            alt={book.title} 
-                            className="detail-cover"
-                            onError={(e) => {
-                                e.target.style.display = "none";
-                                if (e.target.nextSibling) e.target.nextSibling.style.display = "flex";
-                            }}
-                        />
-                    ) : null}
-                    <div 
-                        className="book-cover-placeholder" 
-                        style={{ display: book.image ? "none" : "flex", fontSize: "4rem" }}
-                    >
-                        📚
+                <div className="detail-left-column">
+                    <section className="detail-gallery" aria-label="Ảnh bìa sách">
+                    <div className="detail-cover-wrap">
+                        {book.image ? (
+                            <img
+                                src={book.image}
+                                alt={book.title}
+                                className="detail-cover"
+                                onError={(e) => {
+                                    e.target.style.display = "none";
+                                    if (e.target.nextSibling) e.target.nextSibling.style.display = "flex";
+                                }}
+                            />
+                        ) : null}
+                        <div
+                            className="book-cover-placeholder detail-cover-placeholder"
+                            style={{ display: book.image ? "none" : "flex" }}
+                        >
+                            <BookIcon size={64} />
+                        </div>
+                        {discount > 0 ? <span className="discount-badge">-{discount}%</span> : null}
                     </div>
-                    {discount > 0 ? (
-                        <span className="discount-badge">-{discount}%</span>
+                    <div className="detail-gallery-caption">
+                        <span className="detail-gallery-caption-icon" aria-hidden="true">▣</span>
+                        Hình ảnh sản phẩm có thể thay đổi theo từng đợt phát hành
+                    </div>
+
+                    <div className="detail-gallery-buy-panel">
+                        <div className="detail-buy-heading">
+                            <span>Số lượng</span>
+                            {inStock ? <span className="detail-stock-note">Còn {stockCount} cuốn</span> : null}
+                        </div>
+                        {inStock ? (
+                            <>
+                                <div className="detail-buy-controls">
+                                    <div className="detail-quantity-control" aria-label="Chọn số lượng">
+                                        <button
+                                            type="button"
+                                            disabled={quantity <= 1}
+                                            onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                                            aria-label="Giảm số lượng"
+                                        >
+                                            −
+                                        </button>
+                                        <input
+                                            type="number"
+                                            inputMode="numeric"
+                                            aria-label="Số lượng sản phẩm"
+                                            value={quantity}
+                                            min="1"
+                                            max={stockCount}
+                                            onKeyDown={(e) => { if (['e', 'E', '+', '-', '.', ','].includes(e.key)) e.preventDefault(); }}
+                                            onChange={(e) => setQuantity(Math.max(1, Math.min(stockCount, parseInt(e.target.value, 10) || 1)))}
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={quantity >= stockCount}
+                                            onClick={() => setQuantity(Math.min(stockCount, quantity + 1))}
+                                            aria-label="Tăng số lượng"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <button type="button" className="detail-cart-btn" onClick={handleAdd}>
+                                        <MaterialCommunityIcon name="cart" size={18} />
+                                        Thêm vào giỏ hàng
+                                    </button>
+                                </div>
+                                <div className="detail-secondary-actions">
+                                    <button
+                                        type="button"
+                                        className={`detail-favorite-btn${isFavorite ? " is-favorite" : ""}`}
+                                        onClick={handleToggleFavorite}
+                                        title={isFavorite ? "Bỏ thích" : "Thêm vào yêu thích"}
+                                    >
+                                        <HeartIcon size={18} />
+                                        <span>{isFavorite ? "Đã thêm vào yêu thích" : "Thêm vào yêu thích"}</span>
+                                    </button>
+                                    <button type="button" className="detail-buy-now-btn" onClick={handleBuyNow} disabled={isBuyingNow}>
+                                        {isBuyingNow ? 'Đang chuẩn bị giỏ hàng...' : 'Mua ngay'}
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="detail-out-stock-message">Sản phẩm hiện chưa có sẵn để đặt mua.</div>
+                        )}
+                    </div>
+
+                    {addedNotice ? (
+                        <div className="detail-added-notice" role="status">
+                            <span aria-hidden="true">✓</span> Đã thêm {quantity} cuốn vào giỏ hàng thành công!
+                        </div>
                     ) : null}
+
+                    <div className="detail-purchase-note detail-gallery-trust-note">
+                        <span className="detail-purchase-note-icon" aria-hidden="true">✓</span>
+                        <span>Sản phẩm chính hãng, thông tin xuất bản được hiển thị theo dữ liệu của ấn phẩm.</span>
+                    </div>
+                    </section>
+
+                    <section className="detail-policy-card" aria-label="Cam kết và chính sách">
+                        <h2 className="detail-policy-title">Cam kết &amp; chính sách</h2>
+                        <div className="detail-policy-list">
+                            <div className="detail-policy-item">
+                                <MaterialCommunityIcon name="truck-delivery" size={18} />
+                                <span><strong>Giao hàng rõ ràng</strong><small>Phí và thời gian giao được tính tại giỏ hàng.</small></span>
+                                <MaterialCommunityIcon name="arrow-right" size={15} />
+                            </div>
+                            <div className="detail-policy-item">
+                                <MaterialCommunityIcon name="sync" size={18} />
+                                <span><strong>Hỗ trợ đổi trả</strong><small>Tiếp nhận hỗ trợ theo chính sách của nhà sách.</small></span>
+                                <MaterialCommunityIcon name="arrow-right" size={15} />
+                            </div>
+                            <div className="detail-policy-item">
+                                <MaterialCommunityIcon name="shield-check" size={18} />
+                                <span><strong>Sách đúng thông tin</strong><small>Thông tin xuất bản được hiển thị theo ấn phẩm.</small></span>
+                                <MaterialCommunityIcon name="arrow-right" size={15} />
+                            </div>
+                        </div>
+                    </section>
                 </div>
 
-                <div>
+                <section className="detail-purchase" aria-label="Thông tin mua hàng">
                     <div className="detail-badge-group">
                         {inStock ? (
-                            <span className="detail-badge-stock">Còn hàng ({stockCount} cuốn)</span>
+                            <span className="detail-badge-stock">Còn hàng</span>
                         ) : (
                             <span className="detail-badge-out">Tạm hết hàng</span>
                         )}
@@ -227,133 +343,67 @@ function BookDetail({
                     <div className="detail-author">Tác giả: <strong>{book.author}</strong></div>
 
                     <div className="detail-price-box">
-                        <span className="detail-price">{formatPrice(finalPrice)}</span>
-                        {discount > 0 ? (
-                            <span className="detail-old-price">{formatPrice(originalPrice)}</span>
-                        ) : null}
+                        <div className="detail-price-line">
+                            <span className="detail-price">{formatCurrency(finalPrice)}</span>
+                            {discount > 0 ? <span className="detail-discount-label">-{discount}%</span> : null}
+                        </div>
+                        {discount > 0 ? <span className="detail-old-price">Giá bìa: {formatCurrency(originalPrice)}</span> : null}
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "14px", margin: "16px 0", flexWrap: "wrap" }}>
-                        {inStock ? (
-                            <>
-                                <div style={{ display: "inline-flex", alignItems: "center", height: "42px", border: "1px solid #d9d0c2", borderRadius: "8px", background: "#ffffff", overflow: "hidden", boxSizing: "border-box" }}>
-                                    <button
-                                        type="button"
-                                        disabled={quantity <= 1}
-                                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                                        style={{ width: "38px", height: "100%", border: "none", background: "#f5ede0", color: "#20201f", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px" }}
-                                    >
-                                        −
-                                    </button>
-                                    <input
-                                        type="number"
-                                        value={quantity}
-                                        min="1"
-                                        max={stockCount}
-                                        onKeyDown={(e) => { if (['e', 'E', '+', '-', '.', ','].includes(e.key)) e.preventDefault(); }}
-                                        onChange={(e) => setQuantity(Math.max(1, Math.min(stockCount, parseInt(e.target.value, 10) || 1)))}
-                                        style={{
-                                            width: "52px",
-                                            minWidth: "48px",
-                                            height: "100%",
-                                            textAlign: "center",
-                                            border: "none",
-                                            borderLeft: "1px solid #d9d0c2",
-                                            borderRight: "1px solid #d9d0c2",
-                                            fontWeight: "700",
-                                            color: "#20201f",
-                                            padding: "0 4px",
-                                            boxSizing: "border-box",
-                                            outline: "none",
-                                            fontSize: "15px"
-                                        }}
-                                    />
-                                    <button
-                                        type="button"
-                                        disabled={quantity >= stockCount}
-                                        onClick={() => setQuantity(Math.min(stockCount, quantity + 1))}
-                                        style={{ width: "38px", height: "100%", border: "none", background: "#f5ede0", color: "#20201f", fontWeight: "700", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px" }}
-                                    >
-                                        +
-                                    </button>
+                    <BookShippingInfo currentUser={currentUser} />
+
+                    <section className="detail-publication-info" aria-label="Thông tin xuất bản">
+                        <div className="detail-section-heading">
+                            <h2 className="detail-publication-title">Thông tin xuất bản</h2>
+                        </div>
+                        <div className="detail-publication-grid">
+                            {book.isbn ? (
+                                <div className="detail-publication-item">
+                                    <span className="detail-publication-label">ISBN</span>
+                                    <span className="detail-publication-value">{book.isbn}</span>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={handleAdd}
-                                    style={{
-                                        height: "42px",
-                                        padding: "0 22px",
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        background: "#c77736",
-                                        color: "#fff",
-                                        border: "none",
-                                        borderRadius: "8px",
-                                        fontWeight: "700",
-                                        cursor: "pointer",
-                                        transition: "background 0.2s",
-                                        boxSizing: "border-box"
-                                    }}
-                                >
-                                    🛒 Thêm vào giỏ hàng
-                                </button>
-                            </>
-                        ) : null}
-
-                        <button
-                            type="button"
-                            onClick={handleToggleFavorite}
-                            style={{
-                                padding: "10px 18px",
-                                background: isFavorite ? "#fbf0ea" : "#ffffff",
-                                color: isFavorite ? "#b33b32" : "#20201f",
-                                border: isFavorite ? "1px solid #e28a83" : "1px solid #d9d0c2",
-                                borderRadius: "8px",
-                                fontWeight: "700",
-                                cursor: "pointer",
-                                transition: "all 0.2s",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "8px"
-                            }}
-                            title={isFavorite ? "Bỏ thích" : "Thêm vào yêu thích"}
-                        >
-                            <span>{isFavorite ? "❤️" : "🤍"}</span>
-                            <span>{isFavorite ? "Đã thích" : "Yêu thích"}</span>
-                        </button>
-                    </div>
-
-                    {addedNotice ? (
-                        <div style={{ color: "#2e7d32", fontWeight: "600", marginBottom: "12px" }}>
-                            ✓ Đã thêm {quantity} cuốn vào giỏ hàng thành công!
+                            ) : null}
+                            {book.publisher ? (
+                                <div className="detail-publication-item">
+                                    <span className="detail-publication-label">Nhà xuất bản</span>
+                                    <span className="detail-publication-value">{book.publisher}</span>
+                                </div>
+                            ) : null}
+                            {book.publication_year ? (
+                                <div className="detail-publication-item">
+                                    <span className="detail-publication-label">Năm xuất bản</span>
+                                    <span className="detail-publication-value">{book.publication_year}</span>
+                                </div>
+                            ) : null}
+                            {book.edition ? (
+                                <div className="detail-publication-item">
+                                    <span className="detail-publication-label">Ấn bản</span>
+                                    <span className="detail-publication-value">{book.edition}</span>
+                                </div>
+                            ) : null}
+                            {pubDate ? (
+                                <div className="detail-publication-item">
+                                    <span className="detail-publication-label">Ngày xuất bản</span>
+                                    <span className="detail-publication-value">{pubDate}</span>
+                                </div>
+                            ) : null}
                         </div>
-                    ) : null}
-
-                    {book.isbn ? (
-                        <div className="detail-isbn-panel">
-                            <div className="detail-isbn-metadata">
-                                <div><span>ISBN-13</span><strong>{book.isbn}</strong></div>
-                                <div><span>Nhà xuất bản</span><strong>{book.publisher || "Chưa cập nhật"}</strong></div>
-                                {book.publication_year ? <div><span>Năm xuất bản</span><strong>{book.publication_year}</strong></div> : null}
-                                {book.edition ? <div><span>Ấn bản</span><strong>{book.edition}</strong></div> : null}
-                            </div>
-                            <IsbnBarcode isbn={book.isbn} showActions />
-                        </div>
-                    ) : null}
-
-                    {pubDate ? (
-                        <div style={{ marginBottom: "14px", color: "#83796e", fontSize: "0.9rem" }}>
-                            Ngày xuất bản: {pubDate}
-                        </div>
-                    ) : null}
-
-                    <div className="detail-desc">
-                        {book.description || "Chưa có mô tả chi tiết cho ấn phẩm sách này."}
-                    </div>
-                </div>
+                         {book.isbn ? <IsbnBarcode isbn={book.isbn} showActions /> : null}
+                    </section>
+                </section>
             </div>
 
+            <section className="detail-description-card" aria-label="Mô tả sản phẩm">
+                <div className="detail-section-heading">
+                    <span className="detail-section-kicker">VỀ CUỐN SÁCH</span>
+                    <h2 className="detail-publication-title">Mô tả sản phẩm</h2>
+                </div>
+                <div className="detail-desc">
+                    {book.description || "Chưa có mô tả chi tiết cho ấn phẩm sách này."}
+                </div>
+            </section>
+
+            <div id="book-reviews-section">
             <BookReviews
                 key={`${book.id}-${initialReviewTab}`}
                 bookId={book.id}
@@ -362,19 +412,68 @@ function BookDetail({
                 initialTab={initialReviewTab}
                 scrollToOwnReview={scrollToOwnReview}
             />
+            </div>
 
-            {Array.isArray(book.relatedBooks) && book.relatedBooks.length > 0 ? (
+            {relatedBooks.length > 0 ? (
                 <div className="related-section">
                     <h2 className="related-title">Sách cùng thể loại gợi ý</h2>
                     <div className="books-grid">
-                        {book.relatedBooks.map((relBook) => (
-                            <BookCard 
-                                key={relBook.id} 
-                                book={relBook} 
+                        {visibleRelatedBooks.map((relBook) => (
+                            <BookCard
+                                key={relBook.id}
+                                book={relBook}
                                 onSelectBook={onSelectBook}
                             />
                         ))}
                     </div>
+                    {relatedBooks.length > relatedPageSize && relatedTotalPages > 1 ? (
+                        <div className="related-pagination" aria-label="Phân trang sách cùng thể loại">
+                            <button
+                                type="button"
+                                className="related-pagination-btn"
+                                disabled={relatedPage <= 1}
+                                onPointerDown={(event) => event.preventDefault()}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onFocus={(event) => event.currentTarget.blur()}
+                                onClick={(event) => {
+                                    event.currentTarget.blur();
+                                    setRelatedPage((page) => Math.max(1, page - 1));
+                                }}
+                            >
+                                ←
+                            </button>
+                            {Array.from({ length: relatedTotalPages }, (_, index) => index + 1).map((page) => (
+                                <button
+                                    type="button"
+                                    key={page}
+                                    className={`related-pagination-btn ${relatedPage === page ? 'active' : ''}`}
+                                    onPointerDown={(event) => event.preventDefault()}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onFocus={(event) => event.currentTarget.blur()}
+                                    onClick={(event) => {
+                                        event.currentTarget.blur();
+                                        setRelatedPage(page);
+                                    }}
+                                >
+                                    {page}
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                className="related-pagination-btn"
+                                disabled={relatedPage >= relatedTotalPages}
+                                onPointerDown={(event) => event.preventDefault()}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onFocus={(event) => event.currentTarget.blur()}
+                                onClick={(event) => {
+                                    event.currentTarget.blur();
+                                    setRelatedPage((page) => Math.min(relatedTotalPages, page + 1));
+                                }}
+                            >
+                                →
+                            </button>
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
         </div>
