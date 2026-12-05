@@ -20,6 +20,7 @@ const adminUserRoutes = require("./routes/adminUserRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const statisticsRoutes = require("./routes/statisticsRoutes");
 const shippingRoutes = require("./routes/shippingRoutes");
+const branchRoutes = require("./routes/branchRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const errorHandler = require("./middleware/errorMiddleware");
 
@@ -48,6 +49,8 @@ app.use("/api/discounts", discountRoutes);
 app.use("/api/admin/store-policies", adminStorePolicyRoutes);
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/statistics", statisticsRoutes);
+app.use("/api/branches", branchRoutes.publicRouter);
+app.use("/api/admin/branches", branchRoutes.adminRouter);
 app.use("/api/admin/audit-logs", auditLogRoutes);
 
 app.use("/api/admin/orders", (req, res, next) => {

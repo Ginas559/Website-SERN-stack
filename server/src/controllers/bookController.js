@@ -52,7 +52,7 @@ async function changeStatus(req, res) {
 }
 
 async function getById(req, res) {
-    const book = await bookService.getBookById(req.params.id);
+    const book = await bookService.getBookById(req.params.id, { branchId: req.query.branchId });
     res.json(book);
 }
 
@@ -62,7 +62,7 @@ async function getAllClient(req, res) {
 }
 
 async function getDetailClient(req, res) {
-    const book = await bookService.getClientBookDetail(req.params.id);
+    const book = await bookService.getClientBookDetail(req.params.id, 4, { branchId: req.query.branchId });
     res.json(book);
 }
 
