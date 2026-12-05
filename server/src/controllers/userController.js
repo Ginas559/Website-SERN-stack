@@ -1,4 +1,5 @@
 const userService = require("../services/userService");
+const authService = require("../services/authService");
 
 async function getProfile(req, res, next) {
     try {
@@ -41,6 +42,15 @@ async function adminGetAll(req, res, next) {
     try {
         const result = await userService.getAdminUsers(req.query);
         return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function adminCreateStaff(req, res, next) {
+    try {
+        const result = await authService.createStaffAccount(req.body);
+        return res.status(201).json(result);
     } catch (error) {
         next(error);
     }
@@ -109,6 +119,7 @@ module.exports = {
     updateProfile,
     getAccountStatus,
     adminGetAll,
+    adminCreateStaff,
     adminGetById,
     adminChangeStatus,
     adminBlockUser,

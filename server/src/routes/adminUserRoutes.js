@@ -67,6 +67,75 @@ router.get(
     controller.adminGetAll
 );
 
+router.post(
+    "/staff",
+    [
+        body("fullName")
+            .isString()
+            .withMessage("Họ tên phải là chuỗi.")
+            .bail()
+            .trim()
+            .isLength({ min: 2, max: 255 })
+            .withMessage("Họ tên không hợp lệ."),
+        body("email")
+            .isString()
+            .withMessage("Email phải là chuỗi.")
+            .bail()
+            .trim()
+            .isEmail()
+            .withMessage("Email không hợp lệ.")
+            .bail()
+            .isLength({ max: 255 })
+            .withMessage("Email không hợp lệ."),
+        body("phone")
+            .isString()
+            .withMessage("Số điện thoại phải là chuỗi.")
+            .bail()
+            .trim()
+            .matches(/^\+?[0-9\s().-]{8,20}$/)
+            .withMessage("Số điện thoại không hợp lệ."),
+        body("address")
+            .isString()
+            .withMessage("Địa chỉ phải là chuỗi.")
+            .bail()
+            .trim()
+            .isLength({ min: 2, max: 255 })
+            .withMessage("Địa chỉ không hợp lệ."),
+        body("cccd")
+            .isString()
+            .withMessage("CCCD không hợp lệ.")
+            .bail()
+            .matches(/^[0-9]{12}$/)
+            .withMessage("CCCD phải gồm đúng 12 chữ số."),
+        body("password")
+            .isString()
+            .withMessage("Mật khẩu phải là chuỗi.")
+            .bail()
+            .custom((password) => Buffer.byteLength(password, "utf8") <= 72)
+            .withMessage("Mật khẩu không được vượt quá 72 byte UTF-8.")
+            .bail()
+            .isLength({ min: 8 })
+            .withMessage("Mật khẩu phải có ít nhất 8 ký tự.")
+            .bail()
+            .matches(/[A-Z]/)
+            .withMessage("Mật khẩu phải có ít nhất một chữ hoa.")
+            .bail()
+            .matches(/[a-z]/)
+            .withMessage("Mật khẩu phải có ít nhất một chữ thường.")
+            .bail()
+            .matches(/[0-9]/)
+            .withMessage("Mật khẩu phải có ít nhất một chữ số."),
+        body("role")
+            .isString()
+            .withMessage("Vai trò phải là chuỗi.")
+            .bail()
+            .isIn(["Shipper", "Manager", "Employee"])
+            .withMessage("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee.")
+    ],
+    validate,
+    controller.adminCreateStaff
+);
+
 router.get(
     "/:id",
     [

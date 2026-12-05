@@ -21,6 +21,13 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
   if (!isOpen || !user) return null
 
   const isBlocked = Boolean(user.isDelete)
+  const roleLabels = {
+    Admin: 'Quản trị viên (Admin)',
+    Customer: 'Khách hàng',
+    Shipper: 'Shipper',
+    Manager: 'Manager',
+    Employee: 'Employee',
+  }
 
   return (
     <div className="admin-modal-overlay">
@@ -71,13 +78,9 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
             <div className="admin-user-detail-field">
               <span className="label">Vai trò hệ thống:</span>
               <span className="value">
-                {user.role === 'Admin' ? (
-                  <span className="admin-role-badge admin">Quản trị viên (Admin)</span>
-                ) : user.role === 'Shipper' ? (
-                  <span className="admin-role-badge customer">Shipper</span>
-                ) : (
-                  <span className="admin-role-badge customer">Khách hàng</span>
-                )}
+                <span className={`admin-role-badge ${user.role === 'Admin' ? 'admin' : 'customer'}`}>
+                  {roleLabels[user.role] || user.role || 'Không rõ'}
+                </span>
               </span>
             </div>
 

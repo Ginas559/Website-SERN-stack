@@ -22,6 +22,7 @@ import AdminPromotionTable from './AdminPromotionTable'
 import AdminShippingPolicyCard from './AdminShippingPolicyCard'
 import AdminPromotionModal from './AdminPromotionModal'
 import AdminUserTable from './AdminUserTable'
+import AdminStaffAccountModal from './AdminStaffAccountModal'
 import AdminUserBlockModal from './AdminUserBlockModal'
 import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
@@ -107,6 +108,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userBlockTarget, setUserBlockTarget] = useState(null)
   const [userDetailModalOpen, setUserDetailModalOpen] = useState(false)
   const [userDetailTarget, setUserDetailTarget] = useState(null)
+  const [staffAccountModalOpen, setStaffAccountModalOpen] = useState(false)
 
   const [adminReviews, setAdminReviews] = useState([])
   const [reviewTotal, setReviewTotal] = useState(0)
@@ -642,6 +644,17 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setUserRefreshTrigger((prev) => prev + 1)
   }, [showToast])
 
+  const handleCreateStaffAccount = useCallback(async (formData) => {
+    const result = await userService.createStaffAccount(formData)
+    showToast(
+      result?.status === 'pending_verification'
+        ? 'Tài khoản đã được tạo, đang chờ xác minh email. OTP đã được gửi đến nhân viên.'
+        : result?.message || 'Tạo tài khoản nhân viên thành công.'
+    )
+    setUsersLoading(true)
+    setUserRefreshTrigger((prev) => prev + 1)
+  }, [showToast])
+
   const handleRestoreUser = useCallback(async (user) => {
     try {
       await userService.restoreUser(user.id)
@@ -968,6 +981,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onVipFilterChange={handleUserVipChange}
           onResetFilters={handleResetUserFilters}
           onPageChange={handleUserPageChange}
+          onOpenStaffCreate={() => setStaffAccountModalOpen(true)}
           onViewDetail={(user) => {
             setUserDetailTarget(user)
             setUserDetailModalOpen(true)
@@ -1042,6 +1056,12 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           setUserDetailModalOpen(false)
           setUserDetailTarget(null)
         }}
+      />
+
+      <AdminStaffAccountModal
+        isOpen={adminTab === 'users' && staffAccountModalOpen}
+        onClose={() => setStaffAccountModalOpen(false)}
+        onSubmit={handleCreateStaffAccount}
       />
     </div>
   )

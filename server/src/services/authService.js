@@ -174,6 +174,91 @@ async function register({ username, fullName, email, phone, address, password })
     };
 }
 
+async function createStaffAccount({ fullName, email, phone, address, cccd, password, role }) {
+    if (!["Shipper", "Manager", "Employee"].includes(role)) {
+        throw new AppError("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee.", 400);
+    }
+    if (typeof cccd !== "string" || !/^[0-9]{12}$/.test(cccd)) {
+        throw new AppError("CCCD phải gồm đúng 12 chữ số.", 400);
+    }
+    if ([fullName, email, phone, address, password].some((value) => typeof value !== "string" || !value.trim())) {
+        throw new AppError("Vui lòng nhập đầy đủ thông tin tài khoản.", 400);
+    }
+
+    fullName = fullName.trim();
+    email = normalizeEmail(email);
+    phone = phone.trim();
+    address = address.trim();
+
+    if (await userModel.findByEmail(email, { includeDeleted: true })) {
+        throw new AppError("Email đã được sử dụng.", 409, undefined, {
+            code: "EMAIL_ALREADY_REGISTERED"
+        });
+    }
+    if (await userModel.findByCccd(cccd)) {
+        throw new AppError("CCCD đã được sử dụng.", 409, undefined, {
+            code: "CCCD_ALREADY_REGISTERED"
+        });
+    }
+
+    const id = uuidv4();
+    const username = `staff_${id}`;
+    const { otp, otpHash, expiresAt } = createEmailOtp(id);
+    let createdUser;
+    try {
+        createdUser = await userModel.createPendingUserWithEmailOtp({
+            id,
+            username,
+            fullName,
+            email,
+            phone,
+            address,
+            passwordHash: await bcrypt.hash(password, 12),
+            otpHash,
+            expiresAt,
+            role,
+            cccd
+        });
+    } catch (error) {
+        if (error.number === 2601 || error.number === 2627) {
+            const [duplicateEmail, duplicateCccd] = await Promise.all([
+                userModel.findByEmail(email, { includeDeleted: true }),
+                userModel.findByCccd(cccd)
+            ]);
+            if (duplicateEmail) {
+                throw new AppError("Email đã được sử dụng.", 409, error, {
+                    code: "EMAIL_ALREADY_REGISTERED"
+                });
+            }
+            if (duplicateCccd) {
+                throw new AppError("CCCD đã được sử dụng.", 409, error, {
+                    code: "CCCD_ALREADY_REGISTERED"
+                });
+            }
+            throw new AppError("Không thể tạo username duy nhất. Vui lòng thử lại.", 409, error, {
+                code: "USERNAME_GENERATION_CONFLICT"
+            });
+        }
+        throw error;
+    }
+
+    await sendEmailOtpOrInvalidateOnFailure({
+        email,
+        userId: id,
+        otp,
+        otpHash,
+        accountCreated: true
+    });
+
+    return {
+        status: "pending_verification",
+        message: "Tài khoản đã được tạo. Mã OTP đã được gửi đến email của nhân viên.",
+        user: publicUser(createdUser),
+        email,
+        expiresAt
+    };
+}
+
 async function verifyEmail(email, otpValue) {
     const normalizedEmail = normalizeEmail(email);
     const user = await userModel.findByEmail(normalizedEmail);
@@ -395,4 +480,4 @@ async function changePassword(userId, currentPassword, newPassword) {
     return { message: "Đổi mật khẩu thành công. Vui lòng đăng nhập lại." };
 }
 
-module.exports = { register, verifyEmail, resendEmailOtp, login, refresh, logout, requestPasswordReset, resetPassword, changePassword };
+module.exports = { register, createStaffAccount, verifyEmail, resendEmailOtp, login, refresh, logout, requestPasswordReset, resetPassword, changePassword };

@@ -19,6 +19,14 @@ async function findByEmail(email, { includeDeleted = false } = {}) {
     return result.recordset[0] || null;
 }
 
+async function findByCccd(cccd) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("cccd", sql.NVarChar(12), cccd)
+        .query("SELECT TOP 1 id FROM dbo.Users WHERE cccd = @cccd");
+    return result.recordset[0] || null;
+}
+
 async function findByUsername(username, { includeDeleted = false } = {}) {
     const pool = await connectDB();
     const result = await pool.request().input("username", sql.NVarChar(255), username)
@@ -56,23 +64,42 @@ async function create({ id, username, fullName, email, phone, address, passwordH
     return result.recordset[0];
 }
 
-async function createPendingUserWithEmailOtp({ id, username, fullName, email, phone, address, passwordHash, otpHash, expiresAt }) {
+async function createPendingUserWithEmailOtp({
+    id,
+    username,
+    fullName,
+    email,
+    phone,
+    address,
+    passwordHash,
+    otpHash,
+    expiresAt,
+    role = "Customer",
+    cccd = null
+}) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
     try {
-        const userResult = await new sql.Request(transaction)
+        const userRequest = new sql.Request(transaction)
             .input("id", sql.Char(36), id)
             .input("username", sql.NVarChar(255), username)
             .input("fullName", sql.NVarChar(255), fullName)
             .input("email", sql.NVarChar(255), email)
             .input("phone", sql.NVarChar(255), phone)
             .input("address", sql.NVarChar(255), address)
-            .input("password", sql.VarChar(255), passwordHash)
-            .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password])
+            .input("password", sql.VarChar(255), passwordHash);
+        const userResult = role === "Customer" && cccd === null
+            ? await userRequest.query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password])
                     OUTPUT ${insertedPublicColumns}
-                    VALUES (@id, @username, @fullName, @email, @phone, @address, @password)`);
+                    VALUES (@id, @username, @fullName, @email, @phone, @address, @password)`)
+            : await userRequest
+                .input("role", sql.VarChar(20), role)
+                .input("cccd", sql.NVarChar(12), cccd)
+                .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password], role, cccd, isVerified)
+                        OUTPUT ${insertedPublicColumns}
+                        VALUES (@id, @username, @fullName, @email, @phone, @address, @password, @role, @cccd, 0)`);
 
         await new sql.Request(transaction)
             .input("userId", sql.Char(36), id)
@@ -675,6 +702,7 @@ async function changeStatus(id, { isDelete, blockReason = null } = {}) {
 
 module.exports = {
     findByEmail,
+    findByCccd,
     findByUsername,
     findById,
     findPasswordById,
