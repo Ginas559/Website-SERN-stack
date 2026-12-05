@@ -1,4 +1,25 @@
 const discountService = require("../services/discountService");
+const auditLogService = require("../services/auditLogService");
+
+function discountSnapshot(discount) {
+    if (!discount) return null;
+    return {
+        id: discount.id,
+        code: discount.code,
+        discount_type: discount.discount_type,
+        value: discount.value,
+        maxDiscountValue: discount.maxDiscountValue,
+        minimumOrderValue: discount.minimumOrderValue,
+        description: discount.description,
+        quantity: discount.quantity,
+        usedCount: discount.usedCount,
+        isDelete: discount.isDelete,
+        startDate: discount.startDate,
+        expiredAt: discount.expiredAt,
+        createdAt: discount.createdAt,
+        updatedAt: discount.updatedAt,
+    };
+}
 
 async function getActiveDiscounts(req, res) {
     const { page, limit, search } = req.query;
@@ -24,20 +45,35 @@ async function validateAndCalculate(req, res) {
 
 async function adminCreate(req, res) {
     const discount = await discountService.createDiscount(req.body);
+    await auditLogService.recordBestEffort(req, {
+        action: "CREATE_DISCOUNT",
+        entityType: "DISCOUNT",
+        entityId: discount.id,
+        afterData: discountSnapshot(discount),
+    });
     res.status(201).json(discount);
 }
 
 async function adminUpdate(req, res) {
+    const beforeDiscount = await discountService.getAdminDiscountById(req.params.id);
     const discount = await discountService.updateDiscount(req.params.id, req.body);
+    await auditLogService.recordBestEffort(req, {
+        action: "UPDATE_DISCOUNT",
+        entityType: "DISCOUNT",
+        entityId: discount.id,
+        beforeData: discountSnapshot(beforeDiscount),
+        afterData: discountSnapshot(discount),
+    });
     res.json(discount);
 }
 
 async function adminChangeStatus(req, res) {
-    const discount = await discountService.changeDiscountStatus(
+    const result = await discountService.changeDiscountStatus(
         req.params.id,
-        req.body.isDelete
+        req.body.isDelete,
+        req
     );
-    res.json(discount);
+    res.json(result);
 }
 
 async function adminGetAll(req, res) {
@@ -51,6 +87,7 @@ async function adminGetById(req, res) {
 }
 
 module.exports = {
+    discountSnapshot,
     getActiveDiscounts,
     getById,
     getByCode,

@@ -1,5 +1,6 @@
 const orderService = require("../services/orderService");
 const orderAssignmentService = require("../services/orderAssignmentService");
+const auditLogService = require("../services/auditLogService");
 
 async function createOrder(req, res, next) {
     try {
@@ -35,10 +36,12 @@ async function cancelOrder(req, res, next) {
 
 async function updateStatus(req, res, next) {
     try {
+        const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
         const result = await orderService.updateOrderStatus(req.params.id, req.body.status, {
             currentStatus: req.body.currentStatus,
             note: req.body.note
         });
+        await auditLogService.recordBestEffort(req, { action: "UPDATE_ORDER_STATUS", entityType: "ORDER", entityId: req.params.id, beforeData: beforeOrder, afterData: result });
         return res.status(200).json({
             status: "success",
             message: "Cập nhật trạng thái đơn hàng thành công.",
@@ -68,6 +71,13 @@ async function assignOrderToShipper(req, res, next) {
             shipperId: req.body.shipperId,
             assignedBy: req.user.id,
             note: req.body.note
+        });
+        await auditLogService.recordBestEffort(req, {
+            action: "ASSIGN_ORDER_SHIPPER",
+            entityType: "ORDER_ASSIGNMENT",
+            entityId: result.id || req.params.id,
+            beforeData: result.beforeData,
+            afterData: result.afterData
         });
         return res.status(201).json({
             status: "success",
