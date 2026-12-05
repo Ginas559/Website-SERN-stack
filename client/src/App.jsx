@@ -215,6 +215,17 @@ function App() {
     navigateTo({ tab: 'books', bookId: Number(id) }, { viewOptions: options })
   }, [navigateTo])
 
+  const handleBuyNow = useCallback(async (book, quantity) => {
+    if (!book || !quantity) return
+    const current = JSON.parse(localStorage.getItem('guestCart') || '[]')
+    const existing = current.find((item) => (item.bookId || item.id) === book.id)
+    if (existing) existing.quantity = Math.min(Number(book.quantity) || existing.quantity + quantity, existing.quantity + quantity)
+    else current.push({ id: book.id, bookId: book.id, title: book.title, author: book.author, price: book.price, discount: book.discount || 0, quantity, stock: book.quantity, image: book.image })
+    localStorage.setItem('guestCart', JSON.stringify(current))
+    window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'))
+    navigateTo({ tab: 'cart' })
+  }, [navigateTo])
+
   const update = (event) => {
     const { name } = event.target
     const value = name === 'otp'
@@ -316,11 +327,6 @@ function App() {
     }
     dispatch(fetchBookById(selectedBookId))
   }, [selectedBookId, selectedBookAttemptedId, selectedBookNeedsReload, dispatch])
-
-  useEffect(() => {
-    if (isPaymentReturn) return
-    syncBrowserUrl(initialRoute, { replace: true })
-  }, [isPaymentReturn, initialRoute])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -511,7 +517,9 @@ function App() {
         setForm(createEmptyAuthForm())
         dispatch(syncGuestCart())
         dispatch(syncGuestWishlist())
-        navigateTo({ tab: 'books', bookId: null }, { replace: true })
+        const authenticatedRoute = { tab: 'books', bookId: null, adminTab: 'overview' }
+        applyRouteState(authenticatedRoute)
+        syncBrowserUrl(authenticatedRoute, { replace: true })
         setMessage('Đăng nhập thành công.')
       }
     } catch (submitError) {
@@ -679,6 +687,7 @@ function App() {
               book={selectedBook}
               onBack={() => navigateTo({ tab: 'books', bookId: null })}
               onSelectBook={handleSelectBook}
+              onBuyNow={handleBuyNow}
               currentUser={user}
               onRequireLogin={() => { navigateTo({ tab: 'account' }); setMode('login'); }}
               initialReviewTab={bookViewOptions?.tab}
