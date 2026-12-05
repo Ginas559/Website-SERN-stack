@@ -1,0 +1,197 @@
+const { sql, connectDB } = require("../config/connectDB");
+const AppError = require("../utils/AppError");
+
+const branchColumns = "id, code, name, address, phone, province_id, province_name, district_id, district_name, ward_code, ward_name, ghn_shop_id, is_default, is_active, isDelete, createdAt, updatedAt";
+
+function isUniqueViolation(error) {
+    return error && (error.number === 2601 || error.number === 2627);
+}
+
+async function findAll({ activeOnly = false } = {}) {
+    const pool = await connectDB();
+    const whereClause = activeOnly ? "WHERE isDelete = 0 AND is_active = 1" : "WHERE isDelete = 0";
+    const result = await pool.request().query(`SELECT ${branchColumns} FROM dbo.branches ${whereClause} ORDER BY is_default DESC, id ASC`);
+    return result.recordset;
+}
+
+async function findById(id, { includeDeleted = false } = {}) {
+    const pool = await connectDB();
+    const whereClause = includeDeleted ? "WHERE id = @id" : "WHERE id = @id AND isDelete = 0";
+    const result = await pool.request()
+        .input("id", sql.Int, id)
+        .query(`SELECT TOP 1 ${branchColumns} FROM dbo.branches ${whereClause}`);
+    return result.recordset[0] || null;
+}
+
+async function findByCode(code) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("code", sql.VarChar(20), code)
+        .query(`SELECT TOP 1 ${branchColumns} FROM dbo.branches WHERE code = @code AND isDelete = 0`);
+    return result.recordset[0] || null;
+}
+
+async function findDefault() {
+    const pool = await connectDB();
+    const result = await pool.request().query(`SELECT TOP 1 ${branchColumns} FROM dbo.branches WHERE is_default = 1 AND isDelete = 0 ORDER BY id ASC`);
+    return result.recordset[0] || null;
+}
+
+async function create({
+    code,
+    name,
+    address,
+    phone = null,
+    provinceId = 202,
+    provinceName = "TP. Hồ Chí Minh",
+    districtId,
+    districtName = null,
+    wardCode = null,
+    wardName = null,
+    ghnShopId = null,
+    isActive = true
+}) {
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const insertResult = await new sql.Request(transaction)
+            .input("code", sql.VarChar(20), code)
+            .input("name", sql.NVarChar(255), name)
+            .input("address", sql.NVarChar(500), address)
+            .input("phone", sql.VarChar(20), phone)
+            .input("province_id", sql.Int, provinceId)
+            .input("province_name", sql.NVarChar(100), provinceName)
+            .input("district_id", sql.Int, districtId)
+            .input("district_name", sql.NVarChar(100), districtName)
+            .input("ward_code", sql.VarChar(50), wardCode)
+            .input("ward_name", sql.NVarChar(100), wardName)
+            .input("ghn_shop_id", sql.VarChar(50), ghnShopId)
+            .input("is_active", sql.Bit, isActive ? 1 : 0)
+            .query(`
+                INSERT INTO dbo.branches (
+                    code, name, address, phone, province_id, province_name,
+                    district_id, district_name, ward_code, ward_name, ghn_shop_id, is_active
+                )
+                OUTPUT INSERTED.*
+                VALUES (
+                    @code, @name, @address, @phone, @province_id, @province_name,
+                    @district_id, @district_name, @ward_code, @ward_name, @ghn_shop_id, @is_active
+                )
+            `);
+        const createdBranch = insertResult.recordset[0];
+
+        await new sql.Request(transaction)
+            .input("branch_id", sql.Int, createdBranch.id)
+            .query(`
+                INSERT INTO dbo.branch_inventory (branch_id, book_id, quantity)
+                SELECT @branch_id, b.id, 0
+                FROM dbo.books b
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM dbo.branch_inventory bi
+                    WHERE bi.branch_id = @branch_id AND bi.book_id = b.id
+                )
+            `);
+
+        await transaction.commit();
+        return createdBranch;
+    } catch (error) {
+        try {
+            await transaction.rollback();
+        } catch {
+            void 0;
+        }
+        if (isUniqueViolation(error)) {
+            throw new AppError("Mã chi nhánh đã tồn tại.", 409, error);
+        }
+        throw error;
+    }
+}
+
+async function update(id, fields = {}) {
+    const existing = await findById(id, { includeDeleted: false });
+    if (!existing) {
+        return null;
+    }
+
+    const nextCode = fields.code !== undefined ? fields.code : existing.code;
+    const nextName = fields.name !== undefined ? fields.name : existing.name;
+    const nextAddress = fields.address !== undefined ? fields.address : existing.address;
+    const nextPhone = fields.phone !== undefined ? fields.phone : existing.phone;
+    const nextProvinceId = fields.provinceId !== undefined ? fields.provinceId : existing.province_id;
+    const nextProvinceName = fields.provinceName !== undefined ? fields.provinceName : existing.province_name;
+    const nextDistrictId = fields.districtId !== undefined ? fields.districtId : existing.district_id;
+    const nextDistrictName = fields.districtName !== undefined ? fields.districtName : existing.district_name;
+    const nextWardCode = fields.wardCode !== undefined ? fields.wardCode : existing.ward_code;
+    const nextWardName = fields.wardName !== undefined ? fields.wardName : existing.ward_name;
+    const nextGhnShopId = fields.ghnShopId !== undefined ? fields.ghnShopId : existing.ghn_shop_id;
+    const nextIsActive = fields.isActive !== undefined ? (fields.isActive ? 1 : 0) : existing.is_active;
+
+    const pool = await connectDB();
+    try {
+        const result = await pool.request()
+            .input("id", sql.Int, id)
+            .input("code", sql.VarChar(20), nextCode)
+            .input("name", sql.NVarChar(255), nextName)
+            .input("address", sql.NVarChar(500), nextAddress)
+            .input("phone", sql.VarChar(20), nextPhone)
+            .input("province_id", sql.Int, nextProvinceId)
+            .input("province_name", sql.NVarChar(100), nextProvinceName)
+            .input("district_id", sql.Int, nextDistrictId)
+            .input("district_name", sql.NVarChar(100), nextDistrictName)
+            .input("ward_code", sql.VarChar(50), nextWardCode)
+            .input("ward_name", sql.NVarChar(100), nextWardName)
+            .input("ghn_shop_id", sql.VarChar(50), nextGhnShopId)
+            .input("is_active", sql.Bit, nextIsActive)
+            .query(`
+                UPDATE dbo.branches
+                SET code = @code,
+                    name = @name,
+                    address = @address,
+                    phone = @phone,
+                    province_id = @province_id,
+                    province_name = @province_name,
+                    district_id = @district_id,
+                    district_name = @district_name,
+                    ward_code = @ward_code,
+                    ward_name = @ward_name,
+                    ghn_shop_id = @ghn_shop_id,
+                    is_active = @is_active,
+                    updatedAt = SYSUTCDATETIME()
+                OUTPUT INSERTED.*
+                WHERE id = @id AND isDelete = 0
+            `);
+        return result.recordset[0] || null;
+    } catch (error) {
+        if (isUniqueViolation(error)) {
+            throw new AppError("Mã chi nhánh đã tồn tại.", 409, error);
+        }
+        throw error;
+    }
+}
+
+async function softDelete(id) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("id", sql.Int, id)
+        .query(`
+            UPDATE dbo.branches
+            SET isDelete = 1,
+                is_active = 0,
+                updatedAt = SYSUTCDATETIME()
+            OUTPUT INSERTED.*
+            WHERE id = @id AND isDelete = 0
+        `);
+    return result.recordset[0] || null;
+}
+
+module.exports = {
+    findAll,
+    findById,
+    findByCode,
+    findDefault,
+    create,
+    update,
+    softDelete
+};

@@ -1,0 +1,148 @@
+const express = require("express");
+const { body, param } = require("express-validator");
+const controller = require("../controllers/branchController");
+const validate = require("../middleware/validateMiddleware");
+const { protect, restrictTo } = require("../middleware/authMiddleware");
+
+const idParamValidation = [
+    param("id")
+        .isInt({ min: 1 })
+        .withMessage("Mã chi nhánh không hợp lệ.")
+        .bail()
+        .toInt()
+];
+
+const publicRouter = express.Router();
+publicRouter.get("/", controller.getPublicAll);
+publicRouter.get("/:id", idParamValidation, validate, controller.getPublicById);
+
+const adminRouter = express.Router();
+adminRouter.use(protect, restrictTo("Admin"));
+
+adminRouter.get("/", controller.adminGetAll);
+adminRouter.get("/:id", idParamValidation, validate, controller.adminGetById);
+
+adminRouter.post(
+    "/",
+    [
+        body("code")
+            .trim()
+            .notEmpty()
+            .withMessage("Vui lòng nhập mã chi nhánh.")
+            .bail()
+            .isLength({ max: 20 })
+            .withMessage("Mã chi nhánh không được vượt quá 20 ký tự.")
+            .bail(),
+        body("name")
+            .trim()
+            .notEmpty()
+            .withMessage("Vui lòng nhập tên chi nhánh.")
+            .bail()
+            .isLength({ max: 255 })
+            .withMessage("Tên chi nhánh không được vượt quá 255 ký tự.")
+            .bail(),
+        body("address")
+            .trim()
+            .notEmpty()
+            .withMessage("Vui lòng nhập địa chỉ chi nhánh.")
+            .bail()
+            .isLength({ max: 500 })
+            .withMessage("Địa chỉ chi nhánh không được vượt quá 500 ký tự.")
+            .bail(),
+        body("districtId")
+            .exists({ checkFalsy: false })
+            .withMessage("Vui lòng chọn quận/huyện cho chi nhánh.")
+            .bail()
+            .isInt({ min: 1 })
+            .withMessage("Mã quận/huyện không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("provinceId")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("Mã tỉnh/thành không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("phone")
+            .optional({ nullable: true })
+            .trim()
+            .isLength({ max: 20 })
+            .withMessage("Số điện thoại không được vượt quá 20 ký tự.")
+            .bail(),
+        body("isActive")
+            .optional()
+            .isBoolean()
+            .withMessage("Trạng thái hoạt động không hợp lệ.")
+            .bail()
+            .toBoolean()
+    ],
+    validate,
+    controller.adminCreate
+);
+
+adminRouter.put(
+    "/:id",
+    [
+        ...idParamValidation,
+        body("code")
+            .optional()
+            .trim()
+            .notEmpty()
+            .withMessage("Mã chi nhánh không được để trống.")
+            .bail()
+            .isLength({ max: 20 })
+            .withMessage("Mã chi nhánh không được vượt quá 20 ký tự.")
+            .bail(),
+        body("name")
+            .optional()
+            .trim()
+            .notEmpty()
+            .withMessage("Tên chi nhánh không được để trống.")
+            .bail()
+            .isLength({ max: 255 })
+            .withMessage("Tên chi nhánh không được vượt quá 255 ký tự.")
+            .bail(),
+        body("address")
+            .optional()
+            .trim()
+            .notEmpty()
+            .withMessage("Địa chỉ chi nhánh không được để trống.")
+            .bail()
+            .isLength({ max: 500 })
+            .withMessage("Địa chỉ chi nhánh không được vượt quá 500 ký tự.")
+            .bail(),
+        body("districtId")
+            .optional()
+            .isInt({ min: 1 })
+            .withMessage("Mã quận/huyện không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("provinceId")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("Mã tỉnh/thành không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("phone")
+            .optional({ nullable: true })
+            .trim()
+            .isLength({ max: 20 })
+            .withMessage("Số điện thoại không được vượt quá 20 ký tự.")
+            .bail(),
+        body("isActive")
+            .optional()
+            .isBoolean()
+            .withMessage("Trạng thái hoạt động không hợp lệ.")
+            .bail()
+            .toBoolean()
+    ],
+    validate,
+    controller.adminUpdate
+);
+
+adminRouter.delete("/:id", idParamValidation, validate, controller.adminDelete);
+
+module.exports = {
+    publicRouter,
+    adminRouter
+};
