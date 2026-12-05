@@ -175,6 +175,11 @@ jobs:
             exit 1
           fi
 
+          echo "Stage: Preserve local frontend lockfile changes"
+          if ! git diff --quiet -- client/package-lock.json || ! git diff --cached --quiet -- client/package-lock.json; then
+            git stash push -m "pre-deploy client package-lock backup $(date -u +%Y%m%dT%H%M%SZ)" -- client/package-lock.json
+          fi
+
           echo "Stage: Update source code"
           git merge --ff-only FETCH_HEAD
 
@@ -185,14 +190,14 @@ jobs:
 
           echo "Stage: Install frontend dependencies"
           cd "$DEPLOY_DIR/client"
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
 
           echo "Stage: Build frontend"
           npm run build
 
           echo "Stage: Install backend dependencies"
           cd "$DEPLOY_DIR/server"
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
 
           echo "Stage: Run database migrations"
           npm run migration:run
