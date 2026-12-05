@@ -13,7 +13,18 @@ const EMAIL_OTP_MAX_ATTEMPTS = 5;
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 const publicUser = (user) => {
-    return { id: user.id, username: user.username, fullName: user.full_name, email: user.email, role: user.role };
+    const branchId = user.branch_id ?? null;
+    return {
+        id: user.id,
+        username: user.username,
+        fullName: user.full_name,
+        email: user.email,
+        role: user.role,
+        branch_id: branchId,
+        branch_code: user.branch_code ?? null,
+        branch_name: user.branch_name ?? null,
+        isGlobalAdmin: user.role === "Admin" && branchId === null
+    };
 };
 
 function refreshExpiresAt() {

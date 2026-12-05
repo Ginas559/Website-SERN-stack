@@ -2,7 +2,7 @@ const express = require("express");
 const { body, param, query } = require("express-validator");
 const controller = require("../controllers/userController");
 const validate = require("../middleware/validateMiddleware");
-const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { protect, restrictTo, requireGlobalAdmin } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -81,6 +81,7 @@ router.get(
 
 router.patch(
     "/:id/status",
+    requireGlobalAdmin,
     [
         param("id")
             .isUUID()
@@ -107,6 +108,7 @@ router.patch(
 
 router.patch(
     "/:id/block",
+    requireGlobalAdmin,
     [
         param("id")
             .isUUID()
@@ -137,6 +139,7 @@ router.patch(
 
 router.patch(
     "/:id/restore",
+    requireGlobalAdmin,
     [
         param("id")
             .isUUID()
@@ -145,6 +148,25 @@ router.patch(
     ],
     validate,
     controller.adminRestoreUser
+);
+
+router.patch(
+    "/:id/branch",
+    requireGlobalAdmin,
+    [
+        param("id")
+            .isUUID()
+            .withMessage("ID người dùng không hợp lệ (phải là UUID).")
+            .bail(),
+        body("branchId")
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage("Mã chi nhánh phải là số nguyên dương.")
+            .bail()
+            .toInt()
+    ],
+    validate,
+    controller.adminAssignBranch
 );
 
 module.exports = router;

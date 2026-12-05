@@ -39,7 +39,7 @@ async function getAccountStatus(req, res, next) {
 
 async function adminGetAll(req, res, next) {
     try {
-        const result = await userService.getAdminUsers(req.query);
+        const result = await userService.getAdminUsers(req.query, req.user);
         return res.status(200).json(result);
     } catch (error) {
         next(error);
@@ -48,7 +48,7 @@ async function adminGetAll(req, res, next) {
 
 async function adminGetById(req, res, next) {
     try {
-        const user = await userService.getAdminUserById(req.params.id);
+        const user = await userService.getAdminUserById(req.params.id, req.user);
         return res.status(200).json(user);
     } catch (error) {
         next(error);
@@ -104,6 +104,24 @@ async function adminRestoreUser(req, res, next) {
     }
 }
 
+async function adminAssignBranch(req, res, next) {
+    try {
+        const user = await userService.assignUserBranch(
+            req.params.id,
+            req.body.branchId,
+            req.user,
+            req
+        );
+        return res.status(200).json({
+            status: "success",
+            message: "Cập nhật chi nhánh cho nhân sự thành công.",
+            data: user
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     getProfile,
     updateProfile,
@@ -112,6 +130,7 @@ module.exports = {
     adminGetById,
     adminChangeStatus,
     adminBlockUser,
-    adminRestoreUser
+    adminRestoreUser,
+    adminAssignBranch
 };
 

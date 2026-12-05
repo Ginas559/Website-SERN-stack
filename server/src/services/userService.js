@@ -1,8 +1,10 @@
 const userModel = require("../models/userModel");
+const branchModel = require("../models/branchModel");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const { isGlobalAdmin, buildBranchScope } = require("../utils/branchScope");
 
 function userStatusSnapshot(user) {
     if (!user) return null;
@@ -69,7 +71,13 @@ async function getProfile(userId) {
         throw new AppError("Không tìm thấy thông tin người dùng.", 404);
     }
 
-    return user;
+    return {
+        ...user,
+        branch_id: user.branch_id ?? null,
+        branch_code: user.branch_code ?? null,
+        branch_name: user.branch_name ?? null,
+        isGlobalAdmin: user.role === "Admin" && (user.branch_id === null || user.branch_id === undefined)
+    };
 }
 
 async function updateProfile(userId, updateData = {}) {
@@ -130,13 +138,14 @@ async function getAccountStatus(userId) {
     };
 }
 
-async function getAdminUsers(queryParams = {}) {
+async function getAdminUsers(queryParams = {}, actorUser = null) {
     const {
         page = 1,
         limit = 10,
         search,
         isDelete,
         role,
+        branchId,
         isVerified,
         isVip,
         sortBy = "createdAt",
@@ -150,6 +159,8 @@ async function getAdminUsers(queryParams = {}) {
         throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
     }
 
+    const scopedBranchId = actorUser ? buildBranchScope(actorUser, branchId).branchId : null;
+
     const normalizedRole = role
         ? ({ admin: "Admin", customer: "Customer", shipper: "Shipper" }[String(role).toLowerCase()] || role)
         : role;
@@ -160,6 +171,7 @@ async function getAdminUsers(queryParams = {}) {
         search,
         isDelete,
         role: normalizedRole,
+        branchId: scopedBranchId,
         isVerified,
         isVip,
         sortBy,
@@ -167,7 +179,7 @@ async function getAdminUsers(queryParams = {}) {
     });
 }
 
-async function getAdminUserById(userId) {
+async function getAdminUserById(userId, actorUser = null) {
     if (!userId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
@@ -175,7 +187,19 @@ async function getAdminUserById(userId) {
     if (!user) {
         throw new AppError("Không tìm thấy thông tin người dùng.", 404);
     }
-    return user;
+    if (actorUser && !isGlobalAdmin(actorUser)) {
+        const actorBranchId = Number(actorUser.branch_id);
+        if (user.branch_id === null || user.branch_id === undefined || Number(user.branch_id) !== actorBranchId) {
+            throw new AppError("Bạn không có quyền truy cập người dùng của chi nhánh khác.", 403);
+        }
+    }
+    return {
+        ...user,
+        branch_id: user.branch_id ?? null,
+        branch_code: user.branch_code ?? null,
+        branch_name: user.branch_name ?? null,
+        isGlobalAdmin: user.role === "Admin" && (user.branch_id === null || user.branch_id === undefined)
+    };
 }
 
 async function blockUser(targetUserId, { blockReason = null } = {}, adminId, auditRequest = null) {
@@ -290,6 +314,73 @@ async function changeUserStatus(targetUserId, { isDelete, blockReason = null } =
     throw new AppError("Trạng thái isDelete không hợp lệ.", 400);
 }
 
+async function assignUserBranch(targetUserId, branchId, actorUser, auditRequest = null) {
+    if (!isGlobalAdmin(actorUser)) {
+        throw new AppError("Chỉ Admin tổng mới có quyền phân công chi nhánh cho nhân sự.", 403);
+    }
+    if (!targetUserId) {
+        throw new AppError("ID người dùng không hợp lệ.", 400);
+    }
+    if (String(targetUserId).trim() === String(actorUser.id).trim()) {
+        throw new AppError("Không thể tự thay đổi chi nhánh của chính mình.", 400);
+    }
+
+    const targetUser = await userModel.findByIdAdmin(targetUserId);
+    if (!targetUser) {
+        throw new AppError("Không tìm thấy thông tin người dùng.", 404);
+    }
+    if (targetUser.role === "Customer") {
+        throw new AppError("Không thể gán chi nhánh cho tài khoản khách hàng.", 400);
+    }
+
+    const nextBranchId = branchId === undefined || branchId === null || branchId === "" ? null : Number(branchId);
+    if (nextBranchId !== null && (!Number.isInteger(nextBranchId) || nextBranchId <= 0)) {
+        throw new AppError("Mã chi nhánh không hợp lệ.", 400);
+    }
+    if (targetUser.role === "Shipper" && nextBranchId === null) {
+        throw new AppError("Tài khoản shipper bắt buộc phải thuộc một chi nhánh.", 400);
+    }
+
+    if (nextBranchId !== null) {
+        const branch = await branchModel.findById(nextBranchId, { includeDeleted: false });
+        if (!branch) {
+            throw new AppError("Không tìm thấy chi nhánh.", 404);
+        }
+        if (!branch.is_active) {
+            throw new AppError("Không thể gán nhân sự vào chi nhánh đang ngừng hoạt động.", 400);
+        }
+    }
+
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        if (targetUser.role === "Shipper" && Number(targetUser.branch_id) !== nextBranchId) {
+            const activeAssignResult = await new sql.Request(transaction)
+                .input("shipper_id", sql.Char(36), targetUser.id)
+                .query("SELECT TOP 1 1 AS hasActive FROM dbo.order_assignments WHERE shipper_id = @shipper_id AND isActive = 1");
+            if (activeAssignResult.recordset.length > 0) {
+                throw new AppError("Không thể điều chuyển shipper đang có đơn hàng giao dở.", 409);
+            }
+        }
+        await userModel.updateBranchAssignment(targetUserId, nextBranchId, transaction);
+        if (auditRequest) {
+            await auditLogService.recordFromRequest(auditRequest, {
+                action: "ASSIGN_BRANCH",
+                entity: "User",
+                entityId: targetUser.id,
+                beforeData: { id: targetUser.id, role: targetUser.role, branch_id: targetUser.branch_id ?? null },
+                afterData: { id: targetUser.id, role: targetUser.role, branch_id: nextBranchId },
+            }, transaction);
+        }
+        await transaction.commit();
+        return userModel.findByIdAdmin(targetUserId);
+    } catch (error) {
+        await transaction.rollback().catch(() => null);
+        throw error;
+    }
+}
+
 module.exports = {
     getProfile,
     updateProfile,
@@ -298,6 +389,7 @@ module.exports = {
     getAdminUserById,
     blockUser,
     restoreUser,
-    changeUserStatus
+    changeUserStatus,
+    assignUserBranch
 };
 

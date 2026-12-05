@@ -2,7 +2,7 @@ const express = require("express");
 const { body, param } = require("express-validator");
 const controller = require("../controllers/branchController");
 const validate = require("../middleware/validateMiddleware");
-const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { protect, restrictTo, requireGlobalAdmin } = require("../middleware/authMiddleware");
 
 const idParamValidation = [
     param("id")
@@ -24,6 +24,7 @@ adminRouter.get("/:id", idParamValidation, validate, controller.adminGetById);
 
 adminRouter.post(
     "/",
+    requireGlobalAdmin,
     [
         body("code")
             .trim()
@@ -82,6 +83,7 @@ adminRouter.post(
 
 adminRouter.put(
     "/:id",
+    requireGlobalAdmin,
     [
         ...idParamValidation,
         body("code")
@@ -140,7 +142,7 @@ adminRouter.put(
     controller.adminUpdate
 );
 
-adminRouter.delete("/:id", idParamValidation, validate, controller.adminDelete);
+adminRouter.delete("/:id", requireGlobalAdmin, idParamValidation, validate, controller.adminDelete);
 
 adminRouter.get("/:id/inventory", idParamValidation, validate, controller.adminGetInventory);
 

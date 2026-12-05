@@ -3,19 +3,19 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const { authRateLimits } = require("../config/config");
 
-const safeProfileColumns = "id, username, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
-const insertedSafeColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
-const adminUserColumns = "id, username, email, phone_number, full_name, [address], avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, isVip";
-const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
-const publicColumns = "id, username, email, phone_number, full_name, address, avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
-const insertedPublicColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
+const insertedSafeColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
+const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
+const publicColumns = "id, username, email, phone_number, full_name, address, avatar, role, branch_id, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
+const insertedPublicColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
 
 async function findByEmail(email, { includeDeleted = false } = {}) {
     const pool = await connectDB();
     const result = await pool.request().input("email", sql.NVarChar(255), email)
-        .query(`SELECT TOP 1 ${publicColumns}, [password] FROM dbo.Users
-                WHERE email = @email ${includeDeleted ? "" : "AND isDelete = 0"}
-                ORDER BY isDelete ASC, createdAt DESC`);
+        .query(`SELECT TOP 1 u.id, u.username, u.email, u.phone_number, u.full_name, u.address, u.avatar, u.role, u.branch_id, b.code AS branch_code, b.name AS branch_name, u.createdAt, u.updatedAt, u.isDelete, u.blockReason, u.isVerified, u.verificationToken, u.isVip, u.[password]
+                FROM dbo.Users u
+                LEFT JOIN dbo.branches b ON b.id = u.branch_id
+                WHERE u.email = @email ${includeDeleted ? "" : "AND u.isDelete = 0"}
+                ORDER BY u.isDelete ASC, u.createdAt DESC`);
     return result.recordset[0] || null;
 }
 
@@ -30,8 +30,11 @@ async function findByUsername(username, { includeDeleted = false } = {}) {
 
 async function findById(id) {
     const pool = await connectDB();
-    const result = await pool.request()    .input("id", sql.Char(36), id)
-    .query(`SELECT TOP 1 ${publicColumns} FROM dbo.Users WHERE id = @id`);
+    const result = await pool.request().input("id", sql.Char(36), id)
+        .query(`SELECT TOP 1 u.id, u.username, u.email, u.phone_number, u.full_name, u.address, u.avatar, u.role, u.branch_id, b.code AS branch_code, b.name AS branch_name, u.createdAt, u.updatedAt, u.isDelete, u.blockReason, u.isVerified, u.verificationToken, u.isVip
+                FROM dbo.Users u
+                LEFT JOIN dbo.branches b ON b.id = u.branch_id
+                WHERE u.id = @id`);
     return result.recordset[0] || null;
 }
 
@@ -500,7 +503,10 @@ async function findByIdSafe(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query(`SELECT TOP 1 ${safeProfileColumns} FROM dbo.Users WHERE id = @id AND isDelete = 0`);
+        .query(`SELECT TOP 1 u.id, u.username, u.email, u.phone_number, u.full_name, u.address, u.avatar, u.role, u.branch_id, b.code AS branch_code, b.name AS branch_name, u.isVip, u.isVerified, u.createdAt, u.updatedAt
+                FROM dbo.Users u
+                LEFT JOIN dbo.branches b ON b.id = u.branch_id
+                WHERE u.id = @id AND u.isDelete = 0`);
     return result.recordset[0] || null;
 }
 
@@ -508,7 +514,7 @@ async function findStatusById(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query("SELECT TOP 1 id, isDelete, blockReason, isVerified, isVip, role FROM dbo.Users WHERE id = @id");
+        .query("SELECT TOP 1 id, isDelete, blockReason, isVerified, isVip, role, branch_id FROM dbo.Users WHERE id = @id");
     return result.recordset[0] || null;
 }
 
@@ -551,6 +557,7 @@ async function findAllForAdmin({
     search,
     isDelete,
     role,
+    branchId,
     isVerified,
     isVip,
     sortBy = "createdAt",
@@ -566,59 +573,66 @@ async function findAllForAdmin({
     const listReq = pool.request();
 
     if (isDelete !== null && isDelete !== undefined) {
-        whereClauses.push("isDelete = @isDelete");
+        whereClauses.push("u.isDelete = @isDelete");
         countReq.input("isDelete", sql.TinyInt, Number(isDelete));
         listReq.input("isDelete", sql.TinyInt, Number(isDelete));
     }
 
     if (role !== null && role !== undefined) {
-        whereClauses.push("role = @role");
+        whereClauses.push("u.role = @role");
         countReq.input("role", sql.VarChar(20), String(role));
         listReq.input("role", sql.VarChar(20), String(role));
     }
 
+    if (branchId !== null && branchId !== undefined) {
+        whereClauses.push("u.branch_id = @branchId");
+        countReq.input("branchId", sql.Int, Number(branchId));
+        listReq.input("branchId", sql.Int, Number(branchId));
+    }
+
     if (isVerified !== null && isVerified !== undefined) {
-        whereClauses.push("isVerified = @isVerified");
+        whereClauses.push("u.isVerified = @isVerified");
         countReq.input("isVerified", sql.TinyInt, Number(isVerified));
         listReq.input("isVerified", sql.TinyInt, Number(isVerified));
     }
 
     if (isVip !== null && isVip !== undefined) {
-        whereClauses.push("isVip = @isVip");
+        whereClauses.push("u.isVip = @isVip");
         countReq.input("isVip", sql.TinyInt, Number(isVip));
         listReq.input("isVip", sql.TinyInt, Number(isVip));
     }
 
     if (search && typeof search === "string" && search.trim()) {
         const cleanSearch = `%${search.trim()}%`;
-        whereClauses.push("(username LIKE @search OR email LIKE @search OR full_name LIKE @search OR phone_number LIKE @search)");
+        whereClauses.push("(u.username LIKE @search OR u.email LIKE @search OR u.full_name LIKE @search OR u.phone_number LIKE @search)");
         countReq.input("search", sql.NVarChar(255), cleanSearch);
         listReq.input("search", sql.NVarChar(255), cleanSearch);
     }
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
-    const countRes = await countReq.query(`SELECT COUNT(*) AS total FROM dbo.Users ${whereSql}`);
+    const countRes = await countReq.query(`SELECT COUNT(*) AS total FROM dbo.Users u ${whereSql}`);
     const total = countRes.recordset[0].total;
 
     const allowedSortColumns = {
-        createdAt: "createdAt",
-        updatedAt: "updatedAt",
-        username: "username",
-        email: "email",
-        full_name: "full_name",
-        phone_number: "phone_number"
+        createdAt: "u.createdAt",
+        updatedAt: "u.updatedAt",
+        username: "u.username",
+        email: "u.email",
+        full_name: "u.full_name",
+        phone_number: "u.phone_number"
     };
-    const sortColumn = allowedSortColumns[sortBy] || "createdAt";
+    const sortColumn = allowedSortColumns[sortBy] || "u.createdAt";
     const direction = String(sortOrder).toUpperCase() === "ASC" ? "ASC" : "DESC";
 
     listReq.input("offset", sql.Int, offset);
     listReq.input("limit", sql.Int, safeLimit);
 
-    const listRes = await listReq.query(`SELECT ${adminUserColumns}
-                                         FROM dbo.Users
+    const listRes = await listReq.query(`SELECT u.id, u.username, u.email, u.phone_number, u.full_name, u.[address], u.avatar, u.role, u.branch_id, b.code AS branch_code, b.name AS branch_name, u.createdAt, u.updatedAt, u.isDelete, u.blockReason, u.isVerified, u.isVip
+                                         FROM dbo.Users u
+                                         LEFT JOIN dbo.branches b ON b.id = u.branch_id
                                          ${whereSql}
-                                         ORDER BY ${sortColumn} ${direction}, id DESC
+                                         ORDER BY ${sortColumn} ${direction}, u.id DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return {
@@ -634,7 +648,22 @@ async function findByIdAdmin(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query(`SELECT TOP 1 ${adminUserColumns} FROM dbo.Users WHERE id = @id`);
+        .query(`SELECT TOP 1 u.id, u.username, u.email, u.phone_number, u.full_name, u.[address], u.avatar, u.role, u.branch_id, b.code AS branch_code, b.name AS branch_name, u.createdAt, u.updatedAt, u.isDelete, u.blockReason, u.isVerified, u.isVip
+                FROM dbo.Users u
+                LEFT JOIN dbo.branches b ON b.id = u.branch_id
+                WHERE u.id = @id`);
+    return result.recordset[0] || null;
+}
+
+async function updateBranchAssignment(id, branchId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
+        .input("id", sql.Char(36), id)
+        .input("branch_id", sql.Int, branchId)
+        .query(`UPDATE dbo.Users
+                SET branch_id = @branch_id, updatedAt = GETDATE()
+                OUTPUT ${insertedAdminColumns}
+                WHERE id = @id`);
     return result.recordset[0] || null;
 }
 
@@ -702,6 +731,7 @@ module.exports = {
     handleUserWriteError,
     findAllForAdmin,
     findByIdAdmin,
+    updateBranchAssignment,
     block,
     restore,
     changeStatus

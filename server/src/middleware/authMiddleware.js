@@ -1,6 +1,7 @@
 const { verifyAccessToken } = require("../utils/jwt");
 const AppError = require("../utils/AppError");
 const userModel = require("../models/userModel");
+const { isGlobalAdmin } = require("../utils/branchScope");
 
 const refreshCookieOptions = {
     httpOnly: true,
@@ -40,7 +41,9 @@ async function protect(req, res, next) {
     }
     req.user = {
         ...tokenUser,
-        role: currentUser.role
+        role: currentUser.role,
+        branch_id: currentUser.branch_id ?? null,
+        isGlobalAdmin: isGlobalAdmin(currentUser)
     };
     return next();
 }
@@ -57,7 +60,9 @@ async function optionalAuth(req, res, next) {
         }
         req.user = {
             ...tokenUser,
-            role: currentUser.role
+            role: currentUser.role,
+            branch_id: currentUser.branch_id ?? null,
+            isGlobalAdmin: isGlobalAdmin(currentUser)
         };
     } catch {
         req.user = null;
@@ -71,4 +76,11 @@ function restrictTo(...roles) {
         : next(new AppError("Bạn không có quyền thực hiện thao tác này.", 403));
 }
 
-module.exports = { protect, optionalAuth, restrictTo, refreshCookieOptions };
+function requireGlobalAdmin(req, res, next) {
+    if (!req.user || !isGlobalAdmin(req.user)) {
+        return next(new AppError("Chỉ Admin tổng mới có quyền thực hiện thao tác này.", 403));
+    }
+    return next();
+}
+
+module.exports = { protect, optionalAuth, restrictTo, requireGlobalAdmin, refreshCookieOptions };

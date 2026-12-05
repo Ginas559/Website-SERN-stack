@@ -1,5 +1,6 @@
 const branchService = require("../services/branchService");
 const branchInventoryService = require("../services/branchInventoryService");
+const { buildBranchScope } = require("../utils/branchScope");
 
 async function getPublicAll(req, res, next) {
     try {
@@ -90,7 +91,8 @@ async function adminDelete(req, res, next) {
 
 async function adminGetInventory(req, res, next) {
     try {
-        const result = await branchInventoryService.getBranchInventory(req.params.id, req.query);
+        const scope = buildBranchScope(req.user, req.params.id);
+        const result = await branchInventoryService.getBranchInventory(scope.branchId, req.query);
         return res.status(200).json({
             status: "success",
             data: result
@@ -102,8 +104,9 @@ async function adminGetInventory(req, res, next) {
 
 async function adminUpdateInventoryItem(req, res, next) {
     try {
+        const scope = buildBranchScope(req.user, req.params.id);
         const result = await branchInventoryService.updateBranchBookStock(
-            req.params.id,
+            scope.branchId,
             req.params.bookId,
             req.body.quantity
         );
