@@ -108,4 +108,164 @@ describe("Unit: authService & jwt", () => {
         assert.ok(rotated.accessToken);
         assert.ok(rotated.refreshToken);
     });
+
+    it("TC-UNIT-AUTH-05: tao staff bang role cho phep, hash password va khoi tao OTP dung luong hien co", async () => {
+        const insertedUsers = [];
+        const sentOtps = [];
+        stubs.stub(emailService, "sendEmailVerificationOtp", async (email, otp) => {
+            sentOtps.push({ email, otp });
+        });
+        stubs.stub(userModel, "findByEmail", async () => null);
+        stubs.stub(userModel, "findByCccd", async () => null);
+        stubs.stub(userModel, "createPendingUserWithEmailOtp", async (data) => {
+            insertedUsers.push(data);
+            return {
+                id: data.id,
+                username: data.username,
+                full_name: data.fullName,
+                email: data.email,
+                role: data.role,
+                isVerified: 0
+            };
+        });
+
+        const roles = ["Shipper", "Manager", "Employee"];
+        const results = [];
+        for (const [index, role] of roles.entries()) {
+            results.push(await authService.createStaffAccount({
+                fullName: "Nguyen Van A",
+                email: `Staff${index}@Example.com`,
+                phone: "0900000000",
+                address: "Long An",
+                cccd: `01234567890${index}`,
+                password: "Password123",
+                role
+            }));
+        }
+
+        assert.deepEqual(insertedUsers.map((user) => user.role), roles);
+        assert.equal(new Set(insertedUsers.map((user) => user.username)).size, roles.length);
+        assert.ok(insertedUsers.every((user) => user.username === `staff_${user.id}`));
+        assert.equal(insertedUsers[0].cccd, "012345678900");
+        assert.ok(insertedUsers.every((user) => Buffer.isBuffer(user.otpHash) && user.otpHash.length === 32));
+        assert.ok(insertedUsers.every((user) => user.expiresAt instanceof Date));
+        assert.ok(await bcrypt.compare("Password123", insertedUsers[0].passwordHash));
+        assert.notEqual(insertedUsers[0].passwordHash, "Password123");
+        assert.deepEqual(sentOtps.map(({ email }) => email), [
+            "staff0@example.com",
+            "staff1@example.com",
+            "staff2@example.com"
+        ]);
+        assert.ok(sentOtps.every(({ otp }) => /^[0-9]{6}$/.test(otp)));
+        assert.equal(results[0].user.role, "Shipper");
+        assert.equal(results[1].user.role, "Manager");
+        assert.equal(results[2].user.role, "Employee");
+        for (const result of results) {
+            const response = JSON.stringify(result);
+            assert.equal(response.includes("cccd"), false);
+            assert.equal(response.includes("password"), false);
+            assert.equal(sentOtps.some(({ otp }) => response.includes(otp)), false);
+        }
+    });
+
+    it("TC-UNIT-AUTH-06: chan email hoac CCCD trung va role khong duoc phep", async () => {
+        stubs.stub(userModel, "findByEmail", async (email) => (
+            email === "taken@example.com" ? { id: "existing" } : null
+        ));
+        stubs.stub(userModel, "findByCccd", async (cccd) => (
+            cccd === "012345678901" ? { id: "existing" } : null
+        ));
+        stubs.stub(userModel, "createPendingUserWithEmailOtp", async () => {
+            throw new Error("Should not create a duplicate account");
+        });
+
+        const input = {
+            fullName: "Nguyen Van A",
+            email: "new@example.com",
+            phone: "0900000000",
+            address: "Long An",
+            cccd: "012345678901",
+            password: "Password123",
+            role: "Employee"
+        };
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, email: "taken@example.com" }),
+            (error) => error.statusCode === 409 && error.code === "EMAIL_ALREADY_REGISTERED"
+        );
+        await assert.rejects(
+            () => authService.createStaffAccount(input),
+            (error) => error.statusCode === 409 && error.code === "CCCD_ALREADY_REGISTERED"
+        );
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, role: "Admin", cccd: "112345678901" }),
+            (error) => error.statusCode === 400
+        );
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, cccd: " 12345678901" }),
+            (error) => error.statusCode === 400
+        );
+    });
+
+    it("TC-UNIT-AUTH-08: database unique constraint van chan duplicate phat sinh dong thoi", async () => {
+        let emailLookups = 0;
+        stubs.stub(userModel, "findByEmail", async () => {
+            emailLookups += 1;
+            return emailLookups === 1 ? null : { id: "concurrent-account" };
+        });
+        stubs.stub(userModel, "findByCccd", async () => null);
+        stubs.stub(userModel, "createPendingUserWithEmailOtp", async () => {
+            const error = new Error("Unique constraint violation");
+            error.number = 2627;
+            throw error;
+        });
+
+        await assert.rejects(
+            () => authService.createStaffAccount({
+                fullName: "Nguyen Van A",
+                email: "raced@example.com",
+                phone: "0900000000",
+                address: "Long An",
+                cccd: "012345678901",
+                password: "Password123",
+                role: "Employee"
+            }),
+            (error) => error.statusCode === 409 && error.code === "EMAIL_ALREADY_REGISTERED"
+        );
+        assert.equal(emailLookups, 2);
+    });
+
+    it("TC-UNIT-AUTH-07: tai khoan staff chua xac minh bi chan login, sau xac minh co the login", async () => {
+        const passwordHash = await bcrypt.hash("Password123", 4);
+        const staff = {
+            id: "staff-1",
+            username: "staff_staff-1",
+            full_name: "Staff User",
+            email: "staff@example.com",
+            password: passwordHash,
+            isDelete: 0,
+            isVerified: 0,
+            role: "Employee"
+        };
+        stubs.stub(userModel, "findByEmail", async () => staff);
+        stubs.stub(userModel, "runLoginRateLimitAttempt", async (userId, verifyPassword) => ({
+            passwordMatches: await verifyPassword(),
+            blocked: false
+        }));
+        stubs.stub(userModel, "findEmailVerificationOtp", async () => ({
+            ExpiresAt: new Date(Date.now() + 60_000),
+            LockedUntil: null
+        }));
+        stubs.stub(userModel, "saveRefreshToken", async () => true);
+
+        await assert.rejects(
+            () => authService.login({ email: staff.email, password: "Password123" }),
+            (error) => error.statusCode === 403 && error.code === "EMAIL_NOT_VERIFIED"
+        );
+
+        staff.isVerified = 1;
+        const result = await authService.login({ email: staff.email, password: "Password123" });
+        assert.equal(result.user.role, "Employee");
+        assert.ok(result.accessToken);
+        assert.ok(result.refreshToken);
+    });
 });
