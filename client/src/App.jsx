@@ -19,6 +19,7 @@ import { fetchPublicCategories } from './store/slices/categorySlice'
 import { fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
 import { fetchWishlist, syncGuestWishlist, clearWishlistState } from './store/slices/wishlistSlice'
 import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl } from './utils/navigationHistory'
+import branchService from './services/branchService'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 const MAX_PRICE_FILTER = 2147483647
@@ -126,6 +127,11 @@ function App() {
   const [bookViewOptions, setBookViewOptions] = useState(null)
   const [checkoutData, setCheckoutData] = useState({ items: [], total: 0 })
   const [guestCartVersion, setGuestCartVersion] = useState(0)
+  const [branches, setBranches] = useState([])
+  const [selectedBranchId, setSelectedBranchId] = useState(() => {
+    const saved = Number(localStorage.getItem('selectedBranchId'))
+    return Number.isInteger(saved) && saved > 0 ? saved : null
+  })
   const [isPaymentReturn, setIsPaymentReturn] = useState(hasInitialPaymentReturn)
   const completedCheckoutRef = useRef(false)
   const cartState = useSelector((state) => state.cart)
@@ -302,13 +308,46 @@ function App() {
       ...(hasMin ? { minPrice: minVal } : {}),
       ...(hasMax ? { maxPrice: maxVal } : {}),
       ...(queryFilters.sort ? { sort: queryFilters.sort } : {}),
+      ...(selectedBranchId ? { branchId: selectedBranchId } : {}),
     }
     const queryKey = JSON.stringify(query)
     if (!booksNeedsReload && booksQueryKey === queryKey) {
       return
     }
     dispatch(fetchBooks(query))
-  }, [activeTab, page, queryFilters, selectedBookId, booksQueryKey, booksNeedsReload, dispatch])
+  }, [activeTab, page, queryFilters, selectedBookId, selectedBranchId, booksQueryKey, booksNeedsReload, dispatch])
+
+  useEffect(() => {
+    let active = true
+    branchService.getPublicBranches()
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+        setBranches(list)
+        if (list.length > 0) {
+          setSelectedBranchId((prev) => {
+            if (prev && list.some((b) => Number(b.id) === Number(prev))) return prev
+            const defaultBranch = list.find((b) => b.is_default) || list[0]
+            localStorage.setItem('selectedBranchId', String(defaultBranch.id))
+            return defaultBranch.id
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleSelectBranch = useCallback((nextBranchId) => {
+    setSelectedBranchId(nextBranchId)
+    if (nextBranchId) {
+      localStorage.setItem('selectedBranchId', String(nextBranchId))
+    } else {
+      localStorage.removeItem('selectedBranchId')
+    }
+    dispatch(invalidateBooks())
+  }, [dispatch])
 
   useEffect(() => {
     loadBooks()
@@ -325,8 +364,8 @@ function App() {
     if (!selectedBookNeedsReload && Number(selectedBookAttemptedId) === Number(selectedBookId)) {
       return
     }
-    dispatch(fetchBookById(selectedBookId))
-  }, [selectedBookId, selectedBookAttemptedId, selectedBookNeedsReload, dispatch])
+    dispatch(fetchBookById({ id: selectedBookId, branchId: selectedBranchId }))
+  }, [selectedBookId, selectedBranchId, selectedBookAttemptedId, selectedBookNeedsReload, dispatch])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -613,6 +652,9 @@ function App() {
       user={user}
       hasAdminRole={hasAdminRoleAccess}
       isShipper={isShipper}
+      branches={branches}
+      selectedBranchId={selectedBranchId}
+      onSelectBranch={handleSelectBranch}
       onQuickSearch={(query) => {
         setFilters((prev) => ({ ...prev, search: query }))
         setPage(1)
@@ -641,6 +683,7 @@ function App() {
       ) : activeTab === 'admin' && hasAdminRoleAccess ? (
         <AdminDashboard
           activeAdminTab={adminTab}
+          currentUser={user}
           onAdminTabChange={(nextAdminTab) => navigateTo({ tab: 'admin', adminTab: nextAdminTab })}
         />
       ) : activeTab === 'shipper' && isShipper ? (
@@ -649,6 +692,9 @@ function App() {
         <CheckoutPage 
           checkoutItems={checkoutData.items}
           currentUser={user}
+          branches={branches}
+          selectedBranchId={selectedBranchId}
+          onSelectBranch={handleSelectBranch}
           onBackToCart={() => navigateTo({ tab: 'cart' })}
           onContinueShopping={() => navigateTo({ tab: 'books', bookId: null })}
           onViewOrders={() => navigateTo({ tab: 'orders' })}

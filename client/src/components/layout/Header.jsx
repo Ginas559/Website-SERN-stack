@@ -10,7 +10,10 @@ export default function Header({
   user = null,
   hasAdminRole = false,
   isShipper = false,
-  onQuickSearch = null
+  onQuickSearch = null,
+  branches = [],
+  selectedBranchId = null,
+  onSelectBranch = null
 }) {
   const [searchValue, setSearchValue] = useState('')
 
@@ -45,7 +48,29 @@ export default function Header({
           <div className="lumina-topbar-right">
             <span className="topbar-item">
               <MaterialCommunityIcon name="map-marker" className="topbar-icon" size={14} />
-              <span className="topbar-text">1 Võ Văn Ngân, Phường Linh Trung, Thủ Đức, TP. Hồ Chí Minh</span>
+              {branches.length > 0 ? (
+                <label className="topbar-branch-picker">
+                  <span className="topbar-text">Chi nhánh:</span>
+                  <select
+                    className="topbar-branch-select"
+                    aria-label="Chọn chi nhánh"
+                    value={selectedBranchId || ''}
+                    onChange={(e) => {
+                      if (typeof onSelectBranch === 'function') {
+                        onSelectBranch(Number(e.target.value) || null)
+                      }
+                    }}
+                  >
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="topbar-text">1 Võ Văn Ngân, Phường Linh Trung, Thủ Đức, TP. Hồ Chí Minh</span>
+              )}
             </span>
           </div>
         </div>

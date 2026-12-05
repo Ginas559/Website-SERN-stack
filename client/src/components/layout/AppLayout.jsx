@@ -11,6 +11,9 @@ export default function AppLayout({
   hasAdminRole = false,
   isShipper = false,
   onQuickSearch = null,
+  branches = [],
+  selectedBranchId = null,
+  onSelectBranch = null,
   children
 }) {
   return (
@@ -24,6 +27,9 @@ export default function AppLayout({
         hasAdminRole={hasAdminRole}
         isShipper={isShipper}
         onQuickSearch={onQuickSearch}
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onSelectBranch={onSelectBranch}
       />
       <main className="lumina-main-content">
         {children}

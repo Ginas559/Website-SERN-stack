@@ -14,9 +14,11 @@ export const fetchBooks = createAsyncThunk(
 
 export const fetchBookById = createAsyncThunk(
   'books/fetchBookById',
-  async (id, { rejectWithValue }) => {
+  async (arg, { rejectWithValue }) => {
     try {
-      return await bookService.getById(id)
+      const id = typeof arg === 'object' && arg !== null ? arg.id : arg
+      const branchId = typeof arg === 'object' && arg !== null ? arg.branchId : undefined
+      return await bookService.getById(id, branchId ? { branchId } : undefined)
     } catch (error) {
       return rejectWithValue(error.message)
     }

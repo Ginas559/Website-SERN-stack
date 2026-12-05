@@ -50,6 +50,28 @@
   color: #475569;
 }
 
+.topbar-branch-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-branch-select {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.topbar-branch-select option {
+  background: #0b1f30;
+  color: #f8fafc;
+}
+
 .lumina-main-header {
   background: #ffffff;
   border-bottom: 1.5px solid #e2e8f0;

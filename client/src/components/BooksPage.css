@@ -1,4 +1,4 @@
-﻿.books-container {
+.books-container {
     max-width: 1320px;
     margin: 0 auto;
     padding: 32px 24px 60px;
@@ -1218,3 +1218,42 @@
     .isbn-lookup-detail-publisher { grid-column: auto; }
 }
 
+
+.detail-branch-stocks {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.detail-branch-stocks-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.detail-branch-stocks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-branch-stock-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.branch-stock-in {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.branch-stock-out {
+  color: #dc2626;
+  font-weight: 600;
+}

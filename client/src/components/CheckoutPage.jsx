@@ -29,8 +29,25 @@ function CheckoutPage({
     onContinueShopping,
     onViewOrders,
     currentUser = null,
-    onOrderCompleted
+    onOrderCompleted,
+    branches = [],
+    selectedBranchId = null,
+    onSelectBranch = null
 }) {
+    const [manualBranchId, setManualBranchId] = useState(null);
+
+    const checkoutBranchId = useMemo(() => {
+        if (manualBranchId && branches.some((b) => Number(b.id) === Number(manualBranchId))) {
+            return manualBranchId;
+        }
+        if (selectedBranchId) {
+            return selectedBranchId;
+        }
+        if (branches.length > 0) {
+            return (branches.find((b) => b.is_default) || branches[0]).id;
+        }
+        return null;
+    }, [manualBranchId, selectedBranchId, branches]);
     const items = useMemo(() => {
         if (Array.isArray(checkoutItems) && checkoutItems.length > 0) {
             return checkoutItems;
@@ -224,7 +241,7 @@ function CheckoutPage({
     }, [selectedCount]);
 
     const shippingRule = useShippingRule();
-    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${checkoutBranchId || ''}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
 
     useEffect(() => {
         let isCurrent = true;
@@ -250,7 +267,8 @@ function CheckoutPage({
                     toDistrictId: Number(selectedDistrictId),
                     toWardCode: String(selectedWardCode),
                     orderTotal: subtotal,
-                    weightInGrams: estimatedWeightGrams
+                    weightInGrams: estimatedWeightGrams,
+                    ...(checkoutBranchId ? { branchId: Number(checkoutBranchId) } : {})
                 });
             })
             .then((res) => {
@@ -270,7 +288,7 @@ function CheckoutPage({
         return () => {
             isCurrent = false;
         };
-    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey]);
+    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, checkoutBranchId]);
 
     const isNonHcmAddress = useMemo(() => {
         if (selectedProvinceId) {
@@ -626,6 +644,7 @@ function CheckoutPage({
         const activeCouponCode = appliedCoupon?.discount?.code || (appliedCoupon ? couponInput.trim().toUpperCase() : undefined);
 
         const orderPayload = {
+            ...(checkoutBranchId ? { branchId: Number(checkoutBranchId) } : {}),
             receiverName: form.fullName.trim(),
             recipientName: form.fullName.trim(),
             fullName: form.fullName.trim(),
@@ -759,6 +778,31 @@ function CheckoutPage({
                                     <span>1. Thông tin giao hàng</span>
                                 </h2>
                                 <div className="checkout-form-grid">
+                                    {branches.length > 0 ? (
+                                        <div className="checkout-form-group">
+                                            <label className="checkout-label" htmlFor="checkout-branch-select">
+                                                Chi nhánh xuất hàng
+                                            </label>
+                                            <select
+                                                id="checkout-branch-select"
+                                                className="checkout-input"
+                                                value={checkoutBranchId || ''}
+                                                onChange={(e) => {
+                                                    const nextId = Number(e.target.value) || null;
+                                                    setManualBranchId(nextId);
+                                                    if (typeof onSelectBranch === 'function') {
+                                                        onSelectBranch(nextId);
+                                                    }
+                                                }}
+                                            >
+                                                {branches.map((branch) => (
+                                                    <option key={branch.id} value={branch.id}>
+                                                        {branch.name} — {branch.address}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    ) : null}
                                     <div className="checkout-form-group">
                                         <label className="checkout-label">
                                             Họ và tên người nhận <span className="required">*</span>

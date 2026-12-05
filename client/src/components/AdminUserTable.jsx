@@ -46,6 +46,9 @@ function AdminUserTable({
   onViewDetail,
   onRequestBlock,
   onRestoreUser,
+  branches = [],
+  isGlobalAdmin = false,
+  onAssignBranch = null,
 }) {
   const [localSearch, setLocalSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
@@ -276,27 +279,21 @@ function AdminUserTable({
               >
                 Trạng thái {renderSortIndicator('isDelete')}
               </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'createdAt' ? 'sorted' : ''}`}
-                style={{ width: '130px' }}
-                onClick={() => handleSort('createdAt')}
-                title="Nhấn để sắp xếp theo Ngày tạo (Mới nhất / Cũ nhất)"
-              >
-                Ngày tạo {renderSortIndicator('createdAt')}
-              </th>
+              <th style={{ width: '130px' }}>Ngày tạo {renderSortIndicator('createdAt')}</th>
+              {branches.length > 0 ? <th style={{ width: '180px' }}>Chi nhánh</th> : null}
               <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>
           <tbody className={loading && sortedUsers.length > 0 ? 'admin-tbody-loading' : ''}>
             {loading && sortedUsers.length === 0 ? (
               <tr>
-                <td colSpan="7" className="admin-table-empty">
+                <td colSpan={branches.length > 0 ? 8 : 7} className="admin-table-empty">
                   Đang tải danh sách người dùng...
                 </td>
               </tr>
             ) : sortedUsers.length === 0 ? (
               <tr>
-                <td colSpan="7" className="admin-table-empty">
+                <td colSpan={branches.length > 0 ? 8 : 7} className="admin-table-empty">
                   Không tìm thấy người dùng nào phù hợp.
                 </td>
               </tr>
@@ -373,6 +370,36 @@ function AdminUserTable({
                     <td>
                       <div className="admin-date-text">{formatDate(user.createdAt)}</div>
                     </td>
+                    {branches.length > 0 ? (
+                      <td onClick={(event) => event.stopPropagation()}>
+                        {hasAdminRole || isShipper ? (
+                          isGlobalAdmin && typeof onAssignBranch === 'function' ? (
+                            <select
+                              className="admin-filter-select"
+                              aria-label={`Chi nhánh của ${user.username || user.email}`}
+                              value={user.branch_id ? String(user.branch_id) : ''}
+                              onChange={(event) => {
+                                const val = event.target.value
+                                onAssignBranch(user, val ? Number(val) : null)
+                              }}
+                            >
+                              {hasAdminRole ? <option value="">Toàn chuỗi (Admin tổng)</option> : null}
+                              {branches
+                                .filter((branch) => branch.is_active)
+                                .map((branch) => (
+                                  <option key={branch.id} value={String(branch.id)}>
+                                    {branch.code} — {branch.name}
+                                  </option>
+                                ))}
+                            </select>
+                          ) : (
+                            <span>{user.branch_name || (hasAdminRole ? 'Toàn chuỗi' : '-')}</span>
+                          )
+                        ) : (
+                          <span className="admin-text-muted">-</span>
+                        )}
+                      </td>
+                    ) : null}
                     <td style={{ textAlign: 'center' }}>
                       <div className="admin-table-actions" onClick={(event) => event.stopPropagation()}>
                         {isBlocked ? (

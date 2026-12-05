@@ -27,6 +27,7 @@ import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
 import AdminOverviewDashboard from './AdminOverviewDashboard'
 import AdminAuditLogTable from './AdminAuditLogTable'
+import AdminBranchManager from './AdminBranchManager'
 import {
   BarChartIcon,
   BookIcon,
@@ -36,14 +37,19 @@ import {
   UsersIcon,
   MessageSquareIcon,
   ShieldCheckIcon,
+  MapPinIcon,
 } from './common/Icons'
 import orderService from '../services/orderService'
 import discountService from '../services/discountService'
 import userService from '../services/userService'
 import reviewService from '../services/reviewService'
+import branchService from '../services/branchService'
 import './AdminDashboard.css'
 
-function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
+function AdminDashboard({ activeAdminTab, onAdminTabChange, currentUser = null }) {
+  const isGlobalAdmin = currentUser
+    ? currentUser.isGlobalAdmin !== false && (currentUser.branch_id === null || currentUser.branch_id === undefined)
+    : true
   const dispatch = useDispatch()
   const {
     adminBooks: books,
@@ -74,6 +80,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [orderStatusFilter, setOrderStatusFilter] = useState('all')
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all')
   const [orderDeliveryTypeFilter, setOrderDeliveryTypeFilter] = useState('all')
+  const [orderBranchFilter, setOrderBranchFilter] = useState('all')
+  const [adminBranches, setAdminBranches] = useState([])
+  const [branchRefreshTick, setBranchRefreshTick] = useState(0)
   const [orderSortBy, setOrderSortBy] = useState('createdAt')
   const [orderSortOrder, setOrderSortOrder] = useState('DESC')
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -194,6 +203,20 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [fetchCategoriesData])
 
   useEffect(() => {
+    let active = true
+    branchService.adminGetBranches()
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+        setAdminBranches(list)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [branchRefreshTick])
+
+  useEffect(() => {
     let isCurrent = true
     const queryParams = {
       page: orderPage,
@@ -202,6 +225,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ...(orderStatusFilter !== 'all' ? { status: orderStatusFilter } : {}),
       ...(orderPaymentFilter !== 'all' ? { paymentMethod: orderPaymentFilter } : {}),
       ...(orderDeliveryTypeFilter !== 'all' ? { deliveryType: orderDeliveryTypeFilter } : {}),
+      ...(orderBranchFilter !== 'all' ? { branchId: Number(orderBranchFilter) } : {}),
       sortBy: orderSortBy,
       sortOrder: orderSortOrder,
     }
@@ -225,7 +249,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
+  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
 
   useEffect(() => {
     let isCurrent = true
@@ -813,6 +837,15 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         </button>
         <button
           type="button"
+          className={`admin-nav-tab ${adminTab === 'branches' ? 'active' : ''}`}
+          title="Quản lý Chi nhánh & Kho"
+          onClick={() => handleSelectAdminTab('branches')}
+        >
+          <MapPinIcon size={16} />
+          <span>Quản lý Chi nhánh &amp; Kho</span>
+        </button>
+        <button
+          type="button"
           className={`admin-nav-tab ${adminTab === 'audit-logs' ? 'active' : ''}`}
           title="Nhật ký quản trị"
           onClick={() => handleSelectAdminTab('audit-logs')}
@@ -826,7 +859,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         <main className="admin-main-content">
           <div className="admin-header">
             <div>
-              <span className="admin-eyebrow">HỆ THỐNG QUẢN TRỊ NỘI BỘ</span>
+              <span className="admin-eyebrow">
+                {isGlobalAdmin
+                  ? 'HỆ THỐNG QUẢN TRỊ NỘI BỘ • ADMIN TỔNG (TOÀN CHUỖI)'
+                  : `HỆ THỐNG QUẢN TRỊ NỘI BỘ • ${currentUser?.branch_name || `CHI NHÁNH #${currentUser?.branch_id}`}`}
+              </span>
               <h1 className="admin-title">Bảng điều khiển Quản trị viên</h1>
               <p className="admin-subtitle">
                 Quản lý kho ấn phẩm, danh mục thể loại, đơn hàng, chương trình khuyến mãi và người dùng toàn hệ thống BookWeb.
@@ -850,6 +887,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         <AdminOverviewDashboard
           onNavigateTab={handleSelectAdminTab}
           refreshKey={adminDataVersion}
+        />
+      ) : adminTab === 'branches' ? (
+        <AdminBranchManager
+          currentUser={currentUser}
+          branches={adminBranches}
+          onBranchesChanged={() => setBranchRefreshTick((prev) => prev + 1)}
+          showToast={showToast}
         />
       ) : adminTab === 'audit-logs' ? (
         <AdminAuditLogTable />
@@ -898,7 +942,31 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onToggleStatus={handleToggleCategoryStatus}
         />
       ) : adminTab === 'orders' ? (
-        <AdminOrderTable
+        <>
+          {isGlobalAdmin && adminBranches.length > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+              <label htmlFor="admin-order-branch-filter" style={{ fontWeight: 600, fontSize: '0.88rem' }}>
+                Lọc đơn theo chi nhánh:
+              </label>
+              <select
+                id="admin-order-branch-filter"
+                className="admin-filter-select"
+                value={orderBranchFilter}
+                onChange={(e) => {
+                  setOrderBranchFilter(e.target.value)
+                  setOrderPage(1)
+                }}
+              >
+                <option value="all">Tất cả chi nhánh</option>
+                {adminBranches.map((branch) => (
+                  <option key={branch.id} value={String(branch.id)}>
+                    {branch.code} — {branch.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          <AdminOrderTable
           orders={adminOrders}
           total={orderTotal}
           page={orderPage}
@@ -923,6 +991,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onLoadShippers={loadShippers}
           onAssignOrder={handleAssignOrder}
         />
+        </>
       ) : adminTab === 'promotions' ? (
         <>
           <AdminShippingPolicyCard onShowToast={showToast} />
@@ -977,6 +1046,17 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             setUserBlockModalOpen(true)
           }}
           onRestoreUser={handleRestoreUser}
+          branches={adminBranches}
+          isGlobalAdmin={isGlobalAdmin}
+          onAssignBranch={async (targetUser, branchId) => {
+            try {
+              await userService.assignBranch(targetUser.id, branchId)
+              showToast('Cập nhật chi nhánh cho nhân sự thành công.', 'success')
+              setUserRefreshTrigger((prev) => prev + 1)
+            } catch (err) {
+              showToast(err.response?.data?.message || err.message || 'Không thể gán chi nhánh.', 'error')
+            }
+          }}
         />
       ) : (
         <AdminReviewTable

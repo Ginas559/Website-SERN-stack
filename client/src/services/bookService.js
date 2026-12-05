@@ -2,7 +2,7 @@ import axiosClient from './axiosClient'
 
 const bookService = {
   getAll: (params) => axiosClient.get('/books', { params }),
-  getById: (id) => axiosClient.get(`/books/${id}`),
+  getById: (id, params) => axiosClient.get(`/books/${id}`, { params }),
   getByIsbn: (isbn) => axiosClient.get(`/books/isbn/${encodeURIComponent(isbn)}`),
   getAdminBooks: (params) => axiosClient.get('/admin/books', { params }),
   create: (data) => axiosClient.post('/admin/books', data),

@@ -237,6 +237,21 @@ function BookDetail({
                             <span>Số lượng</span>
                             {inStock ? <span className="detail-stock-note">Còn {stockCount} cuốn</span> : null}
                         </div>
+                        {Array.isArray(book.branchStocks) && book.branchStocks.length > 0 ? (
+                            <div className="detail-branch-stocks">
+                                <div className="detail-branch-stocks-title">Tồn kho theo chi nhánh:</div>
+                                <ul className="detail-branch-stocks-list">
+                                    {book.branchStocks.map((bs) => (
+                                        <li key={bs.branch_id} className="detail-branch-stock-item">
+                                            <span>{bs.branch_name}</span>
+                                            <span className={Number(bs.quantity) > 0 ? 'branch-stock-in' : 'branch-stock-out'}>
+                                                {Number(bs.quantity) > 0 ? `Còn ${bs.quantity}` : 'Hết hàng'}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : null}
                         {inStock ? (
                             <>
                                 <div className="detail-buy-controls">
