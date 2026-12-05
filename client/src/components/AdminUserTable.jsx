@@ -46,6 +46,7 @@ function AdminUserTable({
   onViewDetail,
   onRequestBlock,
   onRestoreUser,
+  onOpenStaffCreate,
 }) {
   const [localSearch, setLocalSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
@@ -229,6 +230,13 @@ function AdminUserTable({
             <span>Xóa bộ lọc</span>
           </button>
         </div>
+        <button
+          type="button"
+          className="admin-btn-primary"
+          onClick={onOpenStaffCreate}
+        >
+          + Tạo tài khoản nhân viên
+        </button>
       </div>
 
       <div className="admin-table-wrapper">
@@ -304,7 +312,13 @@ function AdminUserTable({
               sortedUsers.map((user) => {
                 const isBlocked = Boolean(user.isDelete)
                 const hasAdminRole = user.role === 'Admin'
-                const isShipper = user.role === 'Shipper'
+                const roleLabels = {
+                  Admin: 'Quản trị viên',
+                  Customer: 'Khách hàng',
+                  Shipper: 'Shipper',
+                  Manager: 'Manager',
+                  Employee: 'Employee',
+                }
                 const rawUserId = String(user.id || '').trim()
                 const isCopied = copiedUserId === rawUserId
 
@@ -348,13 +362,9 @@ function AdminUserTable({
                       </div>
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      {hasAdminRole ? (
-                        <span className="admin-role-badge admin">Quản trị</span>
-                      ) : isShipper ? (
-                        <span className="admin-role-badge customer">Shipper</span>
-                      ) : (
-                        <span className="admin-role-badge customer">Độc giả</span>
-                      )}
+                      <span className={`admin-role-badge ${hasAdminRole ? 'admin' : 'customer'}`}>
+                        {roleLabels[user.role] || user.role || 'Không rõ'}
+                      </span>
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       {user.isVip ? (
