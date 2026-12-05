@@ -1,4 +1,5 @@
 const branchService = require("../services/branchService");
+const branchInventoryService = require("../services/branchInventoryService");
 
 async function getPublicAll(req, res, next) {
     try {
@@ -87,6 +88,35 @@ async function adminDelete(req, res, next) {
     }
 }
 
+async function adminGetInventory(req, res, next) {
+    try {
+        const result = await branchInventoryService.getBranchInventory(req.params.id, req.query);
+        return res.status(200).json({
+            status: "success",
+            data: result
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function adminUpdateInventoryItem(req, res, next) {
+    try {
+        const result = await branchInventoryService.updateBranchBookStock(
+            req.params.id,
+            req.params.bookId,
+            req.body.quantity
+        );
+        return res.status(200).json({
+            status: "success",
+            message: "Cập nhật tồn kho chi nhánh thành công.",
+            data: result
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     getPublicAll,
     getPublicById,
@@ -94,5 +124,7 @@ module.exports = {
     adminGetById,
     adminCreate,
     adminUpdate,
-    adminDelete
+    adminDelete,
+    adminGetInventory,
+    adminUpdateInventoryItem
 };

@@ -142,6 +142,30 @@ adminRouter.put(
 
 adminRouter.delete("/:id", idParamValidation, validate, controller.adminDelete);
 
+adminRouter.get("/:id/inventory", idParamValidation, validate, controller.adminGetInventory);
+
+adminRouter.put(
+    "/:id/inventory/:bookId",
+    [
+        ...idParamValidation,
+        param("bookId")
+            .isInt({ min: 1 })
+            .withMessage("ID sách không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("quantity")
+            .exists({ checkFalsy: false })
+            .withMessage("Vui lòng nhập số lượng tồn kho.")
+            .bail()
+            .isInt({ min: 0 })
+            .withMessage("Số lượng tồn kho phải là số nguyên không âm.")
+            .bail()
+            .toInt()
+    ],
+    validate,
+    controller.adminUpdateInventoryItem
+);
+
 module.exports = {
     publicRouter,
     adminRouter

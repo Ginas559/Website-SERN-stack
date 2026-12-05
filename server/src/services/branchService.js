@@ -1,4 +1,5 @@
 const branchModel = require("../models/branchModel");
+const branchInventoryModel = require("../models/branchInventoryModel");
 const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
@@ -235,7 +236,11 @@ async function adminUpdateBranch(id, payload = {}) {
         fields.isActive = nextActive;
     }
 
-    return branchModel.update(id, fields);
+    const updated = await branchModel.update(id, fields);
+    if (fields.isActive !== undefined && Boolean(fields.isActive) !== Boolean(existing.is_active)) {
+        await branchInventoryModel.syncBooksTotalQuantityForBranch(id);
+    }
+    return updated;
 }
 
 async function adminDeleteBranch(id) {

@@ -16,6 +16,7 @@ router.get(
         query("minPrice").optional().isInt({ min: 0, max: MAX_INT32 }).withMessage("Giá tối thiểu phải là số nguyên không âm."),
         query("maxPrice").optional().isInt({ min: 0, max: MAX_INT32 }).withMessage("Giá tối đa phải là số nguyên không âm."),
         query("sort").optional().isIn(["newest", "oldest", "price_asc", "price_desc", "discount"]).withMessage("Kiểu sắp xếp không hợp lệ."),
+        query("branchId").optional().isInt({ min: 1, max: MAX_INT32 }).withMessage("Mã chi nhánh không hợp lệ."),
     ],
     validate,
     controller.getAllClient
@@ -39,6 +40,7 @@ router.get(
     "/:id",
     [
         param("id").isInt({ min: 1, max: MAX_INT32 }).withMessage("ID sách không hợp lệ."),
+        query("branchId").optional().isInt({ min: 1, max: MAX_INT32 }).withMessage("Mã chi nhánh không hợp lệ."),
     ],
     validate,
     controller.getDetailClient
