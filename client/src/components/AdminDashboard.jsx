@@ -26,6 +26,7 @@ import AdminUserBlockModal from './AdminUserBlockModal'
 import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
 import AdminOverviewDashboard from './AdminOverviewDashboard'
+import AdminAuditLogTable from './AdminAuditLogTable'
 import {
   BarChartIcon,
   BookIcon,
@@ -34,6 +35,7 @@ import {
   TicketIcon,
   UsersIcon,
   MessageSquareIcon,
+  ShieldCheckIcon,
 } from './common/Icons'
 import orderService from '../services/orderService'
 import discountService from '../services/discountService'
@@ -54,7 +56,6 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const {
     categories,
     loading: categoriesLoading,
-    adminFetchStatus: categoriesFetchStatus,
   } = useSelector((state) => state.categories)
 
   const [internalAdminTab, setInternalAdminTab] = useState('overview')
@@ -75,7 +76,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [orderDeliveryTypeFilter, setOrderDeliveryTypeFilter] = useState('all')
   const [orderSortBy, setOrderSortBy] = useState('createdAt')
   const [orderSortOrder, setOrderSortOrder] = useState('DESC')
-  const [ordersLoading, setOrdersLoading] = useState(() => (activeAdminTab || 'overview') === 'orders')
+  const [ordersLoading, setOrdersLoading] = useState(true)
   const [orderRefreshTrigger, setOrderRefreshTrigger] = useState(0)
   const [shippers, setShippers] = useState([])
   const [shippersLoading, setShippersLoading] = useState(false)
@@ -86,7 +87,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [promoTotalPages, setPromoTotalPages] = useState(1)
   const [promoSearch, setPromoSearch] = useState('')
   const [promoStatusFilter, setPromoStatusFilter] = useState('all')
-  const [promosLoading, setPromosLoading] = useState(() => (activeAdminTab || 'overview') === 'promotions')
+  const [promosLoading, setPromosLoading] = useState(true)
   const [promoRefreshTrigger, setPromoRefreshTrigger] = useState(0)
   const [promoModalOpen, setPromoModalOpen] = useState(false)
   const [promoModalMode, setPromoModalMode] = useState('create')
@@ -100,7 +101,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userStatusFilter, setUserStatusFilter] = useState('all')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
   const [userVipFilter, setUserVipFilter] = useState('all')
-  const [usersLoading, setUsersLoading] = useState(() => (activeAdminTab || 'overview') === 'users')
+  const [usersLoading, setUsersLoading] = useState(true)
   const [userRefreshTrigger, setUserRefreshTrigger] = useState(0)
   const [userBlockModalOpen, setUserBlockModalOpen] = useState(false)
   const [userBlockTarget, setUserBlockTarget] = useState(null)
@@ -114,7 +115,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [reviewSearch, setReviewSearch] = useState('')
   const [reviewStatusFilter, setReviewStatusFilter] = useState('all')
   const [reviewRateFilter, setReviewRateFilter] = useState('all')
-  const [reviewsLoading, setReviewsLoading] = useState(() => (activeAdminTab || 'overview') === 'reviews')
+  const [reviewsLoading, setReviewsLoading] = useState(true)
   const [reviewRefreshTrigger, setReviewRefreshTrigger] = useState(0)
 
   const [bookModalOpen, setBookModalOpen] = useState(false)
@@ -129,9 +130,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const loadedPromoKeyRef = useRef(null)
   const loadedUserKeyRef = useRef(null)
   const loadedReviewKeyRef = useRef(null)
+  const categoriesPrefetchRef = useRef(false)
   const toastTimerRef = useRef(null)
 
   const [toast, setToast] = useState(null)
+  const [adminDataVersion, setAdminDataVersion] = useState(0)
 
   const showToast = useCallback((text, type = 'success') => {
     if (toastTimerRef.current) {
@@ -173,7 +176,6 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [dispatch, showToast])
 
   useEffect(() => {
-    if (adminTab !== 'books') return
     const query = {
       page: bookPage,
       limit: 10,
@@ -186,13 +188,12 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [adminTab, bookPage, bookSearch, bookStatusFilter, adminBooksQueryKey, adminBooksNeedsReload, fetchBooksData])
 
   useEffect(() => {
-    if (adminTab !== 'books' && adminTab !== 'categories') return
-    if (categoriesFetchStatus !== 'idle') return
+    if (categoriesPrefetchRef.current) return
+    categoriesPrefetchRef.current = true
     fetchCategoriesData()
-  }, [adminTab, categoriesFetchStatus, fetchCategoriesData])
+  }, [fetchCategoriesData])
 
   useEffect(() => {
-    if (adminTab !== 'orders') return
     let isCurrent = true
     const queryParams = {
       page: orderPage,
@@ -227,7 +228,6 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
 
   useEffect(() => {
-    if (adminTab !== 'promotions') return
     let isCurrent = true
     const queryParams = {
       page: promoPage,
@@ -263,7 +263,6 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [adminTab, promoPage, promoSearch, promoStatusFilter, promoRefreshTrigger, showToast])
 
   useEffect(() => {
-    if (adminTab !== 'users') return
     let isCurrent = true
     const queryParams = {
       page: userPage,
@@ -296,7 +295,6 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userVipFilter, userRefreshTrigger, showToast])
 
   useEffect(() => {
-    if (adminTab !== 'reviews') return
     let isCurrent = true
     const queryParams = {
       page: reviewPage,
@@ -368,9 +366,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     if (bookId) {
       await dispatch(updateBook({ id: bookId, data: payload })).unwrap()
       showToast('Cập nhật ấn phẩm thành công!')
+      setAdminDataVersion((prev) => prev + 1)
     } else {
       await dispatch(createBook(payload)).unwrap()
       showToast('Thêm ấn phẩm mới thành công!')
+      setAdminDataVersion((prev) => prev + 1)
     }
     fetchBooksData()
   }
@@ -380,6 +380,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     try {
       await dispatch(updateBookStatus({ id: book.id, isDelete: nextStatus })).unwrap()
       showToast(nextStatus === 1 ? 'Đã ẩn ấn phẩm khỏi cửa hàng.' : 'Đã khôi phục ấn phẩm mở bán.')
+      setAdminDataVersion((prev) => prev + 1)
       fetchBooksData()
     } catch (err) {
       showToast(err.message || err || 'Lỗi khi cập nhật trạng thái sách.', 'error')
@@ -422,6 +423,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       await orderService.updateOrderStatus(orderId, body)
       dispatch(invalidateBooks())
       showToast('Cập nhật trạng thái đơn hàng thành công!')
+      setAdminDataVersion((prev) => prev + 1)
       setOrdersLoading(true)
       setOrderRefreshTrigger((prev) => prev + 1)
     } catch (err) {
@@ -557,9 +559,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     if (promoId) {
       await discountService.updateDiscount(promoId, payload)
       showToast('Cập nhật mã khuyến mãi thành công!')
+      setAdminDataVersion((prev) => prev + 1)
     } else {
       await discountService.createDiscount(payload)
       showToast('Thêm mã khuyến mãi mới thành công!')
+      setAdminDataVersion((prev) => prev + 1)
     }
     setPromosLoading(true)
     setPromoRefreshTrigger((prev) => prev + 1)
@@ -570,6 +574,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     try {
       await discountService.changeDiscountStatus(promo.id, nextStatus)
       showToast(nextStatus === 1 ? 'Đã ẩn mã khuyến mãi.' : 'Đã khôi phục mã khuyến mãi.')
+      setAdminDataVersion((prev) => prev + 1)
       setPromosLoading(true)
       setPromoRefreshTrigger((prev) => prev + 1)
     } catch (err) {
@@ -806,6 +811,15 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
            <MessageSquareIcon size={17} />
           <span>Quản lý Đánh giá &amp; Bình luận</span>
         </button>
+        <button
+          type="button"
+          className={`admin-nav-tab ${adminTab === 'audit-logs' ? 'active' : ''}`}
+          title="Nhật ký quản trị"
+          onClick={() => handleSelectAdminTab('audit-logs')}
+        >
+          <ShieldCheckIcon size={16} />
+          <span>Nhật ký quản trị</span>
+        </button>
           </nav>
         </aside>
 
@@ -835,7 +849,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           {adminTab === 'overview' ? (
         <AdminOverviewDashboard
           onNavigateTab={handleSelectAdminTab}
+          refreshKey={adminDataVersion}
         />
+      ) : adminTab === 'audit-logs' ? (
+        <AdminAuditLogTable />
       ) : adminTab === 'books' ? (
         <AdminBookTable
           books={books}

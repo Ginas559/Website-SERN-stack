@@ -1,4 +1,6 @@
 const reviewService = require("../services/reviewService");
+const auditLogService = require("../services/auditLogService");
+const commentModel = require("../models/commentModel");
 
 async function createReview(req, res) {
     const { bookId } = req.params;
@@ -47,7 +49,9 @@ async function adminGetReviews(req, res) {
 async function adminChangeStatus(req, res) {
     const { id } = req.params;
     const { isDelete } = req.body;
+    const beforeReview = await commentModel.findById(id, { includeDeleted: true });
     const updated = await reviewService.adminChangeReviewStatus(id, isDelete);
+    await auditLogService.recordBestEffort(req, { action: isDelete ? "ARCHIVE_REVIEW" : "RESTORE_REVIEW", entityType: "REVIEW", entityId: id, beforeData: beforeReview, afterData: updated });
     res.json(updated);
 }
 
