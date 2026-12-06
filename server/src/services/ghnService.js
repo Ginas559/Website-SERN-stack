@@ -24,7 +24,7 @@ const cache = {
     wardsByDistrict: new Map()
 };
 
-const inFlightOrders = new Set();
+const inFlightOrders = new Map();
 
 const CACHE_TTL_MS = 3600000;
 
@@ -277,8 +277,9 @@ async function createShippingOrder({
     }
 
     const cleanOrderCode = clientOrderCode ? String(clientOrderCode).trim() : "";
-    if (cleanOrderCode && inFlightOrders.has(cleanOrderCode)) {
-        throw new AppError("Yêu cầu tạo vận đơn cho đơn hàng này đang được xử lý, vui lòng không gửi trùng lặp.", 409);
+    const existingRequest = cleanOrderCode ? inFlightOrders.get(cleanOrderCode) : null;
+    if (existingRequest) {
+        return existingRequest;
     }
 
     let cleanPhone = String(toPhone).replace(/\D/g, "");
@@ -294,10 +295,7 @@ async function createShippingOrder({
         throw new AppError("Địa chỉ giao hàng quá ngắn, vui lòng nhập đầy đủ số nhà và tên đường.", 400);
     }
 
-    if (cleanOrderCode) {
-        inFlightOrders.add(cleanOrderCode);
-    }
-
+    let request;
     try {
         const ghnItems = (items || []).map((it) => ({
             name: String(it.title || it.bookTitle || "Sách ấn phẩm").slice(0, 100),
@@ -334,12 +332,17 @@ async function createShippingOrder({
             items: ghnItems.length > 0 ? ghnItems : [{ name: "Sách", quantity: 1, price: 50000 }]
         };
 
-        return await fetchGhnApi("/v2/shipping-order/create", {
+        request = fetchGhnApi("/v2/shipping-order/create", {
             method: "POST",
             body: JSON.stringify(payload)
         });
-    } finally {
         if (cleanOrderCode) {
+            inFlightOrders.set(cleanOrderCode, request);
+        }
+
+        return await request;
+    } finally {
+        if (cleanOrderCode && request && inFlightOrders.get(cleanOrderCode) === request) {
             inFlightOrders.delete(cleanOrderCode);
         }
     }

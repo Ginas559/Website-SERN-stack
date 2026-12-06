@@ -244,11 +244,14 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         });
     }
 
-    const pool = await connectDB();
-    const transaction = new sql.Transaction(pool);
-    await transaction.begin();
-
+    let transaction = null;
+    let commitAttempted = false;
+    let commitSucceeded = false;
     try {
+        const pool = await connectDB();
+        transaction = new sql.Transaction(pool);
+        await transaction.begin();
+
         const createdOrder = await orderModel.create({
             id: orderId,
             userId,
@@ -293,7 +296,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
                         updatedAt = GETDATE()
                     WHERE id = @cart_id`);
 
+        commitAttempted = true;
         await transaction.commit();
+        commitSucceeded = true;
 
         if (orderPayload.setAsDefaultAddress || orderPayload.saveAsDefaultAddress) {
             await userModel.updateProfile(userId, {
@@ -309,11 +314,32 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             items: createdDetails
         };
     } catch (error) {
-        try {
-            await transaction.rollback();
-        } catch {
-            void error;
+        if (transaction) {
+            try {
+                await transaction.rollback();
+            } catch {
+                void error;
+            }
         }
+
+        if (ghnCode && !commitAttempted) {
+            try {
+                await ghnService.cancelShippingOrder(ghnCode);
+            } catch (cancellationError) {
+                console.error("Failed to cancel GHN shipment after order persistence rollback.", {
+                    orderId,
+                    ghnCode,
+                    message: cancellationError?.message
+                });
+            }
+        } else if (ghnCode && !commitSucceeded) {
+            console.error("SQL commit outcome is uncertain; GHN shipment requires reconciliation.", {
+                orderId,
+                ghnCode,
+                message: error?.message
+            });
+        }
+
         orderModel.handleOrderWriteError(error);
     }
 }
