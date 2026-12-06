@@ -447,6 +447,9 @@ function AdminOrderTable({
           ? (() => { try { return JSON.parse(detailModalOrder.ghn_info) } catch { return {} } })()
           : (detailModalOrder.ghn_info || {})
         const items = Array.isArray(detailModalOrder.items) ? detailModalOrder.items : []
+        const hasSplitVoucherAmounts =
+          (ghnInfo.productDiscountAmount !== undefined && ghnInfo.productDiscountAmount !== null) ||
+          (ghnInfo.shippingDiscountAmount !== undefined && ghnInfo.shippingDiscountAmount !== null)
 
         return (
           <div className="admin-modal-overlay">
@@ -624,7 +627,19 @@ function AdminOrderTable({
                       <span>{ghnInfo.shippingFee > 0 ? formatCurrency(ghnInfo.shippingFee) : 'Miễn phí'}</span>
                     </div>
                   )}
-                  {(ghnInfo.discountValue > 0 || detailModalOrder.discount > 0) && (
+                  {Number(ghnInfo.productDiscountAmount || 0) > 0 && (
+                    <div className="admin-order-calc-row discount">
+                      <span>Voucher tiền hàng {ghnInfo.productCouponCode ? `(${ghnInfo.productCouponCode})` : ''}:</span>
+                      <span>-{formatCurrency(ghnInfo.productDiscountAmount)}</span>
+                    </div>
+                  )}
+                  {Number(ghnInfo.shippingDiscountAmount || 0) > 0 && (
+                    <div className="admin-order-calc-row discount">
+                      <span>Voucher phí ship {ghnInfo.shippingCouponCode ? `(${ghnInfo.shippingCouponCode})` : ''}:</span>
+                      <span>-{formatCurrency(ghnInfo.shippingDiscountAmount)}</span>
+                    </div>
+                  )}
+                  {!hasSplitVoucherAmounts && (ghnInfo.discountValue > 0 || detailModalOrder.discount > 0) && (
                     <div className="admin-order-calc-row discount">
                       <span>Voucher giảm giá {ghnInfo.couponCode ? `(${ghnInfo.couponCode})` : ''}:</span>
                       <span>-{formatCurrency(ghnInfo.discountValue || detailModalOrder.discount)}</span>
