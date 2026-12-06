@@ -348,6 +348,12 @@ function CartPage({
                         </div>
                     </div>
                 )}
+                {isAuthenticated && reduxCart.syncWarning && (
+                    <div className="cart-toast warning" role="alert">
+                        <span className="cart-toast-icon">⚠</span>
+                        <span className="cart-toast-message">{reduxCart.syncWarning}</span>
+                    </div>
+                )}
 
                 {items.length === 0 ? (
                     <EmptyCart onExploreBooks={onContinueShopping} />

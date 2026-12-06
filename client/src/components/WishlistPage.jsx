@@ -352,6 +352,12 @@ function WishlistPage({
                         </div>
                     </div>
                 )}
+                {isAuthenticated && reduxWishlist.syncWarning && (
+                    <div className="wishlist-toast warning" role="alert">
+                        <span className="wishlist-toast-icon">⚠</span>
+                        <span className="wishlist-toast-message">{reduxWishlist.syncWarning}</span>
+                    </div>
+                )}
 
                 {items.length === 0 ? (
                     <EmptyWishlist onExploreBooks={onContinueShopping} />

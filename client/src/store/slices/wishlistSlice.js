@@ -65,21 +65,38 @@ export const syncGuestWishlist = createAsyncThunk(
         }
       }
 
-      if (Array.isArray(itemsToSync) && itemsToSync.length > 0) {
+      let pendingItems = Array.isArray(itemsToSync) ? [...itemsToSync] : []
+      if (pendingItems.length > 0) {
         for (const item of itemsToSync) {
-          const bookId = typeof item === 'number' ? item : (item.bookId || item.id)
-          if (bookId) {
-            try {
-              await wishlistService.addItem(bookId)
-            } catch {
-              continue
-            }
+          const bookId = typeof item === 'number' ? item : (item?.bookId || item?.id)
+          if (!bookId) continue
+
+          try {
+            await wishlistService.addItem(bookId)
+            pendingItems = pendingItems.filter((pendingItem) => pendingItem !== item)
+          } catch {
+            // Keep failed items in localStorage so the user can retry the sync.
+          }
+
+          if (pendingItems.length > 0) {
+            localStorage.setItem('guestWishlist', JSON.stringify(pendingItems))
+          } else {
+            localStorage.removeItem('guestWishlist')
           }
         }
-        localStorage.removeItem('guestWishlist')
+
+        if (pendingItems.length === 0) {
+          localStorage.removeItem('guestWishlist')
+        }
       }
 
-      return await wishlistService.getWishlist()
+      const wishlist = await wishlistService.getWishlist()
+      return {
+        ...wishlist,
+        guestSyncWarning: pendingItems.length > 0
+          ? `Chưa đồng bộ được ${pendingItems.length} sản phẩm khỏi danh sách khách; dữ liệu vẫn được giữ để thử lại.`
+          : null
+      }
     } catch (error) {
       return rejectWithValue(error.message)
     }
@@ -93,6 +110,7 @@ const initialState = {
   hasLoaded: false,
   fetchStatus: 'idle',
   error: null,
+  syncWarning: null,
 }
 
 const wishlistSlice = createSlice({
@@ -106,6 +124,7 @@ const wishlistSlice = createSlice({
       state.hasLoaded = false
       state.fetchStatus = 'idle'
       state.error = null
+      state.syncWarning = null
     },
     setWishlistItems: (state, action) => {
       state.items = action.payload || []
@@ -185,6 +204,7 @@ const wishlistSlice = createSlice({
         state.loading = true
         state.fetchStatus = 'loading'
         state.error = null
+        state.syncWarning = null
       })
       .addCase(syncGuestWishlist.fulfilled, (state, action) => {
         state.loading = false
@@ -192,6 +212,7 @@ const wishlistSlice = createSlice({
         state.fetchStatus = 'succeeded'
         state.items = action.payload?.items || []
         state.totalItems = action.payload?.totalItems || 0
+        state.syncWarning = action.payload?.guestSyncWarning || null
       })
       .addCase(syncGuestWishlist.rejected, (state, action) => {
         state.loading = false

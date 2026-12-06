@@ -72,24 +72,45 @@ export const syncGuestCart = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const raw = localStorage.getItem('guestCart')
+      let pendingItems = []
       if (raw) {
         const guestItems = JSON.parse(raw)
-        if (Array.isArray(guestItems) && guestItems.length > 0) {
-          for (const item of guestItems) {
-            const bId = item.bookId || item.id
-            const qty = Math.max(1, Number(item.quantity) || 1)
-            if (bId) {
-              try {
-                await cartService.addItem(bId, qty)
-              } catch {
-                continue
-              }
-            }
+        if (!Array.isArray(guestItems)) {
+          throw new Error('Dữ liệu giỏ hàng khách không hợp lệ.')
+        }
+
+        pendingItems = [...guestItems]
+        for (const item of guestItems) {
+          const bId = item?.bookId || item?.id
+          if (!bId) continue
+
+          const qty = Math.max(1, Number(item.quantity) || 1)
+          try {
+            await cartService.addItem(bId, qty)
+            pendingItems = pendingItems.filter((pendingItem) => pendingItem !== item)
+          } catch {
+            // Keep failed items in localStorage so the user can retry the sync.
+          }
+
+          if (pendingItems.length > 0) {
+            localStorage.setItem('guestCart', JSON.stringify(pendingItems))
+          } else {
+            localStorage.removeItem('guestCart')
           }
         }
-        localStorage.removeItem('guestCart')
+
+        if (guestItems.length === 0) {
+          localStorage.removeItem('guestCart')
+        }
       }
-      return await cartService.getCart()
+
+      const cart = await cartService.getCart()
+      return {
+        ...cart,
+        guestSyncWarning: pendingItems.length > 0
+          ? `Chưa đồng bộ được ${pendingItems.length} sản phẩm từ giỏ khách; dữ liệu vẫn được giữ để thử lại.`
+          : null
+      }
     } catch (error) {
       return rejectWithValue(error.message)
     }
@@ -104,6 +125,7 @@ const initialState = {
   hasLoaded: false,
   fetchStatus: 'idle',
   error: null,
+  syncWarning: null,
   validationResult: null,
 }
 
@@ -119,6 +141,7 @@ const cartSlice = createSlice({
       state.hasLoaded = false
       state.fetchStatus = 'idle'
       state.error = null
+      state.syncWarning = null
       state.validationResult = null
     },
     setCartItems: (state, action) => {
@@ -212,6 +235,7 @@ const cartSlice = createSlice({
         state.loading = true
         state.fetchStatus = 'loading'
         state.error = null
+        state.syncWarning = null
       })
       .addCase(syncGuestCart.fulfilled, (state, action) => {
         state.loading = false
@@ -220,6 +244,7 @@ const cartSlice = createSlice({
         state.items = action.payload?.items || []
         state.total = action.payload?.total || 0
         state.totalQuantity = action.payload?.totalQuantity || 0
+        state.syncWarning = action.payload?.guestSyncWarning || null
       })
       .addCase(syncGuestCart.rejected, (state, action) => {
         state.loading = false
