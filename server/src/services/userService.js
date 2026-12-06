@@ -167,6 +167,41 @@ async function getAdminUsers(queryParams = {}) {
     });
 }
 
+async function getManagerStaff(managerId, queryParams = {}) {
+    if (!managerId) {
+        throw new AppError("Người dùng không hợp lệ.", 401);
+    }
+
+    const {
+        page = 1,
+        limit = 10,
+        search
+    } = queryParams;
+
+    if (!Number.isInteger(Number(page)) || Number(page) < 1 || Number(page) > 2147483647) {
+        throw new AppError("Số trang phải là số nguyên lớn hơn 0.", 400);
+    }
+    if (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100) {
+        throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
+    }
+    if (search !== undefined && typeof search !== "string") {
+        throw new AppError("Từ khóa tìm kiếm phải là chuỗi.", 400);
+    }
+    if (typeof search === "string" && search.trim().length > 255) {
+        throw new AppError("Từ khóa tìm kiếm không được vượt quá 255 ký tự.", 400);
+    }
+
+    const result = await userModel.findAllForManager(managerId, {
+        page: Number(page),
+        limit: Number(limit),
+        search: typeof search === "string" ? search.trim() : undefined
+    });
+    if (!result) {
+        throw new AppError("Tài khoản Manager chưa được gán chi nhánh hợp lệ.", 403);
+    }
+    return result;
+}
+
 async function getAdminUserById(userId) {
     if (!userId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
@@ -295,6 +330,7 @@ module.exports = {
     updateProfile,
     getAccountStatus,
     getAdminUsers,
+    getManagerStaff,
     getAdminUserById,
     blockUser,
     restoreUser,

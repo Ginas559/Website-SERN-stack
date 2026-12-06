@@ -659,6 +659,100 @@ async function findAllForAdmin({
     };
 }
 
+async function findAllForManager(managerId, { page = 1, limit = 10, search } = {}) {
+    const pool = await connectDB();
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
+    const offset = (safePage - 1) * safeLimit;
+    const searchPattern = typeof search === "string" && search.trim()
+        ? `%${search.trim()}%`
+        : null;
+
+    const result = await pool.request()
+        .input("managerId", sql.Char(36), managerId)
+        .input("search", sql.NVarChar(257), searchPattern)
+        .input("offset", sql.BigInt, offset)
+        .input("limit", sql.Int, safeLimit)
+        .query(`WITH ManagerScope AS (
+                    SELECT manager.branch_id
+                    FROM dbo.Users AS manager
+                    INNER JOIN dbo.branches AS branch
+                        ON branch.id = manager.branch_id
+                       AND branch.is_active = 1
+                       AND branch.isDelete = 0
+                    WHERE manager.id = @managerId
+                      AND manager.role = 'Manager'
+                      AND manager.branch_id IS NOT NULL
+                      AND manager.isDelete = 0
+                      AND manager.isVerified = 1
+                ),
+                FilteredStaff AS (
+                    SELECT staff.id, staff.username, staff.full_name, staff.email,
+                           staff.phone_number, staff.role, staff.isVerified,
+                           staff.createdAt, staff.updatedAt
+                    FROM dbo.Users AS staff
+                    INNER JOIN ManagerScope AS scope
+                        ON scope.branch_id = staff.branch_id
+                    WHERE staff.role IN ('Employee', 'Shipper')
+                      AND staff.isDelete = 0
+                      AND (
+                          @search IS NULL
+                          OR staff.username LIKE @search
+                          OR staff.email LIKE @search
+                          OR staff.full_name LIKE @search
+                          OR staff.phone_number LIKE @search
+                      )
+                ),
+                PagedStaff AS (
+                    SELECT id, username, full_name, email, phone_number, role,
+                           isVerified, createdAt, updatedAt
+                    FROM FilteredStaff
+                    ORDER BY full_name ASC, id ASC
+                    OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+                )
+                SELECT scope.branch_id AS managerBranchId,
+                       total.total,
+                       staff.id, staff.username, staff.full_name, staff.email,
+                       staff.phone_number, staff.role, staff.isVerified,
+                       staff.createdAt, staff.updatedAt
+                FROM ManagerScope AS scope
+                CROSS JOIN (
+                    SELECT COUNT(*) AS total
+                    FROM FilteredStaff
+                ) AS total
+                LEFT JOIN PagedStaff AS staff ON 1 = 1
+                ORDER BY staff.full_name ASC, staff.id ASC`);
+
+    if (result.recordset.length === 0) {
+        return null;
+    }
+
+    const { managerBranchId, total } = result.recordset[0];
+    if (managerBranchId === null || managerBranchId === undefined) {
+        return null;
+    }
+
+    return {
+        users: result.recordset
+            .filter((user) => user.id !== null)
+            .map((user) => ({
+                id: user.id,
+                username: user.username,
+                full_name: user.full_name,
+                email: user.email,
+                phone_number: user.phone_number,
+                role: user.role,
+                isVerified: user.isVerified,
+                createdAt: user.createdAt,
+                updatedAt: user.updatedAt
+            })),
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit)
+    };
+}
+
 async function findByIdAdmin(id) {
     const pool = await connectDB();
     const result = await pool.request()
@@ -731,6 +825,7 @@ module.exports = {
     updateProfile,
     handleUserWriteError,
     findAllForAdmin,
+    findAllForManager,
     findByIdAdmin,
     block,
     restore,

@@ -1,8 +1,8 @@
 const express = require("express");
-const { body } = require("express-validator");
+const { body, query } = require("express-validator");
 const controller = require("../controllers/userController");
 const validate = require("../middleware/validateMiddleware");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, restrictTo } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -10,6 +10,35 @@ router.use(protect);
 
 router.get("/profile", controller.getProfile);
 router.get("/status", controller.getAccountStatus);
+
+router.get(
+    "/staff",
+    restrictTo("Manager"),
+    [
+        query("page")
+            .optional()
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("Trang phải là số nguyên lớn hơn 0.")
+            .bail()
+            .toInt(),
+        query("limit")
+            .optional()
+            .isInt({ min: 1, max: 100 })
+            .withMessage("Số lượng mỗi trang phải từ 1 đến 100.")
+            .bail()
+            .toInt(),
+        query("search")
+            .optional()
+            .isString()
+            .withMessage("Từ khóa tìm kiếm phải là chuỗi.")
+            .bail()
+            .trim()
+            .isLength({ max: 255 })
+            .withMessage("Từ khóa tìm kiếm không được vượt quá 255 ký tự.")
+    ],
+    validate,
+    controller.managerGetStaff
+);
 
 router.put(
     "/profile",
