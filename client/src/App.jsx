@@ -625,8 +625,7 @@ function App() {
       isShipper={isShipper}
       isManager={isManager}
       onQuickSearch={(query) => {
-        setFilters((prev) => ({ ...prev, search: query }))
-        setPage(1)
+        handleFilterChange({ ...filters, search: query }, { immediate: true })
         navigateTo({ tab: 'books', bookId: null })
       }}
     >
