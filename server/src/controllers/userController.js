@@ -47,6 +47,15 @@ async function adminGetAll(req, res, next) {
     }
 }
 
+async function managerGetStaff(req, res, next) {
+    try {
+        const result = await userService.getManagerStaff(req.user.id, req.query);
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function adminCreateStaff(req, res, next) {
     try {
         const result = await authService.createStaffAccount(req.body);
@@ -119,6 +128,7 @@ module.exports = {
     updateProfile,
     getAccountStatus,
     adminGetAll,
+    managerGetStaff,
     adminCreateStaff,
     adminGetById,
     adminChangeStatus,
