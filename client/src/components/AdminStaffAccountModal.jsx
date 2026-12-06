@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import branchService from '../services/branchService'
 
 const initialFormData = {
   fullName: '',
@@ -8,13 +9,56 @@ const initialFormData = {
   cccd: '',
   password: '',
   role: 'Shipper',
+  branchId: '',
 }
 
 function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
   const [formData, setFormData] = useState(initialFormData)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [branchState, setBranchState] = useState({
+    branches: [],
+    loading: true,
+    error: '',
+  })
+  const [branchLoadAttempt, setBranchLoadAttempt] = useState(0)
   const submitLockRef = useRef(false)
+
+  useEffect(() => {
+    let isCurrent = true
+
+    if (!isOpen) return () => {
+      isCurrent = false
+    }
+
+    branchService.getPublicBranches()
+      .then((response) => {
+        if (!isCurrent) return
+        if (response?.status !== 'success' || !Array.isArray(response.data)) {
+          setBranchState({
+            branches: [],
+            loading: false,
+            error: 'Không thể tải danh sách chi nhánh do dữ liệu phản hồi không hợp lệ.',
+          })
+          return
+        }
+        setBranchState({ branches: response.data, loading: false, error: '' })
+      })
+      .catch((loadError) => {
+        if (!isCurrent) return
+        setBranchState({
+          branches: [],
+          loading: false,
+          error: loadError.message || 'Không thể tải danh sách chi nhánh.',
+        })
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [isOpen, branchLoadAttempt])
+
+  const { branches, loading: branchesLoading, error: branchesError } = branchState
 
   if (!isOpen) return null
 
@@ -32,6 +76,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
     if (submitLockRef.current) return
     setFormData(initialFormData)
     setError('')
+    setBranchState({ branches: [], loading: true, error: '' })
     onClose()
   }
 
@@ -44,6 +89,16 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
     const cleanEmail = formData.email.trim()
     const cleanPhone = formData.phone.trim()
     const cleanAddress = formData.address.trim()
+    const branchId = Number(formData.branchId)
+    if (
+      !formData.branchId
+      || !Number.isSafeInteger(branchId)
+      || branchId <= 0
+      || !branches.some((branch) => Number(branch.id) === branchId)
+    ) {
+      setError('Vui lòng chọn chi nhánh đang hoạt động.')
+      return
+    }
     if (cleanFullName.length < 2 || cleanFullName.length > 255) {
       setError('Họ tên phải dài từ 2 đến 255 ký tự.')
       return
@@ -83,8 +138,10 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
         email: cleanEmail,
         phone: cleanPhone,
         address: cleanAddress,
+        branchId,
       })
       setFormData(initialFormData)
+      setBranchState({ branches: [], loading: true, error: '' })
       onClose()
     } catch (submitError) {
       setError(submitError.message || 'Không thể tạo tài khoản nhân viên.')
@@ -122,6 +179,22 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
             Tài khoản sẽ chờ xác minh email. Mã OTP được gửi đến email của nhân viên.
           </p>
           {error && <div className="admin-modal-error-banner" role="alert">{error}</div>}
+          {branchesError && (
+            <div className="admin-modal-error-banner" role="alert">
+              {branchesError}
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={() => {
+                  setBranchState({ branches: [], loading: true, error: '' })
+                  setBranchLoadAttempt((attempt) => attempt + 1)
+                }}
+                disabled={branchesLoading || submitting}
+              >
+                Tải lại chi nhánh
+              </button>
+            </div>
+          )}
 
           <div className="admin-form-row">
             <div className="admin-form-group">
@@ -236,6 +309,30 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
             </div>
           </div>
 
+          <div className="admin-form-group">
+            <label className="admin-form-label" htmlFor="staff-branch">Chi nhánh *</label>
+            <select
+              className="admin-form-select"
+              id="staff-branch"
+              name="branchId"
+              value={formData.branchId}
+              onChange={handleChange}
+              required
+              disabled={branchesLoading || Boolean(branchesError) || branches.length === 0 || submitting}
+            >
+              <option value="">
+                {branchesLoading
+                  ? 'Đang tải chi nhánh...'
+                  : branches.length === 0
+                    ? 'Không có chi nhánh đang hoạt động'
+                    : 'Chọn chi nhánh'}
+              </option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.name}</option>
+              ))}
+            </select>
+          </div>
+
           <div className="admin-modal-actions">
             <button
               type="button"
@@ -245,7 +342,11 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
             >
               Hủy
             </button>
-            <button type="submit" className="admin-btn-primary" disabled={submitting}>
+            <button
+              type="submit"
+              className="admin-btn-primary"
+              disabled={submitting || branchesLoading || Boolean(branchesError) || branches.length === 0 || !formData.branchId}
+            >
               {submitting ? 'Đang tạo...' : 'Tạo tài khoản'}
             </button>
           </div>

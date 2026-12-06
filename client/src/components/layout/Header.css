@@ -243,11 +243,13 @@ button.lumina-search-btn:hover {
 
 @media (max-width: 1320px) {
   .orders-pill .pill-label,
-  .admin-pill .pill-label {
+  .admin-pill .pill-label,
+  .manager-pill .pill-label {
     display: none;
   }
   .lumina-nav-pill-btn.orders-pill,
-  .lumina-nav-pill-btn.admin-pill {
+  .lumina-nav-pill-btn.admin-pill,
+  .lumina-nav-pill-btn.manager-pill {
     padding: 6px 9px;
   }
 }

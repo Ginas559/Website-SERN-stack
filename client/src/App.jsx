@@ -13,6 +13,7 @@ import PaymentResult from './components/PaymentResult'
 import OrderHistoryPage from './components/OrderHistoryPage'
 import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
+import ManagerStaffPage from './components/ManagerStaffPage'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
@@ -66,6 +67,10 @@ function isUserShipper(userObj) {
   return Boolean(userObj && userObj.role === 'Shipper')
 }
 
+function isUserManager(userObj) {
+  return Boolean(userObj && userObj.role === 'Manager')
+}
+
 function getInitialRoute(storedUser) {
   if (hasInitialPaymentReturn) {
     return { tab: 'books', bookId: null, adminTab: 'overview' }
@@ -77,6 +82,7 @@ function getInitialRoute(storedUser) {
   return sanitizeRoute(parsed, {
     hasAdminRole: hasAdminRole(storedUser),
     isShipper: isUserShipper(storedUser),
+    isManager: isUserManager(storedUser),
     hasUser: Boolean(storedUser),
     hasCheckoutItems: false,
   })
@@ -132,6 +138,7 @@ function App() {
   const wishlistState = useSelector((state) => state.wishlist)
   const hasAdminRoleAccess = hasAdminRole(user)
   const isShipper = isUserShipper(user)
+  const isManager = isUserManager(user)
 
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login')
   const [form, setForm] = useState(() => createEmptyAuthForm(resetToken))
@@ -204,6 +211,7 @@ function App() {
     const authorized = sanitizeRoute(nextRoute, {
       hasAdminRole: hasAdminRole(effectiveUser),
       isShipper: isUserShipper(effectiveUser),
+      isManager: isUserManager(effectiveUser),
       hasUser: Boolean(effectiveUser),
       hasCheckoutItems: allowCheckout || checkoutData.items.length > 0,
     })
@@ -352,6 +360,7 @@ function App() {
       const authorized = sanitizeRoute(parsed, {
         hasAdminRole: hasAdminRole(liveUser),
         isShipper: isUserShipper(liveUser),
+        isManager: isUserManager(liveUser),
         hasUser: Boolean(liveUser),
         hasCheckoutItems: hadCompletedCheckout ? false : checkoutData.items.length > 0,
       })
@@ -395,6 +404,7 @@ function App() {
         const sanitized = sanitizeRoute({ tab: activeTab, bookId: selectedBookId, adminTab }, {
           hasAdminRole: hasAdminRole(liveUser),
           isShipper: isUserShipper(liveUser),
+          isManager: isUserManager(liveUser),
           hasUser: Boolean(liveUser),
           hasCheckoutItems: false,
         })
@@ -613,6 +623,7 @@ function App() {
       user={user}
       hasAdminRole={hasAdminRoleAccess}
       isShipper={isShipper}
+      isManager={isManager}
       onQuickSearch={(query) => {
         setFilters((prev) => ({ ...prev, search: query }))
         setPage(1)
@@ -645,6 +656,8 @@ function App() {
         />
       ) : activeTab === 'shipper' && isShipper ? (
         <ShipperAssignments />
+      ) : activeTab === 'manager-staff' && isManager ? (
+        <ManagerStaffPage />
       ) : activeTab === 'checkout' ? (
         <CheckoutPage 
           checkoutItems={checkoutData.items}
