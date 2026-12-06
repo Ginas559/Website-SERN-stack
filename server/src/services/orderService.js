@@ -16,7 +16,9 @@ const {
     SUPPORTED_PAYMENT_METHODS,
     calculateDiscountedUnitPrice,
     calculateShippingFee,
-    calculateSelectedItemsTotals
+    calculateSelectedItemsTotals,
+    calculateOrderAmounts,
+    getPromotionScope
 } = require("../utils/pricing");
 
 function isInternalDeliveryType(value) {
@@ -161,34 +163,89 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             409
         );
     }
-    let discountValue = 0;
-    let appliedDiscountId = null;
-    let appliedCouponCode = null;
+    let appliedProductDiscountId = null;
+    let appliedShippingDiscountId = null;
+    let appliedProductCouponCode = null;
+    let appliedShippingCouponCode = null;
+    let productDiscountAmount = 0;
+    let shippingDiscountAmount = 0;
 
-    if (orderPayload.couponCode && typeof orderPayload.couponCode === "string" && orderPayload.couponCode.trim()) {
-        const cleanCoupon = orderPayload.couponCode.trim().toUpperCase();
-        if (cleanCoupon.length > 50) {
+    const cleanCouponCode = (value) => typeof value === "string" && value.trim()
+        ? value.trim().toUpperCase()
+        : null;
+    let productCouponCode = cleanCouponCode(orderPayload.productCouponCode);
+    let shippingCouponCode = cleanCouponCode(orderPayload.shippingCouponCode);
+    const legacyCouponCode = cleanCouponCode(orderPayload.couponCode);
+
+    for (const couponCode of [productCouponCode, shippingCouponCode, legacyCouponCode]) {
+        if (couponCode && couponCode.length > 50) {
             throw new AppError("Mã khuyến mãi không được vượt quá 50 ký tự.", 400);
         }
-        const shippingRule = await storePolicyService.getShippingPolicy();
-        const promoResult = await discountService.validateAndCalculatePromotion({
-            code: cleanCoupon,
-            subtotal,
-            shippingRule
-        });
-        discountValue = promoResult.discountAmount;
-        appliedDiscountId = promoResult.discount.id;
-        appliedCouponCode = promoResult.discount.code;
     }
 
-    const finalTotal = Math.max(0, subtotal + shippingFee - discountValue);
+    if (legacyCouponCode) {
+        const legacyPromotion = await discountService.getDiscountByCode(legacyCouponCode);
+        const legacyScope = getPromotionScope(legacyPromotion);
+        if (legacyScope === "SHIPPING") {
+            if (shippingCouponCode && shippingCouponCode !== legacyCouponCode) {
+                throw new AppError("Chỉ được áp dụng một voucher phí ship cho mỗi đơn hàng.", 400);
+            }
+            shippingCouponCode = legacyCouponCode;
+        } else {
+            if (productCouponCode && productCouponCode !== legacyCouponCode) {
+                throw new AppError("Chỉ được áp dụng một voucher tiền hàng cho mỗi đơn hàng.", 400);
+            }
+            productCouponCode = legacyCouponCode;
+        }
+    }
+
+    if (productCouponCode && shippingCouponCode && productCouponCode === shippingCouponCode) {
+        throw new AppError("Một mã không thể đồng thời áp dụng cho tiền hàng và phí ship.", 400);
+    }
+
+    if (productCouponCode) {
+        const promoResult = await discountService.validateAndCalculatePromotion({
+            code: productCouponCode,
+            subtotal,
+            shippingFee
+        });
+        if (promoResult.promotion_scope !== "ORDER") {
+            throw new AppError("Mã này hỗ trợ phí ship; hãy nhập vào ô voucher phí ship.", 400);
+        }
+        productDiscountAmount = promoResult.discountAmount;
+        appliedProductDiscountId = promoResult.discount.id;
+        appliedProductCouponCode = promoResult.discount.code;
+    }
+
+    if (shippingCouponCode) {
+        const promoResult = await discountService.validateAndCalculatePromotion({
+            code: shippingCouponCode,
+            subtotal,
+            shippingFee
+        });
+        if (promoResult.promotion_scope !== "SHIPPING") {
+            throw new AppError("Mã này giảm tiền hàng; hãy nhập vào ô voucher tiền hàng.", 400);
+        }
+        shippingDiscountAmount = promoResult.discountAmount;
+        appliedShippingDiscountId = promoResult.discount.id;
+        appliedShippingCouponCode = promoResult.discount.code;
+    }
+
+    const amountBreakdown = calculateOrderAmounts({
+        subtotal,
+        shippingFee,
+        productDiscount: productDiscountAmount,
+        shippingDiscount: shippingDiscountAmount
+    });
+    const discountValue = productDiscountAmount + shippingDiscountAmount;
+    const finalTotal = amountBreakdown.total;
     const orderId = uuidv4();
 
     let ghnCode = null;
     let ghnResponse = null;
     if (paymentMethod === "COD" && shippingCalculation.deliveryType === "GHN" && orderPayload.toDistrictId && orderPayload.toWardCode) {
         try {
-            const codAmount = Math.max(0, subtotal - discountValue);
+            const codAmount = amountBreakdown.ghnCodAmount;
             const ghnOrderRes = await ghnService.createShippingOrder({
                 toName: receiverName,
                 toPhone: phone,
@@ -202,7 +259,7 @@ async function createOrderFromCart(userId, orderPayload = {}) {
                     price: it.price
                 })),
                 codAmount,
-                insuranceValue: codAmount,
+                insuranceValue: Math.max(0, subtotal - productDiscountAmount),
                 clientOrderCode: orderId
             });
             ghnCode = ghnOrderRes?.order_code || null;
@@ -225,8 +282,13 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         note,
         subtotal,
         shippingFee,
+        customerShippingFee: amountBreakdown.customerShippingFee,
+        productDiscountAmount,
+        shippingDiscountAmount,
         discountValue,
-        couponCode: appliedCouponCode,
+        productCouponCode: appliedProductCouponCode,
+        shippingCouponCode: appliedShippingCouponCode,
+        couponCode: appliedProductCouponCode || appliedShippingCouponCode,
         deliveryType: shippingCalculation.deliveryType,
         deliveryProvider: shippingCalculation.deliveryProvider,
         estimatedDelivery: shippingCalculation.estimatedDelivery,
@@ -263,15 +325,22 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             ghnFee: shippingFee,
             ghnCode,
             ghnResponse,
-            discount: appliedDiscountId || null,
+            discount: appliedProductDiscountId || null,
+            shippingDiscount: appliedShippingDiscountId || null,
             ghnInfo
         }, transaction);
 
         const createdDetails = await orderItemModel.createMany(createdOrder.id, orderItems, transaction);
-        if (appliedDiscountId) {
-            const incremented = await discountModel.incrementUsedCount(appliedDiscountId, transaction);
-            if (!incremented) {
-                throw new AppError("Mã khuyến mãi đã hết lượt sử dụng, vui lòng thử lại.", 400);
+        if (appliedProductDiscountId) {
+            const incrementedProduct = await discountModel.incrementUsedCount(appliedProductDiscountId, transaction);
+            if (!incrementedProduct) {
+                throw new AppError("Mã khuyến mãi tiền hàng đã hết lượt sử dụng, vui lòng thử lại.", 400);
+            }
+        }
+        if (appliedShippingDiscountId) {
+            const incrementedShipping = await discountModel.incrementUsedCount(appliedShippingDiscountId, transaction);
+            if (!incrementedShipping) {
+                throw new AppError("Mã hỗ trợ phí ship đã hết lượt sử dụng, vui lòng thử lại.", 400);
             }
         }
 
@@ -423,6 +492,9 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
 
         if (order.discount) {
             await discountModel.decrementUsedCount(order.discount, transaction);
+        }
+        if (order.shipping_discount) {
+            await discountModel.decrementUsedCount(order.shipping_discount, transaction);
         }
 
         await transaction.commit();

@@ -79,9 +79,57 @@ describe("Unit: discountService", () => {
         assert.equal(promoRes.discountAmount, 20000);
         assert.equal(promoRes.finalTotal, 200000 - 20000 + 25000);
 
-        const freeshipRes = await discountService.validateAndCalculatePromotion({ code: "FREESHIP25", subtotal: 200000 });
+        const freeshipRes = await discountService.validateAndCalculatePromotion({ code: "FREESHIP25", subtotal: 200000, shippingFee: 25000 });
         assert.equal(freeshipRes.isValid, true);
+        assert.equal(freeshipRes.promotion_scope, "SHIPPING");
         assert.equal(freeshipRes.discountAmount, 25000);
         assert.equal(freeshipRes.finalTotal, 200000);
+    });
+
+    it("TC-UNIT-DISC-05: voucher ship tinh theo phi quote, tran o phi thuc te va can dia chi", async () => {
+        stubs.stub(discountModel, "findByCode", async (code) => {
+            if (code === "SHIP15") return {
+                id: 20, code, promotion_scope: "SHIPPING", discount_type: "FIXED", value: 15000,
+                minimumOrderValue: 50000, usedCount: 0, quantity: 10
+            };
+            if (code === "BOOK10") return {
+                id: 21, code, promotion_scope: "ORDER", discount_type: "FIXED", value: 10000,
+                minimumOrderValue: 50000, usedCount: 0, quantity: 10
+            };
+            return null;
+        });
+
+        await assert.rejects(
+            () => discountService.validateAndCalculatePromotion({ code: "SHIP15", subtotal: 100000 }),
+            /chọn địa chỉ.*phí vận chuyển/i
+        );
+
+        const ghnPromo = await discountService.validateAndCalculatePromotion({
+            code: "SHIP15", subtotal: 100000, shippingFee: 20000
+        });
+        assert.equal(ghnPromo.discountAmount, 15000);
+        assert.equal(ghnPromo.finalTotal, 105000);
+
+        const lowFeePromo = await discountService.validateAndCalculatePromotion({
+            code: "SHIP15", subtotal: 100000, shippingFee: 5000
+        });
+        assert.equal(lowFeePromo.discountAmount, 5000);
+        assert.equal(lowFeePromo.finalTotal, 100000);
+
+        const orderPromo = await discountService.validateAndCalculatePromotion({
+            code: "BOOK10", subtotal: 100000, shippingFee: 20000
+        });
+        assert.equal(orderPromo.promotion_scope, "ORDER");
+        assert.equal(orderPromo.discountAmount, 10000);
+        assert.equal(orderPromo.finalTotal, 110000);
+    });
+
+    it("TC-UNIT-DISC-06: voucher ship chi nhan fixed discount", async () => {
+        await assert.rejects(() => discountService.createDiscount({
+            code: "SHIP_PERCENT",
+            promotion_scope: "SHIPPING",
+            discount_type: "PERCENT",
+            value: 10
+        }), /chỉ hỗ trợ giảm số tiền cố định/);
     });
 });

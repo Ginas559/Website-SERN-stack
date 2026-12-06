@@ -12,6 +12,12 @@ function toInputDate(dateStr) {
   }
 }
 
+function resolvePromotionScope(promotion) {
+  const scope = String(promotion?.promotion_scope || '').trim().toUpperCase()
+  if (scope === 'ORDER' || scope === 'SHIPPING') return scope
+  return String(promotion?.code || '').trim().toUpperCase().startsWith('FREESHIP') ? 'SHIPPING' : 'ORDER'
+}
+
 function PromotionModalContent({
   mode = 'create',
   promotion = null,
@@ -22,7 +28,8 @@ function PromotionModalContent({
     if (mode === 'edit' && promotion) {
       return {
         code: promotion.code || '',
-        discount_type: promotion.discount_type || promotion.discountType || 'PERCENT',
+        promotion_scope: resolvePromotionScope(promotion),
+        discount_type: resolvePromotionScope(promotion) === 'SHIPPING' ? 'FIXED' : (promotion.discount_type || promotion.discountType || 'PERCENT'),
         value: promotion.value !== undefined ? String(promotion.value) : '',
         maxDiscountValue: promotion.maxDiscountValue !== null && promotion.maxDiscountValue !== undefined ? String(promotion.maxDiscountValue) : (promotion.max_discount_value !== null && promotion.max_discount_value !== undefined ? String(promotion.max_discount_value) : ''),
         minimumOrderValue: promotion.minimumOrderValue !== undefined ? String(promotion.minimumOrderValue) : (promotion.minimum_order_value !== undefined ? String(promotion.minimum_order_value) : '0'),
@@ -38,6 +45,7 @@ function PromotionModalContent({
 
     return {
       code: '',
+      promotion_scope: 'ORDER',
       discount_type: 'PERCENT',
       value: '',
       maxDiscountValue: '',
@@ -66,6 +74,10 @@ function PromotionModalContent({
       newErrors.value = 'Mức giảm phải là số lớn hơn 0.'
     } else if (formData.discount_type === 'PERCENT' && valNum > 100) {
       newErrors.value = 'Mức giảm phần trăm không được vượt quá 100%.'
+    }
+
+    if (formData.promotion_scope === 'SHIPPING' && formData.discount_type !== 'FIXED') {
+      newErrors.discount_type = 'Voucher phí ship chỉ hỗ trợ giảm tiền cố định.'
     }
 
     if (formData.discount_type === 'PERCENT' && formData.maxDiscountValue) {
@@ -115,7 +127,8 @@ function PromotionModalContent({
     try {
       const payload = {
         code: formData.code.trim().toUpperCase(),
-        discount_type: formData.discount_type,
+        promotion_scope: formData.promotion_scope,
+        discount_type: formData.promotion_scope === 'SHIPPING' ? 'FIXED' : formData.discount_type,
         value: Number(formData.value),
         maxDiscountValue: formData.discount_type === 'PERCENT' && formData.maxDiscountValue ? Number(formData.maxDiscountValue) : null,
         minimumOrderValue: Number(formData.minimumOrderValue) || 0,
@@ -171,31 +184,46 @@ function PromotionModalContent({
             </div>
 
             <div className="admin-form-group">
-              <label className="admin-form-label">
-                Loại Giảm Giá <span className="req">*</span>
-              </label>
+              <label className="admin-form-label">Áp dụng cho <span className="req">*</span></label>
               <select
                 className="admin-form-select"
-                value={formData.discount_type}
-                onChange={(e) =>
-                  setFormData({ ...formData, discount_type: e.target.value })
-                }
+                aria-label="Áp dụng cho"
+                value={formData.promotion_scope}
+                onChange={(e) => setFormData({
+                  ...formData,
+                  promotion_scope: e.target.value,
+                  discount_type: e.target.value === 'SHIPPING' ? 'FIXED' : formData.discount_type,
+                })}
               >
-                <option value="PERCENT">Giảm theo phần trăm (%)</option>
-                <option value="FIXED">Giảm tiền cố định (VNĐ)</option>
+                <option value="ORDER">Giảm tiền hàng</option>
+                <option value="SHIPPING">Hỗ trợ phí ship</option>
               </select>
             </div>
+
+            {formData.promotion_scope === 'ORDER' && (
+              <div className="admin-form-group">
+                <label className="admin-form-label">Loại Giảm Giá <span className="req">*</span></label>
+                <select
+                  className="admin-form-select"
+                  value={formData.discount_type}
+                  onChange={(e) => setFormData({ ...formData, discount_type: e.target.value })}
+                >
+                  <option value="PERCENT">Giảm theo phần trăm (%)</option>
+                  <option value="FIXED">Giảm tiền cố định (VNĐ)</option>
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="admin-form-row">
             <div className="admin-form-group">
               <label className="admin-form-label">
-                Mức Giảm Giá <span className="req">*</span>
+                {formData.promotion_scope === 'SHIPPING' ? 'Mức hỗ trợ phí ship tối đa (VNĐ)' : 'Mức Giảm Giá'} <span className="req">*</span>
               </label>
               <input
                 type="number"
                 className={`admin-form-input ${errors.value ? 'has-error' : ''}`}
-                placeholder={formData.discount_type === 'PERCENT' ? 'VD: 15 (nghĩa là 15%)' : 'VD: 50000'}
+                placeholder={formData.promotion_scope === 'SHIPPING' ? 'VD: 15000' : formData.discount_type === 'PERCENT' ? 'VD: 15 (nghĩa là 15%)' : 'VD: 50000'}
                 value={formData.value}
                 onChange={(e) =>
                   setFormData({ ...formData, value: e.target.value })
@@ -225,7 +253,9 @@ function PromotionModalContent({
 
           <div className="admin-form-row">
             <div className="admin-form-group">
-              <label className="admin-form-label">Đơn Hàng Tối Thiểu (VNĐ)</label>
+              <label className="admin-form-label">
+                {formData.promotion_scope === 'SHIPPING' ? 'Đơn tiền hàng tối thiểu (không gồm ship)' : 'Đơn Hàng Tối Thiểu (VNĐ)'}
+              </label>
               <input
                 type="number"
                 className={`admin-form-input ${errors.minimumOrderValue ? 'has-error' : ''}`}

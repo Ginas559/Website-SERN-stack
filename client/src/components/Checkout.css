@@ -373,14 +373,14 @@
 }
 
 .coupon-error {
-    margin-top: 8px;
+    margin: 8px 0 12px;
     color: #b42318;
     background: #fff1f0;
     border: 1px solid #f3b6b2;
     border-radius: 6px;
-    padding: 8px 10px;
+    padding: 10px 12px;
     font-size: 13px;
-    line-height: 1.4;
+    line-height: 1.5;
 }
 
 .coupon-btn:hover {

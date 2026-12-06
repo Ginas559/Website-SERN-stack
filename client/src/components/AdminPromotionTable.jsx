@@ -270,6 +270,7 @@ function AdminPromotionTable({
                       </div>
                       <div className="admin-promo-meta">
                         <span className="admin-col-id">#{promo.id}</span>
+                        <span>{promo.promotion_scope === 'SHIPPING' ? 'Hỗ trợ phí ship' : 'Giảm tiền hàng'}</span>
                         {promo.description && (
                           <span className="admin-promo-desc-inline" title={promo.description}>
                             • {promo.description}

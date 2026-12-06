@@ -43,9 +43,36 @@ function calculateSelectedItemsTotals(items = []) {
     return { subtotal, totalQuantity, lineItems };
 }
 
-function isShippingPromotion(discount) {
+function getPromotionScope(discount) {
+    const explicitScope = String(discount?.promotion_scope || discount?.promotionScope || "")
+        .trim()
+        .toUpperCase();
+    if (explicitScope === "SHIPPING" || explicitScope === "ORDER") return explicitScope;
+
     const cleanCode = String(discount?.code || "").trim().toUpperCase();
-    return cleanCode.startsWith("FREESHIP");
+    return cleanCode.startsWith("FREESHIP") ? "SHIPPING" : "ORDER";
+}
+
+function isShippingPromotion(discount) {
+    return getPromotionScope(discount) === "SHIPPING";
+}
+
+function calculateOrderAmounts({ subtotal = 0, shippingFee = 0, productDiscount = 0, shippingDiscount = 0 } = {}) {
+    const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+    const safeShippingFee = Math.max(0, Number(shippingFee) || 0);
+    const safeProductDiscount = Math.min(safeSubtotal, Math.max(0, Number(productDiscount) || 0));
+    const safeShippingDiscount = Math.min(safeShippingFee, Math.max(0, Number(shippingDiscount) || 0));
+    const customerShippingFee = safeShippingFee - safeShippingDiscount;
+
+    return {
+        subtotal: safeSubtotal,
+        shippingFee: safeShippingFee,
+        productDiscount: safeProductDiscount,
+        shippingDiscount: safeShippingDiscount,
+        customerShippingFee,
+        total: Math.max(0, safeSubtotal - safeProductDiscount + customerShippingFee),
+        ghnCodAmount: Math.max(0, safeSubtotal - safeProductDiscount + customerShippingFee)
+    };
 }
 
 module.exports = {
@@ -54,6 +81,8 @@ module.exports = {
     calculateDiscountedUnitPrice,
     calculateShippingFee,
     calculateSelectedItemsTotals,
-    isShippingPromotion
+    getPromotionScope,
+    isShippingPromotion,
+    calculateOrderAmounts
 };
 

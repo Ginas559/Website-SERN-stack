@@ -289,10 +289,10 @@ async function getPromotionAnalytics({ startDate = null, endDate = null } = {}) 
     const adoptionQuery = `
         SELECT
             COUNT(1) AS totalOrders,
-            COUNT(CASE WHEN discount IS NOT NULL THEN 1 END) AS ordersWithPromo,
-            COUNT(CASE WHEN discount IS NULL THEN 1 END) AS ordersWithoutPromo,
-            COALESCE(SUM(CASE WHEN status = 3 AND discount IS NOT NULL THEN total ELSE 0 END), 0) AS promoRevenue,
-            COALESCE(SUM(CASE WHEN status = 3 AND discount IS NULL THEN total ELSE 0 END), 0) AS regularRevenue
+            COUNT(CASE WHEN discount IS NOT NULL OR shipping_discount IS NOT NULL THEN 1 END) AS ordersWithPromo,
+            COUNT(CASE WHEN discount IS NULL AND shipping_discount IS NULL THEN 1 END) AS ordersWithoutPromo,
+            COALESCE(SUM(CASE WHEN status = 3 AND (discount IS NOT NULL OR shipping_discount IS NOT NULL) THEN total ELSE 0 END), 0) AS promoRevenue,
+            COALESCE(SUM(CASE WHEN status = 3 AND discount IS NULL AND shipping_discount IS NULL THEN total ELSE 0 END), 0) AS regularRevenue
         FROM dbo.orders
         ${whereClause}
     `;

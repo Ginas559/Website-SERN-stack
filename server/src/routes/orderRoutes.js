@@ -81,6 +81,22 @@ router.post(
             .isArray()
             .withMessage("selectedBookIds phải là một danh sách mảng.")
             .bail(),
+        body("productCouponCode")
+            .optional()
+            .isString()
+            .withMessage("Mã giảm tiền hàng phải là chuỗi ký tự.")
+            .bail()
+            .trim()
+            .isLength({ max: 50 })
+            .withMessage("Mã giảm tiền hàng không được vượt quá 50 ký tự."),
+        body("shippingCouponCode")
+            .optional()
+            .isString()
+            .withMessage("Mã hỗ trợ phí ship phải là chuỗi ký tự.")
+            .bail()
+            .trim()
+            .isLength({ max: 50 })
+            .withMessage("Mã hỗ trợ phí ship không được vượt quá 50 ký tự."),
         body("couponCode")
             .optional()
             .isString()

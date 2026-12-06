@@ -58,7 +58,21 @@ describe("Unit: pricing utils", () => {
         assert.equal(isShippingPromotion(null), false);
     });
 
-    it("TC-UNIT-PRICE-05: phan loai vung giao hang theo ma tinh/quan (shippingZone)", () => {
+    it("TC-UNIT-PRICE-05: tach giam tien hang va ho tro ship, khong lam am phi ship", () => {
+        const { calculateOrderAmounts } = require("../../src/utils/pricing");
+        assert.deepEqual(calculateOrderAmounts({ subtotal: 100000, shippingFee: 20000, productDiscount: 10000, shippingDiscount: 15000 }), {
+            subtotal: 100000,
+            shippingFee: 20000,
+            productDiscount: 10000,
+            shippingDiscount: 15000,
+            customerShippingFee: 5000,
+            total: 95000,
+            ghnCodAmount: 95000
+        });
+        assert.equal(calculateOrderAmounts({ subtotal: 100000, shippingFee: 5000, shippingDiscount: 15000 }).customerShippingFee, 0);
+    });
+
+    it("TC-UNIT-PRICE-06: phan loai vung giao hang theo ma tinh/quan (shippingZone)", () => {
         assert.equal(isHoChiMinh(202), true);
         assert.equal(isHoChiMinh(201), false);
         assert.equal(isInternalCityHcm(1442), true);

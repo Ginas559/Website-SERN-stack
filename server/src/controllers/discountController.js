@@ -7,6 +7,7 @@ function discountSnapshot(discount) {
         id: discount.id,
         code: discount.code,
         discount_type: discount.discount_type,
+        promotion_scope: discount.promotion_scope,
         value: discount.value,
         maxDiscountValue: discount.maxDiscountValue,
         minimumOrderValue: discount.minimumOrderValue,
@@ -38,8 +39,8 @@ async function getByCode(req, res) {
 }
 
 async function validateAndCalculate(req, res) {
-    const { code, subtotal } = req.body;
-    const result = await discountService.validateAndCalculatePromotion({ code, subtotal });
+    const { code, subtotal, shippingFee } = req.body;
+    const result = await discountService.validateAndCalculatePromotion({ code, subtotal, shippingFee });
     res.json(result);
 }
 
