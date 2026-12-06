@@ -17,7 +17,7 @@ import ManagerStaffPage from './components/ManagerStaffPage'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
-import { fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
+import { addToCart, fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
 import { fetchWishlist, syncGuestWishlist, clearWishlistState } from './store/slices/wishlistSlice'
 import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl } from './utils/navigationHistory'
 
@@ -225,6 +225,12 @@ function App() {
 
   const handleBuyNow = useCallback(async (book, quantity) => {
     if (!book || !quantity) return
+    if (user) {
+      await dispatch(addToCart({ bookId: book.id, quantity })).unwrap()
+      navigateTo({ tab: 'cart' })
+      return
+    }
+
     const current = JSON.parse(localStorage.getItem('guestCart') || '[]')
     const existing = current.find((item) => (item.bookId || item.id) === book.id)
     if (existing) existing.quantity = Math.min(Number(book.quantity) || existing.quantity + quantity, existing.quantity + quantity)
@@ -232,7 +238,7 @@ function App() {
     localStorage.setItem('guestCart', JSON.stringify(current))
     window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'))
     navigateTo({ tab: 'cart' })
-  }, [navigateTo])
+  }, [dispatch, navigateTo, user])
 
   const update = (event) => {
     const { name } = event.target
