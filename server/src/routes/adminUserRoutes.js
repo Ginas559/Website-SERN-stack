@@ -130,7 +130,18 @@ router.post(
             .withMessage("Vai trò phải là chuỗi.")
             .bail()
             .isIn(["Shipper", "Manager", "Employee"])
-            .withMessage("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee.")
+            .withMessage("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee."),
+        body("branchId")
+            .custom((value) => {
+                const isIntegerValue = typeof value === "number"
+                    ? Number.isSafeInteger(value)
+                    : typeof value === "string" && /^\d+$/.test(value);
+                const branchId = Number(value);
+                return isIntegerValue && branchId > 0 && branchId <= 2147483647;
+            })
+            .withMessage("ID chi nhánh không hợp lệ.")
+            .bail()
+            .toInt()
     ],
     validate,
     controller.adminCreateStaff

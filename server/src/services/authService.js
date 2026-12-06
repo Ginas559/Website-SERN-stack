@@ -6,10 +6,12 @@ const AppError = require("../utils/AppError");
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../utils/jwt");
 const { refreshTokenExpiresIn, refreshTokenSecret, resetTokenExpiresMinutes, authRateLimits } = require("../config/config");
 const emailService = require("./emailService");
+const branchService = require("./branchService");
 const { generateEmailOtp, hashEmailOtp, matchesEmailOtp } = require("../utils/emailOtp");
 
 const EMAIL_OTP_LIFETIME_MS = 60 * 60 * 1000;
 const EMAIL_OTP_MAX_ATTEMPTS = 5;
+const STAFF_ROLES = new Set(["Shipper", "Manager", "Employee"]);
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 const publicUser = (user) => {
@@ -174,9 +176,12 @@ async function register({ username, fullName, email, phone, address, password })
     };
 }
 
-async function createStaffAccount({ fullName, email, phone, address, cccd, password, role }) {
-    if (!["Shipper", "Manager", "Employee"].includes(role)) {
+async function createStaffAccount({ fullName, email, phone, address, cccd, password, role, branchId }) {
+    if (!STAFF_ROLES.has(role)) {
         throw new AppError("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee.", 400);
+    }
+    if (!Number.isSafeInteger(branchId) || branchId <= 0 || branchId > 2147483647) {
+        throw new AppError("ID chi nhánh không hợp lệ.", 400);
     }
     if (typeof cccd !== "string" || !/^[0-9]{12}$/.test(cccd)) {
         throw new AppError("CCCD phải gồm đúng 12 chữ số.", 400);
@@ -184,6 +189,8 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
     if ([fullName, email, phone, address, password].some((value) => typeof value !== "string" || !value.trim())) {
         throw new AppError("Vui lòng nhập đầy đủ thông tin tài khoản.", 400);
     }
+
+    await branchService.getPublicBranchById(branchId);
 
     fullName = fullName.trim();
     email = normalizeEmail(email);
@@ -217,7 +224,8 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
             otpHash,
             expiresAt,
             role,
-            cccd
+            cccd,
+            branchId
         });
     } catch (error) {
         if (error.number === 2601 || error.number === 2627) {

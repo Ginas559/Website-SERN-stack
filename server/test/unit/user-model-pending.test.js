@@ -49,6 +49,12 @@ describe("Unit: pending user model writes", () => {
                         }]
                     };
                 }
+                if (query.includes("UPDATE otp")) {
+                    return { recordset: [{ UserId: this.inputs.userId }], rowsAffected: [1] };
+                }
+                if (query.includes("UPDATE dbo.Users")) {
+                    return { recordset: [], rowsAffected: [1] };
+                }
                 return { recordset: [], rowsAffected: [1] };
             }
         }
@@ -69,22 +75,34 @@ describe("Unit: pending user model writes", () => {
                 otpHash: Buffer.alloc(32, 7),
                 expiresAt: new Date(Date.now() + 60_000),
                 role: "Employee",
-                cccd: "012345678901"
+                cccd: "012345678901",
+                branchId: 12
             });
 
             const userInsert = queries.find(({ query }) => query.includes("INSERT INTO dbo.Users"));
             const otpInsert = queries.find(({ query }) => query.includes("INSERT INTO dbo.EmailVerificationOtps"));
             assert.ok(userInsert);
             assert.ok(otpInsert);
-            assert.match(userInsert.query, /role, cccd, isVerified/);
-            assert.match(userInsert.query, /@role, @cccd, 0\)/);
+            assert.match(userInsert.query, /role, cccd, branch_id, isVerified/);
+            assert.match(userInsert.query, /@role, @cccd, @branchId, 0\)/);
             assert.equal(userInsert.inputs.role, "Employee");
             assert.equal(userInsert.inputs.cccd, "012345678901");
+            assert.equal(userInsert.inputs.branchId, 12);
             assert.equal(otpInsert.inputs.userId, "staff-id");
             assert.equal(result.isVerified, 0);
             assert.equal(Object.prototype.hasOwnProperty.call(result, "cccd"), false);
             assert.equal(transactionState.committed, true);
             assert.equal(transactionState.rolledBack, false);
+
+            queries.length = 0;
+            transactionState.committed = false;
+            const otpWasConsumed = await userModel.consumeEmailOtpAndVerifyUser("staff-id", Buffer.alloc(32, 7));
+            const verificationUpdate = queries.find(({ query }) => query.includes("UPDATE dbo.Users"));
+            assert.equal(otpWasConsumed, true);
+            assert.ok(verificationUpdate);
+            assert.match(verificationUpdate.query, /SET isVerified = 1/);
+            assert.doesNotMatch(verificationUpdate.query, /branch_id\s*=/i);
+            assert.equal(transactionState.committed, true);
 
             queries.length = 0;
             await userModel.createPendingUserWithEmailOtp({
