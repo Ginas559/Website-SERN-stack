@@ -9,6 +9,7 @@ const app = require("../../src/app");
 const jwtUtils = require("../../src/utils/jwt");
 const userModel = require("../../src/models/userModel");
 const emailService = require("../../src/services/emailService");
+const branchModel = require("../../src/models/branchModel");
 
 const stubs = createStubManager();
 
@@ -28,7 +29,8 @@ function validPayload(role, suffix = "0") {
         address: "Long An",
         cccd: `01234567890${suffix}`,
         password: "Password123",
-        role
+        role,
+        branchId: 1
     };
 }
 
@@ -64,6 +66,7 @@ describe("API: Admin staff account creation", () => {
         }));
         stubs.stub(userModel, "findByEmail", async () => null);
         stubs.stub(userModel, "findByCccd", async () => null);
+        stubs.stub(branchModel, "findById", async (id) => ({ id, is_active: true, isDelete: 0 }));
         stubs.stub(userModel, "createPendingUserWithEmailOtp", async (data) => {
             insertedUsers.push(data);
             return {
@@ -101,6 +104,7 @@ describe("API: Admin staff account creation", () => {
         }
 
         assert.deepEqual(insertedUsers.map(({ role }) => role), roles);
+        assert.deepEqual(insertedUsers.map(({ branchId }) => branchId), [1, 1, 1]);
         assert.equal(sentOtps.length, roles.length);
     });
 
@@ -111,6 +115,7 @@ describe("API: Admin staff account creation", () => {
             isDelete: 0,
             isVerified: 1
         }));
+        stubs.stub(branchModel, "findById", async (id) => ({ id, is_active: true, isDelete: 0 }));
         const token = accessToken("admin", "Admin");
 
         for (const role of ["Admin", "Customer", "Other"]) {
@@ -159,5 +164,50 @@ describe("API: Admin staff account creation", () => {
             .set("Authorization", `Bearer ${token}`)
             .send({ role: "Employee" });
         assert.equal(missingFields.status, 400);
+    });
+
+    it("rejects missing, null, malformed, nonexistent, inactive, and deleted branches", async () => {
+        stubs.stub(userModel, "findStatusById", async (id) => ({
+            id,
+            role: "Admin",
+            isDelete: 0,
+            isVerified: 1
+        }));
+        const token = accessToken("admin", "Admin");
+        const missingBranchPayload = validPayload("Employee");
+        delete missingBranchPayload.branchId;
+
+        for (const payload of [
+            missingBranchPayload,
+            { ...validPayload("Employee"), branchId: null },
+            { ...validPayload("Employee"), branchId: "1.5" },
+            { ...validPayload("Employee"), branchId: 0 },
+            { ...validPayload("Employee"), branchId: "not-an-id" },
+            { ...validPayload("Employee"), branchId: [1] },
+            { ...validPayload("Employee"), branchId: { id: 1 } },
+            { ...validPayload("Employee"), branchId: 2147483648 }
+        ]) {
+            const response = await request(app)
+                .post("/api/admin/users/staff")
+                .set("Authorization", `Bearer ${token}`)
+                .send(payload);
+            assert.equal(response.status, 400);
+        }
+
+        stubs.stub(branchModel, "findById", async (id, options) => {
+            assert.deepEqual(options, { includeDeleted: false });
+            if (id === 2) {
+                return { id, is_active: false, isDelete: 0 };
+            }
+            return null;
+        });
+
+        for (const branchId of [999, 2, 3]) {
+            const response = await request(app)
+                .post("/api/admin/users/staff")
+                .set("Authorization", `Bearer ${token}`)
+                .send({ ...validPayload("Employee"), branchId });
+            assert.equal(response.status, 404);
+        }
     });
 });

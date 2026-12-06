@@ -8,6 +8,7 @@ setupTestEnv();
 const authService = require("../../src/services/authService");
 const userModel = require("../../src/models/userModel");
 const emailService = require("../../src/services/emailService");
+const branchService = require("../../src/services/branchService");
 const jwtUtils = require("../../src/utils/jwt");
 
 const stubs = createStubManager();
@@ -112,6 +113,7 @@ describe("Unit: authService & jwt", () => {
     it("TC-UNIT-AUTH-05: tao staff bang role cho phep, hash password va khoi tao OTP dung luong hien co", async () => {
         const insertedUsers = [];
         const sentOtps = [];
+        stubs.stub(branchService, "getPublicBranchById", async (id) => ({ id, is_active: true, isDelete: 0 }));
         stubs.stub(emailService, "sendEmailVerificationOtp", async (email, otp) => {
             sentOtps.push({ email, otp });
         });
@@ -139,11 +141,13 @@ describe("Unit: authService & jwt", () => {
                 address: "Long An",
                 cccd: `01234567890${index}`,
                 password: "Password123",
-                role
+                role,
+                branchId: 5
             }));
         }
 
         assert.deepEqual(insertedUsers.map((user) => user.role), roles);
+        assert.deepEqual(insertedUsers.map((user) => user.branchId), [5, 5, 5]);
         assert.equal(new Set(insertedUsers.map((user) => user.username)).size, roles.length);
         assert.ok(insertedUsers.every((user) => user.username === `staff_${user.id}`));
         assert.equal(insertedUsers[0].cccd, "012345678900");
@@ -169,6 +173,7 @@ describe("Unit: authService & jwt", () => {
     });
 
     it("TC-UNIT-AUTH-06: chan email hoac CCCD trung va role khong duoc phep", async () => {
+        stubs.stub(branchService, "getPublicBranchById", async (id) => ({ id, is_active: true, isDelete: 0 }));
         stubs.stub(userModel, "findByEmail", async (email) => (
             email === "taken@example.com" ? { id: "existing" } : null
         ));
@@ -186,8 +191,21 @@ describe("Unit: authService & jwt", () => {
             address: "Long An",
             cccd: "012345678901",
             password: "Password123",
-            role: "Employee"
+            role: "Employee",
+            branchId: 1
         };
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, branchId: undefined }),
+            (error) => error.statusCode === 400
+        );
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, branchId: null }),
+            (error) => error.statusCode === 400
+        );
+        await assert.rejects(
+            () => authService.createStaffAccount({ ...input, branchId: "1" }),
+            (error) => error.statusCode === 400
+        );
         await assert.rejects(
             () => authService.createStaffAccount({ ...input, email: "taken@example.com" }),
             (error) => error.statusCode === 409 && error.code === "EMAIL_ALREADY_REGISTERED"
@@ -207,6 +225,7 @@ describe("Unit: authService & jwt", () => {
     });
 
     it("TC-UNIT-AUTH-08: database unique constraint van chan duplicate phat sinh dong thoi", async () => {
+        stubs.stub(branchService, "getPublicBranchById", async (id) => ({ id, is_active: true, isDelete: 0 }));
         let emailLookups = 0;
         stubs.stub(userModel, "findByEmail", async () => {
             emailLookups += 1;
@@ -227,7 +246,8 @@ describe("Unit: authService & jwt", () => {
                 address: "Long An",
                 cccd: "012345678901",
                 password: "Password123",
-                role: "Employee"
+                role: "Employee",
+                branchId: 1
             }),
             (error) => error.statusCode === 409 && error.code === "EMAIL_ALREADY_REGISTERED"
         );

@@ -75,7 +75,8 @@ async function createPendingUserWithEmailOtp({
     otpHash,
     expiresAt,
     role = "Customer",
-    cccd = null
+    cccd = null,
+    branchId = null
 }) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -97,9 +98,10 @@ async function createPendingUserWithEmailOtp({
             : await userRequest
                 .input("role", sql.VarChar(20), role)
                 .input("cccd", sql.NVarChar(12), cccd)
-                .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password], role, cccd, isVerified)
+                .input("branchId", sql.Int, branchId)
+                .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password], role, cccd, branch_id, isVerified)
                         OUTPUT ${insertedPublicColumns}
-                        VALUES (@id, @username, @fullName, @email, @phone, @address, @password, @role, @cccd, 0)`);
+                        VALUES (@id, @username, @fullName, @email, @phone, @address, @password, @role, @cccd, @branchId, 0)`);
 
         await new sql.Request(transaction)
             .input("userId", sql.Char(36), id)
