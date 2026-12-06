@@ -10,6 +10,7 @@ export default function Header({
   user = null,
   hasAdminRole = false,
   isShipper = false,
+  isManager = false,
   onQuickSearch = null
 }) {
   const [searchValue, setSearchValue] = useState('')
@@ -144,6 +145,18 @@ export default function Header({
               >
                 <ShieldCheckIcon className="pill-icon" size={16} />
                 <span className="pill-label">Quản trị</span>
+              </button>
+            )}
+
+            {isManager && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn manager-pill ${activeTab === 'manager-staff' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'manager-staff' })}
+                title="Danh sách nhân viên"
+              >
+                <UserIcon className="pill-icon" size={16} />
+                <span className="pill-label">Nhân viên</span>
               </button>
             )}
 

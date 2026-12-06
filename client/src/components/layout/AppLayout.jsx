@@ -10,6 +10,7 @@ export default function AppLayout({
   user = null,
   hasAdminRole = false,
   isShipper = false,
+  isManager = false,
   onQuickSearch = null,
   children
 }) {
@@ -23,6 +24,7 @@ export default function AppLayout({
         user={user}
         hasAdminRole={hasAdminRole}
         isShipper={isShipper}
+        isManager={isManager}
         onQuickSearch={onQuickSearch}
       />
       <main className="lumina-main-content">

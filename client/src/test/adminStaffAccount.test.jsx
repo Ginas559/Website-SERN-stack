@@ -1,14 +1,27 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminStaffAccountModal from '../components/AdminStaffAccountModal'
 import AdminUserTable from '../components/AdminUserTable'
+import branchService from '../services/branchService'
+
+vi.mock('../services/branchService', () => ({
+  default: { getPublicBranches: vi.fn() },
+}))
 
 afterEach(() => {
   cleanup()
 })
 
-async function fillStaffForm(user, role = 'Employee') {
+beforeEach(() => {
+  vi.clearAllMocks()
+  branchService.getPublicBranches.mockResolvedValue({
+    status: 'success',
+    data: [{ id: 1, name: 'Chi nhánh 1' }],
+  })
+})
+
+async function fillStaffForm(user, role = 'Employee', branchId = '1') {
   await user.type(screen.getByLabelText('Họ và tên *'), 'Nguyen Van A')
   await user.type(screen.getByLabelText('Email *'), 'staff@example.com')
   await user.type(screen.getByLabelText('Số điện thoại *'), '0900000000')
@@ -16,6 +29,10 @@ async function fillStaffForm(user, role = 'Employee') {
   await user.type(screen.getByLabelText('Địa chỉ *'), 'Long An')
   await user.type(screen.getByLabelText('Mật khẩu *'), 'Password123')
   await user.selectOptions(screen.getByLabelText('Vai trò *'), role)
+  if (branchId) {
+    await screen.findByRole('option', { name: 'Chi nhánh 1' })
+    await user.selectOptions(screen.getByLabelText('Chi nhánh *'), branchId)
+  }
 }
 
 describe('AdminStaffAccountModal', () => {
@@ -30,10 +47,11 @@ describe('AdminStaffAccountModal', () => {
       <AdminStaffAccountModal isOpen onClose={onClose} onSubmit={onSubmit} />
     )
 
-    expect(screen.getByRole('option', { name: 'Shipper' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Manager' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Employee' })).toBeInTheDocument()
-    expect(screen.getAllByRole('option')).toHaveLength(3)
+    const roleSelect = screen.getByLabelText('Vai trò *')
+    expect(within(roleSelect).getByRole('option', { name: 'Shipper' })).toBeInTheDocument()
+    expect(within(roleSelect).getByRole('option', { name: 'Manager' })).toBeInTheDocument()
+    expect(within(roleSelect).getByRole('option', { name: 'Employee' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Chi nhánh 1' })).toBeInTheDocument()
 
     await fillStaffForm(user, 'Manager')
     await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
@@ -47,6 +65,7 @@ describe('AdminStaffAccountModal', () => {
         cccd: '012345678901',
         password: 'Password123',
         role: 'Manager',
+        branchId: 1,
       })
     })
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -91,6 +110,50 @@ describe('AdminStaffAccountModal', () => {
 
     finishSubmit({ status: 'pending_verification' })
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('requires an explicitly selected branch before allowing submission', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<AdminStaffAccountModal isOpen onClose={vi.fn()} onSubmit={onSubmit} />)
+
+    await fillStaffForm(user, 'Employee', null)
+
+    expect(screen.getByRole('button', { name: 'Tạo tài khoản' })).toBeDisabled()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('shows branch loading and supports retry after a load error', async () => {
+    const user = userEvent.setup()
+    let resolveBranches
+    branchService.getPublicBranches
+      .mockReturnValueOnce(new Promise((resolve) => {
+        resolveBranches = resolve
+      }))
+      .mockRejectedValueOnce(new Error('Không thể kết nối dịch vụ chi nhánh.'))
+    const { unmount } = render(<AdminStaffAccountModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />)
+
+    expect(screen.getByRole('option', { name: 'Đang tải chi nhánh...' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tạo tài khoản' })).toBeDisabled()
+
+    await act(async () => {
+      resolveBranches({ status: 'success', data: [{ id: 1, name: 'Chi nhánh 1' }] })
+    })
+    expect(await screen.findByRole('option', { name: 'Chi nhánh 1' })).toBeInTheDocument()
+
+    unmount()
+    render(<AdminStaffAccountModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể kết nối dịch vụ chi nhánh.')
+    await user.click(screen.getByRole('button', { name: 'Tải lại chi nhánh' }))
+    expect(await screen.findByRole('option', { name: 'Chi nhánh 1' })).toBeInTheDocument()
+  })
+
+  it('disables staff creation when the branch API returns an empty list', async () => {
+    branchService.getPublicBranches.mockResolvedValueOnce({ status: 'success', data: [] })
+    render(<AdminStaffAccountModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />)
+
+    expect(await screen.findByRole('option', { name: 'Không có chi nhánh đang hoạt động' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tạo tài khoản' })).toBeDisabled()
   })
 
   it('shows all supported role labels and exposes the create action in the user table', async () => {

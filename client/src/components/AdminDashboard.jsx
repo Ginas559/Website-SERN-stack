@@ -1058,11 +1058,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         }}
       />
 
-      <AdminStaffAccountModal
-        isOpen={adminTab === 'users' && staffAccountModalOpen}
-        onClose={() => setStaffAccountModalOpen(false)}
-        onSubmit={handleCreateStaffAccount}
-      />
+      {adminTab === 'users' && staffAccountModalOpen && (
+        <AdminStaffAccountModal
+          isOpen
+          onClose={() => setStaffAccountModalOpen(false)}
+          onSubmit={handleCreateStaffAccount}
+        />
+      )}
     </div>
   )
 }
