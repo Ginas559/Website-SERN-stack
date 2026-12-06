@@ -29,6 +29,7 @@ function BookDetail({
     const [quantity, setQuantity] = useState(1);
     const [addedNotice, setAddedNotice] = useState(false);
     const [isBuyingNow, setIsBuyingNow] = useState(false);
+    const [buyNowError, setBuyNowError] = useState('');
     const [optimisticFavorite, setOptimisticFavorite] = useState(null);
     const [relatedPage, setRelatedPage] = useState(1);
     const addedNoticeTimerRef = useRef(null);
@@ -188,9 +189,12 @@ function BookDetail({
 
     const handleBuyNow = async () => {
         if (!inStock || !onBuyNow || isBuyingNow) return;
+        setBuyNowError('');
         setIsBuyingNow(true);
         try {
             await onBuyNow(book, quantity);
+        } catch (error) {
+            setBuyNowError(typeof error === 'string' ? error : (error?.message || 'Không thể thêm sản phẩm vào giỏ hàng.'));
         } finally {
             setIsBuyingNow(false);
         }
@@ -287,6 +291,9 @@ function BookDetail({
                                         {isBuyingNow ? 'Đang chuẩn bị giỏ hàng...' : 'Mua ngay'}
                                     </button>
                                 </div>
+                                {buyNowError ? (
+                                    <p role="alert" style={{ color: '#b91c1c', margin: '8px 0 0' }}>{buyNowError}</p>
+                                ) : null}
                             </>
                         ) : (
                             <div className="detail-out-stock-message">Sản phẩm hiện chưa có sẵn để đặt mua.</div>
