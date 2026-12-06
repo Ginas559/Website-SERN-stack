@@ -41,6 +41,30 @@ describe("Unit: paymentService (VNPAY)", () => {
         assert.equal(paymentService.verifyPaymentSignature(tampered), false);
     });
 
+    it("TC-UNIT-PAY-03A: chi cho phep URL callback VNPAY da cau hinh", () => {
+        const config = require("../../src/config/config");
+        const order = { id: "ORD-RETURN-URL", total: 100000 };
+        const configuredUrl = new URL(config.vnpay.returnUrl);
+        const otherOrigin = new URL(configuredUrl);
+        otherOrigin.hostname = "untrusted-callback.invalid";
+
+        const paymentUrl = paymentService.generatePaymentUrl(order, {
+            returnUrl: config.vnpay.returnUrl
+        });
+        assert.equal(new URL(paymentUrl).searchParams.get("vnp_ReturnUrl"), config.vnpay.returnUrl);
+
+        assert.throws(
+            () => paymentService.generatePaymentUrl(order, { returnUrl: otherOrigin.toString() }),
+            /Chỉ được sử dụng URL phản hồi VNPAY đã cấu hình/
+        );
+        assert.throws(
+            () => paymentService.generatePaymentUrl(order, {
+                returnUrl: new URL("/untrusted-path", configuredUrl).toString()
+            }),
+            /Chỉ được sử dụng URL phản hồi VNPAY đã cấu hình/
+        );
+    });
+
     it("TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen", async () => {
         stubs.stub(orderModel, "findById", async (id) => {
             if (id === "missing") return null;

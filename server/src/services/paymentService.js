@@ -51,6 +51,35 @@ function getVnpayResponseText(code) {
     return vnpayResponseMessages[code] || "Giao dịch thanh toán không thành công.";
 }
 
+function resolveVnpayReturnUrl(returnUrl) {
+    let configuredUrl;
+    try {
+        configuredUrl = new URL(config.vnpay.returnUrl);
+    } catch {
+        throw new AppError("Cấu hình URL phản hồi VNPAY không hợp lệ.", 500);
+    }
+
+    if (!returnUrl) {
+        return config.vnpay.returnUrl;
+    }
+
+    let requestedUrl;
+    try {
+        requestedUrl = new URL(returnUrl);
+    } catch {
+        throw new AppError("URL phản hồi VNPAY không hợp lệ.", 400);
+    }
+
+    if (requestedUrl.origin !== configuredUrl.origin
+        || requestedUrl.pathname !== configuredUrl.pathname
+        || requestedUrl.username
+        || requestedUrl.password) {
+        throw new AppError("Chỉ được sử dụng URL phản hồi VNPAY đã cấu hình.", 400);
+    }
+
+    return config.vnpay.returnUrl;
+}
+
 function generatePaymentUrl(order, { ipAddr = "127.0.0.1", returnUrl = null } = {}) {
     const tmnCode = config.vnpay.tmnCode;
     const secretKey = config.vnpay.hashSecret;
@@ -58,7 +87,7 @@ function generatePaymentUrl(order, { ipAddr = "127.0.0.1", returnUrl = null } = 
         throw new AppError("Cấu hình cổng thanh toán VNPAY chưa đầy đủ.", 500);
     }
     const vnpUrl = config.vnpay.url;
-    const actualReturnUrl = returnUrl || config.vnpay.returnUrl;
+    const actualReturnUrl = resolveVnpayReturnUrl(returnUrl);
 
     const cleanIp = ipAddr && typeof ipAddr === "string" ? ipAddr.split(",")[0].trim() : "127.0.0.1";
     const amount = Math.round(Number(order.total) * 100);
