@@ -614,8 +614,7 @@ function App() {
       hasAdminRole={hasAdminRoleAccess}
       isShipper={isShipper}
       onQuickSearch={(query) => {
-        setFilters((prev) => ({ ...prev, search: query }))
-        setPage(1)
+        handleFilterChange({ ...filters, search: query }, { immediate: true })
         navigateTo({ tab: 'books', bookId: null })
       }}
     >
