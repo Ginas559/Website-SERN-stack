@@ -3,8 +3,8 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 
-const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt";
-const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt";
+const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt";
+const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -67,14 +67,15 @@ async function create(orderData, transaction = null) {
             .input("status", sql.Int, Number.isInteger(orderData.status) ? orderData.status : 0)
             .input("pay_url", sql.VarChar(1000), orderData.payUrl || orderData.pay_url || null)
             .input("discount", sql.Int, orderData.discount !== undefined && orderData.discount !== null ? Number(orderData.discount) : null)
+            .input("shipping_discount", sql.Int, orderData.shippingDiscount !== undefined && orderData.shippingDiscount !== null ? Number(orderData.shippingDiscount) : null)
             .input("payment_method", sql.VarChar(50), orderData.paymentMethod || orderData.payment_method || "COD")
             .input("ghn_info", sql.NVarChar(sql.MAX), ghnPayload ? JSON.stringify(ghnPayload) : (typeof orderData.ghnInfo === "object" ? JSON.stringify(orderData.ghnInfo) : (orderData.ghnInfo || null)))
             .input("ghn_response", sql.NVarChar(sql.MAX), typeof orderData.ghnResponse === "object" ? JSON.stringify(orderData.ghnResponse) : (orderData.ghnResponse || null))
             .input("ghn_code", sql.VarChar(255), orderData.ghnCode || null)
             .input("ghn_fee", sql.Int, Math.max(0, Number(orderData.ghnFee) || 0))
-            .query(`INSERT INTO dbo.orders (id, user_id, total, total_quantity, status, pay_url, discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
+            .query(`INSERT INTO dbo.orders (id, user_id, total, total_quantity, status, pay_url, discount, shipping_discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
                     OUTPUT ${insertedOrderColumns}
-                    VALUES (@id, @user_id, @total, @total_quantity, @status, @pay_url, @discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, GETDATE(), GETDATE())`);
+                    VALUES (@id, @user_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, GETDATE(), GETDATE())`);
 
         return result.recordset[0];
     } catch (error) {
@@ -374,6 +375,7 @@ async function findAllForAdmin({
             o.status,
             o.pay_url,
             o.discount,
+            o.shipping_discount,
             o.payment_method,
             o.ghn_info,
             o.ghn_response,

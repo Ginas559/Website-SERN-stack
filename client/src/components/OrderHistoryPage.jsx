@@ -825,12 +825,25 @@ function OrderHistoryPage({
                             <span className="order-calc-val">{ghnInfo.shippingFee > 0 ? formatCurrency(ghnInfo.shippingFee) : 'Miễn phí'}</span>
                           </div>
                         )}
-                        {(ghnInfo.discountValue > 0 || order.discount > 0) && (
+                        {(Number(ghnInfo.productDiscountAmount || 0) > 0 || Number(order.discount || 0) > 0) && (
                           <div className="order-calc-item discount">
-                            <span className="order-calc-label">Voucher giảm giá {ghnInfo.couponCode ? `(${ghnInfo.couponCode})` : ''}:</span>
-                            <span className="order-calc-val">-{formatCurrency(ghnInfo.discountValue || order.discount)}</span>
+                            <span className="order-calc-label">Voucher tiền hàng {ghnInfo.productCouponCode ? `(${ghnInfo.productCouponCode})` : ''}:</span>
+                            <span className="order-calc-val">-{formatCurrency(ghnInfo.productDiscountAmount || order.discount)}</span>
                           </div>
                         )}
+                        {Number(ghnInfo.shippingDiscountAmount || 0) > 0 && (
+                          <div className="order-calc-item discount">
+                            <span className="order-calc-label">Voucher phí ship {ghnInfo.shippingCouponCode ? `(${ghnInfo.shippingCouponCode})` : ''}:</span>
+                            <span className="order-calc-val">-{formatCurrency(ghnInfo.shippingDiscountAmount)}</span>
+                          </div>
+                        )}
+                        {ghnInfo.productDiscountAmount === undefined && ghnInfo.shippingDiscountAmount === undefined &&
+                          (ghnInfo.discountValue > 0 || order.discount > 0) && (
+                            <div className="order-calc-item discount">
+                              <span className="order-calc-label">Voucher giảm giá {ghnInfo.couponCode ? `(${ghnInfo.couponCode})` : ''}:</span>
+                              <span className="order-calc-val">-{formatCurrency(ghnInfo.discountValue || order.discount)}</span>
+                            </div>
+                          )}
                         <div className="order-total-block">
                           <span className="order-total-label">Tổng thanh toán ({order.total_quantity || items.length} cuốn):</span>
                           <span className="order-total-amount">{formatCurrency(order.total)}</span>

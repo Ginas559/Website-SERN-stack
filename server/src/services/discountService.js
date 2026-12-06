@@ -5,7 +5,7 @@ const storePolicyService = require("./storePolicyService");
 const AppError = require("../utils/AppError");
 const {
     calculateShippingFee,
-    isShippingPromotion
+    getPromotionScope
 } = require("../utils/pricing");
 
 function formatDiscountResponse(discount) {
@@ -14,6 +14,7 @@ function formatDiscountResponse(discount) {
         id: discount.id,
         code: discount.code,
         discount_type: discount.discount_type,
+        promotion_scope: getPromotionScope(discount),
         value: discount.value,
         maxDiscountValue: discount.maxDiscountValue,
         minimumOrderValue: discount.minimumOrderValue,
@@ -25,19 +26,24 @@ function formatDiscountResponse(discount) {
     };
 }
 
-function validateDiscountData(
-    {
+function validateDiscountData(discountData, isUpdate = false, existing = null) {
+    const {
         code,
         discount_type,
+        promotion_scope,
         value,
         maxDiscountValue,
         minimumOrderValue,
         quantity,
         startDate,
         expiredAt
-    },
-    isUpdate = false
-) {
+    } = discountData || {};
+    const effectiveCode = code !== undefined ? code : existing?.code;
+    const effectiveScope = promotion_scope !== undefined
+        ? String(promotion_scope).trim().toUpperCase()
+        : existing?.promotion_scope || getPromotionScope({ code: effectiveCode });
+    const effectiveType = discount_type !== undefined ? discount_type : existing?.discount_type;
+
     if (!isUpdate || code !== undefined) {
         if (!code || typeof code !== "string" || !code.trim()) {
             throw new AppError("Mã khuyến mãi không được để trống.", 400);
@@ -45,9 +51,19 @@ function validateDiscountData(
     }
 
     if (!isUpdate || discount_type !== undefined) {
-        if (!["PERCENT", "FIXED"].includes(discount_type)) {
+        if (!discount_type || !["PERCENT", "FIXED"].includes(discount_type)) {
             throw new AppError("Loại khuyến mãi phải là PERCENT hoặc FIXED.", 400);
         }
+    }
+
+    if (!isUpdate || promotion_scope !== undefined) {
+        if (!["ORDER", "SHIPPING"].includes(effectiveScope)) {
+            throw new AppError("Phạm vi khuyến mãi phải là ORDER hoặc SHIPPING.", 400);
+        }
+    }
+
+    if (effectiveScope === "SHIPPING" && effectiveType !== "FIXED") {
+        throw new AppError("Voucher phí ship chỉ hỗ trợ giảm số tiền cố định.", 400);
     }
 
     if (!isUpdate || value !== undefined) {
@@ -55,7 +71,7 @@ function validateDiscountData(
         if (!Number.isFinite(numValue) || numValue <= 0) {
             throw new AppError("Giá trị khuyến mãi phải lớn hơn 0.", 400);
         }
-        if (discount_type === "PERCENT" && numValue > 100) {
+        if (effectiveType === "PERCENT" && numValue > 100) {
             throw new AppError("Phần trăm giảm giá không được vượt quá 100%.", 400);
         }
     }
@@ -81,10 +97,8 @@ function validateDiscountData(
         }
     }
 
-    if (startDate && expiredAt) {
-        if (new Date(startDate) > new Date(expiredAt)) {
-            throw new AppError("Ngày bắt đầu không được lớn hơn ngày kết thúc.", 400);
-        }
+    if (startDate && expiredAt && new Date(startDate) > new Date(expiredAt)) {
+        throw new AppError("Ngày bắt đầu không được lớn hơn ngày kết thúc.", 400);
     }
 }
 
@@ -166,6 +180,7 @@ async function createDiscount(discountData) {
 
     return await discountModel.create({
         ...discountData,
+        promotion_scope: getPromotionScope({ code: cleanCode, promotion_scope: discountData.promotion_scope }),
         code: cleanCode
     });
 }
@@ -185,7 +200,12 @@ async function updateDiscount(id, discountData) {
         throw new AppError("Không thể chỉnh sửa chương trình khuyến mãi đã bị ẩn.", 400);
     }
 
-    validateDiscountData(discountData, true);
+    validateDiscountData({
+        ...discountData,
+        promotion_scope: discountData.promotion_scope !== undefined
+            ? discountData.promotion_scope
+            : (existing.promotion_scope || getPromotionScope(existing))
+    }, true, existing);
 
     if (discountData.code) {
         const cleanCode = discountData.code.trim().toUpperCase();
@@ -311,6 +331,7 @@ function calculateDiscountValue(discount, subtotal) {
 async function validateAndCalculatePromotion({
     code,
     subtotal = 0,
+    shippingFee = null,
     shippingRule = null
 }) {
     if (!code || typeof code !== "string" || !code.trim()) {
@@ -325,15 +346,8 @@ async function validateAndCalculatePromotion({
         );
     }
 
-    const activeShippingRule =
-        shippingRule || await storePolicyService.getShippingPolicy();
-    const numShippingFee = calculateShippingFee(numSubtotal, activeShippingRule);
     const cleanCode = code.trim().toUpperCase();
-
-    const discount = await discountModel.findByCode(
-        cleanCode,
-        { includeDeleted: false }
-    );
+    const discount = await discountModel.findByCode(cleanCode, { includeDeleted: false });
     if (!discount) {
         throw new AppError("Mã khuyến mãi không tồn tại hoặc đã hết hiệu lực.", 404);
     }
@@ -342,53 +356,49 @@ async function validateAndCalculatePromotion({
     if (discount.startDate && new Date(discount.startDate) > now) {
         throw new AppError("Mã khuyến mãi chưa đến thời gian áp dụng.", 400);
     }
-
     if (discount.expiredAt && new Date(discount.expiredAt) < now) {
         throw new AppError("Mã khuyến mãi đã hết hạn sử dụng.", 400);
     }
-
     if (discount.usedCount >= discount.quantity) {
         throw new AppError("Mã khuyến mãi đã hết lượt sử dụng.", 400);
     }
-
     if (discount.minimumOrderValue > 0 && numSubtotal < discount.minimumOrderValue) {
         const formattedMin = Number(discount.minimumOrderValue).toLocaleString("vi-VN");
-        throw new AppError(
-            `Đơn hàng phải từ ${formattedMin} đ để áp dụng mã khuyến mãi này.`,
-            400
-        );
+        throw new AppError(`Đơn hàng phải từ ${formattedMin} đ để áp dụng mã khuyến mãi này.`, 400);
     }
 
-    let discountAmount = calculateDiscountValue(discount, numSubtotal);
-    if (isShippingPromotion(discount)) {
-        if (numShippingFee <= 0) {
-            if (
-                activeShippingRule.standardFee === 0 ||
-                activeShippingRule.freeThreshold === 0
-            ) {
-                throw new AppError(
-                    "Cửa hàng hiện đang miễn phí vận chuyển cho toàn bộ đơn hàng, không cần áp dụng mã hỗ trợ phí ship này.",
-                    400
-                );
-            }
-            const formattedThreshold =
-                Number(activeShippingRule.freeThreshold).toLocaleString("vi-VN");
-            throw new AppError(
-                `Đơn hàng đã đạt mức miễn phí vận chuyển (từ ${formattedThreshold}đ), không cần áp dụng mã hỗ trợ phí ship này.`,
-                400
-            );
+    const promotionScope = getPromotionScope(discount);
+    const activeShippingRule = shippingRule || await storePolicyService.getShippingPolicy();
+    let numShippingFee;
+    if (shippingFee !== null && shippingFee !== undefined && shippingFee !== "") {
+        numShippingFee = Number(shippingFee);
+        if (!Number.isFinite(numShippingFee) || numShippingFee < 0) {
+            throw new AppError("Phí vận chuyển phải là số hợp lệ không âm.", 400);
         }
-        discountAmount = Math.min(discountAmount, numShippingFee);
+    } else if (promotionScope === "SHIPPING") {
+        throw new AppError("Vui lòng chọn địa chỉ và xác nhận phí vận chuyển trước khi áp dụng voucher ship.", 400);
+    } else {
+        numShippingFee = calculateShippingFee(numSubtotal, activeShippingRule);
     }
 
-    const finalTotal = Math.max(
-        0,
-        numSubtotal + numShippingFee - discountAmount
-    );
+    let discountAmount;
+    if (promotionScope === "SHIPPING") {
+        if (discount.discount_type !== "FIXED") {
+            throw new AppError("Voucher phí ship chỉ hỗ trợ giảm số tiền cố định.", 400);
+        }
+        if (numShippingFee <= 0) {
+            throw new AppError("Phí ship hiện tại là 0đ nên không có phí để voucher hỗ trợ.", 400);
+        }
+        discountAmount = Math.min(Number(discount.value) || 0, numShippingFee);
+    } else {
+        discountAmount = calculateDiscountValue(discount, numSubtotal);
+    }
 
+    const finalTotal = Math.max(0, numSubtotal + numShippingFee - discountAmount);
     return {
         isValid: true,
         discount: formatDiscountResponse(discount),
+        promotion_scope: promotionScope,
         subtotal: numSubtotal,
         shippingFee: numShippingFee,
         shippingRule: activeShippingRule,

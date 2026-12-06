@@ -1,8 +1,8 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
-const discountColumns = "id, code, discount_type, value, maxDiscountValue, minimumOrderValue, description, quantity, usedCount, startDate, expiredAt, isDelete, createdAt, updatedAt";
-const insertedColumns = "INSERTED.id, INSERTED.code, INSERTED.discount_type, INSERTED.value, INSERTED.maxDiscountValue, INSERTED.minimumOrderValue, INSERTED.description, INSERTED.quantity, INSERTED.usedCount, INSERTED.startDate, INSERTED.expiredAt, INSERTED.isDelete, INSERTED.createdAt, INSERTED.updatedAt";
+const discountColumns = "id, code, discount_type, promotion_scope, value, maxDiscountValue, minimumOrderValue, description, quantity, usedCount, startDate, expiredAt, isDelete, createdAt, updatedAt";
+const insertedColumns = "INSERTED.id, INSERTED.code, INSERTED.discount_type, INSERTED.promotion_scope, INSERTED.value, INSERTED.maxDiscountValue, INSERTED.minimumOrderValue, INSERTED.description, INSERTED.quantity, INSERTED.usedCount, INSERTED.startDate, INSERTED.expiredAt, INSERTED.isDelete, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleDiscountWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -19,6 +19,7 @@ async function create(discountData, transaction = null) {
         const result = await new sql.Request(executor)
             .input("code", sql.VarChar(50), discountData.code.trim().toUpperCase())
             .input("discount_type", sql.VarChar(20), discountData.discount_type || "PERCENT")
+            .input("promotion_scope", sql.VarChar(20), discountData.promotion_scope || "ORDER")
             .input("value", sql.Int, Number(discountData.value))
             .input("maxDiscountValue", sql.Int, discountData.maxDiscountValue !== undefined && discountData.maxDiscountValue !== null ? Number(discountData.maxDiscountValue) : null)
             .input("minimumOrderValue", sql.Int, Math.max(0, Number(discountData.minimumOrderValue) || 0))
@@ -27,9 +28,9 @@ async function create(discountData, transaction = null) {
             .input("usedCount", sql.Int, 0)
             .input("startDate", sql.DateTime, discountData.startDate ? new Date(discountData.startDate) : new Date())
             .input("expiredAt", sql.DateTime, discountData.expiredAt ? new Date(discountData.expiredAt) : null)
-            .query(`INSERT INTO dbo.discounts (code, discount_type, value, maxDiscountValue, minimumOrderValue, description, quantity, usedCount, startDate, expiredAt, isDelete, createdAt, updatedAt)
+            .query(`INSERT INTO dbo.discounts (code, discount_type, promotion_scope, value, maxDiscountValue, minimumOrderValue, description, quantity, usedCount, startDate, expiredAt, isDelete, createdAt, updatedAt)
                     OUTPUT ${insertedColumns}
-                    VALUES (@code, @discount_type, @value, @maxDiscountValue, @minimumOrderValue, @description, @quantity, @usedCount, @startDate, @expiredAt, 0, GETDATE(), GETDATE())`);
+                    VALUES (@code, @discount_type, @promotion_scope, @value, @maxDiscountValue, @minimumOrderValue, @description, @quantity, @usedCount, @startDate, @expiredAt, 0, GETDATE(), GETDATE())`);
 
         return result.recordset[0];
     } catch (error) {
@@ -141,6 +142,10 @@ async function update(id, discountData, transaction = null) {
         if (discountData.discount_type !== undefined) {
             updates.push("discount_type = @discount_type");
             req.input("discount_type", sql.VarChar(20), discountData.discount_type);
+        }
+        if (discountData.promotion_scope !== undefined) {
+            updates.push("promotion_scope = @promotion_scope");
+            req.input("promotion_scope", sql.VarChar(20), discountData.promotion_scope);
         }
         if (discountData.value !== undefined) {
             updates.push("value = @value");

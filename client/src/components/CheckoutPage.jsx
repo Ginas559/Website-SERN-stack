@@ -23,6 +23,12 @@ function formatCurrency(amount) {
     return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
 
+function getPromotionScope(promo) {
+    const scope = String(promo?.promotion_scope || promo?.promotionScope || '').trim().toUpperCase();
+    if (scope === 'ORDER' || scope === 'SHIPPING') return scope;
+    return String(promo?.code || '').trim().toUpperCase().startsWith('FREESHIP') ? 'SHIPPING' : 'ORDER';
+}
+
 function CheckoutPage({
     checkoutItems = [],
     onBackToCart,
@@ -58,7 +64,12 @@ function CheckoutPage({
     const [couponError, setCouponError] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState(null);
     const [appliedDiscount, setAppliedDiscount] = useState(0);
+    const [shippingCouponInput, setShippingCouponInput] = useState('');
+    const [shippingCouponError, setShippingCouponError] = useState('');
+    const [appliedShippingCoupon, setAppliedShippingCoupon] = useState(null);
+    const [appliedShippingDiscount, setAppliedShippingDiscount] = useState(0);
     const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+    const [isValidatingShippingCoupon, setIsValidatingShippingCoupon] = useState(false);
     const [availableDiscounts, setAvailableDiscounts] = useState([]);
     const [toast, setToast] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -225,6 +236,16 @@ function CheckoutPage({
 
     const shippingRule = useShippingRule();
     const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const previousShippingQuoteKeyRef = useRef(shippingQuoteKey);
+
+    useEffect(() => {
+        if (previousShippingQuoteKeyRef.current === shippingQuoteKey) return;
+        previousShippingQuoteKeyRef.current = shippingQuoteKey;
+        setAppliedShippingCoupon(null);
+        setAppliedShippingDiscount(0);
+        setShippingCouponInput('');
+        setShippingCouponError('');
+    }, [shippingQuoteKey]);
 
     useEffect(() => {
         let isCurrent = true;
@@ -300,55 +321,90 @@ function CheckoutPage({
         : null;
     const currentShippingFee = quotedShippingFee
         ?? (isNonHcmAddress ? 38000 : calculateShippingFee(subtotal, shippingRule));
+    const customerShippingFee = Math.max(0, currentShippingFee - appliedShippingDiscount);
+    const finalTotal = Math.max(0, subtotal - appliedDiscount + customerShippingFee);
 
-    const finalTotal = Math.max(0, subtotal + currentShippingFee - appliedDiscount);
-
-    const handleApplyCoupon = useCallback(async (e, overrideCode) => {
+    const handleApplyCoupon = useCallback(async (e, overrideCode, targetScope = 'ORDER') => {
         if (e && e.preventDefault) e.preventDefault();
-        const code = (overrideCode || couponInput).trim().toUpperCase();
+        const isShipping = targetScope === 'SHIPPING';
+        const currentInput = isShipping ? shippingCouponInput : couponInput;
+        const code = (overrideCode || currentInput).trim().toUpperCase();
+        const setError = isShipping ? setShippingCouponError : setCouponError;
+        const setValidating = isShipping ? setIsValidatingShippingCoupon : setIsValidatingCoupon;
         if (!code) {
-            const message = 'Vui lòng nhập mã giảm giá.';
-            setCouponError(message);
+            const message = 'Vui lòng nhập mã khuyến mãi.';
+            setError(message);
             triggerToast(message, 'warning');
             return;
         }
-
         if (subtotal <= 0) {
             const message = 'Đơn hàng không có sản phẩm để áp dụng mã.';
-            setCouponError(message);
+            setError(message);
+            triggerToast(message, 'warning');
+            return;
+        }
+        if (isShipping && (isLoadingFee || shippingError || quotedShippingFee === null)) {
+            const message = 'Vui lòng chọn địa chỉ và chờ xác nhận phí ship trước khi áp dụng voucher.';
+            setError(message);
             triggerToast(message, 'warning');
             return;
         }
 
-        setIsValidatingCoupon(true);
+        setValidating(true);
         try {
             const res = await discountService.validatePromotion({
                 code,
-                subtotal
+                subtotal,
+                ...(quotedShippingFee !== null ? { shippingFee: quotedShippingFee } : {})
             });
-            setAppliedCoupon(res);
-            setAppliedDiscount(Number(res.discountAmount) || 0);
-            setCouponInput(code);
-            setCouponError('');
+            const responseScope = res.promotion_scope || res.discount?.promotion_scope || 'ORDER';
+            if (responseScope !== targetScope) {
+                throw new Error(isShipping
+                    ? 'Mã này giảm tiền hàng; hãy nhập mã vào mục voucher tiền hàng.'
+                    : 'Mã này hỗ trợ phí ship; hãy nhập mã vào mục voucher phí ship.');
+            }
+            if (isShipping) {
+                setAppliedShippingCoupon(res);
+                setAppliedShippingDiscount(Number(res.discountAmount) || 0);
+                setShippingCouponInput(code);
+            } else {
+                setAppliedCoupon(res);
+                setAppliedDiscount(Number(res.discountAmount) || 0);
+                setCouponInput(code);
+            }
+            setError('');
             triggerToast(res.message || `Áp dụng mã ${code} thành công: Giảm ${formatCurrency(res.discountAmount)}.`, 'success');
         } catch (err) {
-            const message = err.message || 'Mã giảm giá không hợp lệ hoặc đã hết hạn.';
-            setAppliedCoupon(null);
-            setAppliedDiscount(0);
-            setCouponError(message);
+            const message = err.message || 'Mã khuyến mãi không hợp lệ hoặc đã hết hạn.';
+            if (isShipping) {
+                setAppliedShippingCoupon(null);
+                setAppliedShippingDiscount(0);
+            } else {
+                setAppliedCoupon(null);
+                setAppliedDiscount(0);
+            }
+            setError(message);
             triggerToast(message, 'warning');
         } finally {
-            setIsValidatingCoupon(false);
+            setValidating(false);
         }
-    }, [couponInput, subtotal, triggerToast]);
+    }, [couponInput, shippingCouponInput, subtotal, isLoadingFee, shippingError, quotedShippingFee, triggerToast]);
 
-    const handleRemoveCoupon = useCallback(() => {
-        setAppliedCoupon(null);
-        setAppliedDiscount(0);
-        setCouponInput('');
-        setCouponError('');
-        triggerToast('Đã gỡ mã giảm giá.', 'info');
+    const handleRemoveCoupon = useCallback((scope = 'ORDER') => {
+        if (scope === 'SHIPPING') {
+            setAppliedShippingCoupon(null);
+            setAppliedShippingDiscount(0);
+            setShippingCouponInput('');
+            setShippingCouponError('');
+        } else {
+            setAppliedCoupon(null);
+            setAppliedDiscount(0);
+            setCouponInput('');
+            setCouponError('');
+        }
+        triggerToast('Đã gỡ mã khuyến mãi.', 'info');
     }, [triggerToast]);
+
 
     const handleChangeForm = useCallback((e) => {
         const { name, value } = e.target;
@@ -623,8 +679,6 @@ function CheckoutPage({
 
         setIsSubmitting(true);
 
-        const activeCouponCode = appliedCoupon?.discount?.code || (appliedCoupon ? couponInput.trim().toUpperCase() : undefined);
-
         const orderPayload = {
             receiverName: form.fullName.trim(),
             recipientName: form.fullName.trim(),
@@ -639,8 +693,8 @@ function CheckoutPage({
             expectedShippingFee: quotedShippingFee,
             note: form.note.trim() || undefined,
             paymentMethod,
-            discountId: appliedCoupon?.discount?.id,
-            couponCode: activeCouponCode,
+            productCouponCode: appliedCoupon?.discount?.code || (appliedCoupon ? couponInput.trim().toUpperCase() : undefined),
+            shippingCouponCode: appliedShippingCoupon?.discount?.code || (appliedShippingCoupon ? shippingCouponInput.trim().toUpperCase() : undefined),
             selectedBookIds: items.map((it) => it.bookId || it.book_id || it.id),
             items: items.map((it) => ({
                 bookId: it.bookId || it.book_id || it.id,
@@ -934,79 +988,74 @@ function CheckoutPage({
                                 })}
                             </div>
 
-                            {appliedCoupon ? (
-                                <div className="applied-coupon-card">
-                                    <div className="applied-coupon-info">
-                                        <span className="applied-coupon-badge">
-                                            <TagIcon size={13} />
-                                            <span>{appliedCoupon.discount?.code || couponInput}</span>
-                                        </span>
-                                        <span className="applied-coupon-text">
-                                            {appliedCoupon.discount?.discount_type === 'PERCENT'
-                                                ? `Giảm ${appliedCoupon.discount?.value}% (tối đa ${formatCurrency(appliedCoupon.discount?.maxDiscountValue)})`
-                                                : `Giảm ${formatCurrency(appliedCoupon.discount?.value)}`}
-                                        </span>
+                            <div className="checkout-promotion-section">
+                                <h4>Voucher giảm tiền hàng</h4>
+                                {appliedCoupon ? (
+                                    <div className="applied-coupon-card">
+                                        <div className="applied-coupon-info">
+                                            <span className="applied-coupon-badge"><TagIcon size={13} /><span>{appliedCoupon.discount?.code || couponInput}</span></span>
+                                            <span className="applied-coupon-text">-{formatCurrency(appliedDiscount)} tiền hàng</span>
+                                        </div>
+                                        <button type="button" className="remove-coupon-btn" onClick={() => handleRemoveCoupon('ORDER')} title="Hủy mã giảm tiền hàng">×</button>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="remove-coupon-btn"
-                                        onClick={handleRemoveCoupon}
-                                        title="Hủy áp dụng mã"
-                                    >
-                                        ×
-                                    </button>
-                                </div>
-                            ) : (
-                                <>
-                                    <form onSubmit={handleApplyCoupon} className="coupon-section">
-                                    <input
-                                        type="text"
-                                        placeholder="Nhập mã ưu đãi (ví dụ: GIAM10K)"
-                                        value={couponInput}
-                                        maxLength={30}
-                                        className="coupon-input"
-                                        onChange={(e) => {
-                                            setCouponInput(e.target.value.toUpperCase());
-                                            if (couponError) setCouponError('');
-                                        }}
-                                    />
-                                    <button
-                                        type="submit"
-                                        className="coupon-btn"
-                                        disabled={isValidatingCoupon || !couponInput.trim()}
-                                    >
-                                        {isValidatingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
-                                    </button>
-                                </form>
-                                {couponError && (
-                                    <div className="coupon-error" role="alert">{couponError}</div>
+                                ) : (
+                                    <>
+                                        <form onSubmit={(e) => handleApplyCoupon(e, undefined, 'ORDER')} className="coupon-section">
+                                            <input type="text" placeholder="Nhập mã giảm tiền hàng" value={couponInput} maxLength={50} className="coupon-input" onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); if (couponError) setCouponError(''); }} />
+                                            <button type="submit" className="coupon-btn" disabled={isValidatingCoupon || !couponInput.trim()}>{isValidatingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}</button>
+                                        </form>
+                                        {couponError && <div className="coupon-error" role="alert">{couponError}</div>}
+                                    </>
                                 )}
-                                </>
-                            )}
-
-                            {availableDiscounts.length > 0 && !appliedCoupon && (
-                                <div className="checkout-avail-promo-section">
-                                    <div className="checkout-avail-promo-title">Gợi ý mã dành cho bạn:</div>
-                                    <div className="checkout-avail-promo-list">
-                                        {availableDiscounts.map((promo) => {
-                                            const promoVal = promo.value ?? promo.discount_value ?? 0;
-                                            const promoType = promo.discount_type || 'PERCENT';
-                                            return (
-                                                <div
-                                                    key={promo.id}
-                                                    className="checkout-promo-chip"
-                                                    onClick={(e) => handleApplyCoupon(e, promo.code)}
-                                                >
+                                {!appliedCoupon && availableDiscounts.some((promo) => getPromotionScope(promo) === 'ORDER') && (
+                                    <div className="checkout-avail-promo-section">
+                                        <div className="checkout-avail-promo-title">Mã tiền hàng gợi ý:</div>
+                                        <div className="checkout-avail-promo-list">
+                                            {availableDiscounts.filter((promo) => getPromotionScope(promo) === 'ORDER').map((promo) => (
+                                                <button type="button" key={promo.id} className="checkout-promo-chip" onClick={(e) => handleApplyCoupon(e, promo.code, 'ORDER')}>
                                                     <span className="checkout-promo-chip-code">{promo.code}</span>
-                                                    <span className="checkout-promo-chip-desc">
-                                                        {promoType === 'PERCENT' ? `-${promoVal}%` : `-${formatCurrency(promoVal)}`}
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
+                                                    <span className="checkout-promo-chip-desc">{promo.discount_type === 'PERCENT' ? `-${promo.value}%` : `-${formatCurrency(promo.value)}`}</span>
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
-                            )}
+                                )}
+                            </div>
+
+                            <div className="checkout-promotion-section">
+                                <h4>Voucher hỗ trợ phí ship</h4>
+                                {appliedShippingCoupon ? (
+                                    <div className="applied-coupon-card">
+                                        <div className="applied-coupon-info">
+                                            <span className="applied-coupon-badge"><TagIcon size={13} /><span>{appliedShippingCoupon.discount?.code || shippingCouponInput}</span></span>
+                                            <span className="applied-coupon-text">-{formatCurrency(appliedShippingDiscount)} phí ship</span>
+                                        </div>
+                                        <button type="button" className="remove-coupon-btn" onClick={() => handleRemoveCoupon('SHIPPING')} title="Hủy voucher phí ship">×</button>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <form onSubmit={(e) => handleApplyCoupon(e, undefined, 'SHIPPING')} className="coupon-section">
+                                            <input type="text" placeholder="Chọn địa chỉ để áp dụng voucher ship" value={shippingCouponInput} maxLength={50} className="coupon-input" onChange={(e) => { setShippingCouponInput(e.target.value.toUpperCase()); if (shippingCouponError) setShippingCouponError(''); }} />
+                                            <button type="submit" className="coupon-btn" disabled={isValidatingShippingCoupon || !shippingCouponInput.trim() || isLoadingFee || quotedShippingFee === null}>{isValidatingShippingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}</button>
+                                        </form>
+                                        {shippingCouponError && <div className="coupon-error" role="alert">{shippingCouponError}</div>}
+                                    </>
+                                )}
+                                {!appliedShippingCoupon && availableDiscounts.some((promo) => getPromotionScope(promo) === 'SHIPPING') && (
+                                    <div className="checkout-avail-promo-section">
+                                        <div className="checkout-avail-promo-title">Mã ship gợi ý:</div>
+                                        <div className="checkout-avail-promo-list">
+                                            {availableDiscounts.filter((promo) => getPromotionScope(promo) === 'SHIPPING').map((promo) => (
+                                                <button type="button" key={promo.id} className="checkout-promo-chip" disabled={isLoadingFee || quotedShippingFee === null} onClick={(e) => handleApplyCoupon(e, promo.code, 'SHIPPING')}>
+                                                    <span className="checkout-promo-chip-code">{promo.code}</span>
+                                                    <span className="checkout-promo-chip-desc">-{formatCurrency(promo.value)}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
 
                             <div className="checkout-calc-list">
                                 <div className="checkout-calc-row">
@@ -1027,8 +1076,14 @@ function CheckoutPage({
                                 </div>
                                 {appliedDiscount > 0 && (
                                     <div className="checkout-calc-row discount-row">
-                                        <span>Giảm giá khuyến mãi:</span>
+                                        <span>Voucher tiền hàng ({appliedCoupon?.discount?.code || couponInput}):</span>
                                         <span className="checkout-calc-val">-{formatCurrency(appliedDiscount)}</span>
+                                    </div>
+                                )}
+                                {appliedShippingDiscount > 0 && (
+                                    <div className="checkout-calc-row discount-row">
+                                        <span>Voucher phí ship ({appliedShippingCoupon?.discount?.code || shippingCouponInput}):</span>
+                                        <span className="checkout-calc-val">-{formatCurrency(appliedShippingDiscount)}</span>
                                     </div>
                                 )}
                                 <div className="checkout-divider" />

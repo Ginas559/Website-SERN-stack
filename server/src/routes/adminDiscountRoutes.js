@@ -70,6 +70,11 @@ router.post(
             .withMessage("Mã khuyến mãi không được để trống.")
             .isLength({ max: 50 })
             .withMessage("Mã khuyến mãi không được vượt quá 50 ký tự."),
+        body("promotion_scope")
+            .optional()
+            .isIn(["ORDER", "SHIPPING"])
+            .withMessage("Phạm vi khuyến mãi phải là ORDER hoặc SHIPPING.")
+            .bail(),
         body("discount_type")
             .isIn(["PERCENT", "FIXED"])
             .withMessage("Loại khuyến mãi phải là PERCENT hoặc FIXED.")
@@ -143,6 +148,11 @@ router.put(
             .withMessage("Mã khuyến mãi không được để trống.")
             .isLength({ max: 50 })
             .withMessage("Mã khuyến mãi không được vượt quá 50 ký tự."),
+        body("promotion_scope")
+            .optional()
+            .isIn(["ORDER", "SHIPPING"])
+            .withMessage("Phạm vi khuyến mãi phải là ORDER hoặc SHIPPING.")
+            .bail(),
         body("discount_type")
             .optional()
             .isIn(["PERCENT", "FIXED"])
