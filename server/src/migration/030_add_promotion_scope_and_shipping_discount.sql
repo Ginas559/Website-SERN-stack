@@ -4,6 +4,7 @@ BEGIN
         ADD promotion_scope VARCHAR(20) NOT NULL
             CONSTRAINT DF_discounts_promotion_scope DEFAULT ('ORDER');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT 1 FROM sys.check_constraints
@@ -26,6 +27,7 @@ IF COL_LENGTH(N'dbo.orders', N'shipping_discount') IS NULL
 BEGIN
     ALTER TABLE dbo.orders ADD shipping_discount INT NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT 1 FROM sys.foreign_keys
@@ -35,5 +37,5 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE dbo.orders
         ADD CONSTRAINT FK_orders_shipping_discounts
-        FOREIGN KEY (shipping_discount) REFERENCES dbo.discounts(id) ON DELETE SET NULL;
+        FOREIGN KEY (shipping_discount) REFERENCES dbo.discounts(id);
 END;
