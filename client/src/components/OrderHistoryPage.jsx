@@ -4,9 +4,9 @@ import orderService from '../services/orderService'
 import reviewService, { getMyReviewedBookIds } from '../services/reviewService'
 import { fetchCart } from '../store/slices/cartSlice'
 import { invalidateBooks } from '../store/slices/bookSlice'
-import shippingService from '../services/shippingService'
 import { getPaymentMethodLabel } from '../utils/pricing'
 import { MaterialCommunityIcon } from './common/Icons'
+import GhnShipmentDetails from './GhnShipmentDetails'
 import './OrderHistory.css'
 
 function formatCurrency(amount) {
@@ -127,6 +127,9 @@ function OrderHistoryPage({
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [reviewedBookIds, setReviewedBookIds] = useState(new Set())
   const [expiredOrderIds, setExpiredOrderIds] = useState(new Set())
+  const [ghnTrackingByOrderId, setGhnTrackingByOrderId] = useState({})
+  const [ghnTrackingLoadingIds, setGhnTrackingLoadingIds] = useState(new Set())
+  const [ghnTrackingErrors, setGhnTrackingErrors] = useState({})
 
   const handleOrderExpired = useCallback((orderId) => {
     setExpiredOrderIds((prev) => new Set([...prev, orderId]))
@@ -224,6 +227,32 @@ function OrderHistoryPage({
   const [expandedTrackerIds, setExpandedTrackerIds] = useState(new Set())
   const [copiedGhnCode, setCopiedGhnCode] = useState(null)
 
+  const loadGhnTracking = useCallback(async (orderId, { force = false } = {}) => {
+    if (!orderId || (!force && (ghnTrackingByOrderId[orderId] || ghnTrackingLoadingIds.has(orderId)))) return
+
+    setGhnTrackingLoadingIds((prev) => new Set(prev).add(orderId))
+    setGhnTrackingErrors((prev) => ({ ...prev, [orderId]: '' }))
+    try {
+      const response = await orderService.getGhnTrackingDetails(orderId)
+      const tracking = response?.data || response
+      setGhnTrackingByOrderId((prev) => ({ ...prev, [orderId]: tracking }))
+      if (tracking?.status === 'delivered') {
+        setRefreshTrigger((prev) => prev + 1)
+      }
+    } catch (error) {
+      setGhnTrackingErrors((prev) => ({
+        ...prev,
+        [orderId]: error.message || 'Không thể tải thông tin vận đơn GHN.',
+      }))
+    } finally {
+      setGhnTrackingLoadingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(orderId)
+        return next
+      })
+    }
+  }, [ghnTrackingByOrderId, ghnTrackingLoadingIds])
+
   const toggleTracker = useCallback((order) => {
     const orderId = typeof order === 'object' && order ? order.id : order
     const shouldExpand = !expandedTrackerIds.has(orderId)
@@ -236,19 +265,13 @@ function OrderHistoryPage({
       }
       return next
     })
-    if (shouldExpand && typeof order === 'object' && Number(order?.status) === 2 && order.ghn_code && !order.ghn_code.startsWith('GHN_')) {
-      shippingService.trackOrder(order.ghn_code)
-        .then((res) => {
-          const trackingData = res?.data || res
-          if (trackingData?.status === 'delivered') {
-            setRefreshTrigger((p) => p + 1)
-          }
-        })
-        .catch((err) => {
-          showToast(err.message || 'Không thể tải trạng thái vận đơn GHN.', 'error')
-        })
+    if (shouldExpand && typeof order === 'object' && order) {
+      const ghnCode = order.ghn_code || order.ghn_info?.ghnCode
+      if (ghnCode && !String(ghnCode).startsWith('GHN_')) {
+        loadGhnTracking(order.id)
+      }
     }
-  }, [expandedTrackerIds, showToast])
+  }, [expandedTrackerIds, loadGhnTracking])
 
   const handleCopyGhnCode = useCallback((code) => {
     if (!code) return
@@ -534,7 +557,11 @@ function OrderHistoryPage({
                       {
                         key: 'delivered',
                         label: 'Đã nhận',
-                        sub: statusNum === 3 ? 'Giao thành công' : (ghnInfo.estimatedDelivery || '2 - 4 ngày làm việc'),
+                        sub: statusNum === 3
+                          ? 'Giao thành công'
+                          : (ghnTrackingByOrderId[order.id]?.expectedDeliveryTime
+                            ? 'Theo mốc thời gian GHN bên dưới'
+                            : (ghnInfo.estimatedDelivery || '2 - 4 ngày làm việc')),
                         done: statusNum === 3
                       }
                     ]
@@ -792,6 +819,15 @@ function OrderHistoryPage({
                               <span className="detail-value">Đồng kiểm khi nhận hàng, kiểm tra sách trước khi thanh toán</span>
                             </div>
                           </>
+                        )}
+                        {isGhn && ghnCode && !String(ghnCode).startsWith('GHN_') && (
+                          <GhnShipmentDetails
+                            data={ghnTrackingByOrderId[order.id]}
+                            loading={ghnTrackingLoadingIds.has(order.id)}
+                            error={ghnTrackingErrors[order.id]}
+                            onRefresh={() => loadGhnTracking(order.id, { force: true })}
+                            variant="customer"
+                          />
                         )}
                       </div>
                     )}

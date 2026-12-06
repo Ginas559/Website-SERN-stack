@@ -1,10 +1,30 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminOrderTable from '../components/AdminOrderTable'
+import orderService from '../services/orderService'
 
+vi.mock('../services/orderService', () => ({
+  default: {
+    getAdminGhnTrackingDetails: vi.fn(async () => ({
+      data: {
+        status: 'ready_to_pick',
+        statusLabel: 'Chờ lấy hàng',
+        expectedDeliveryTime: '2026-11-23T16:59:59Z',
+        weightGrams: 600,
+        lengthCm: 20,
+        widthCm: 15,
+        heightCm: 10,
+        codAmount: 171000,
+        shippingFee: 49500,
+        items: [{ name: 'Chủ Nghĩa Khắc Kỷ', quantity: 1 }],
+      },
+    })),
+  },
+}))
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
 })
 
 function renderOrderDetail(order) {
@@ -62,6 +82,16 @@ describe('Admin order detail voucher breakdown', () => {
     expect(screen.getByText('Voucher phí ship (FREESHIP):')).toBeInTheDocument()
     expect(screen.getByText('-25.000 đ')).toBeInTheDocument()
     expect(screen.queryByText('Voucher giảm giá (BOOKWEB10):')).not.toBeInTheDocument()
+  })
+
+  it('loads GHN delivery and parcel details when Admin opens a GHN order', async () => {
+    await openOrderDetail({ ...orderBase, ghn_code: 'LYC67C' })
+
+    expect(orderService.getAdminGhnTrackingDetails).toHaveBeenCalledWith(orderBase.id)
+    expect(await screen.findByText('Dự kiến giao')).toBeInTheDocument()
+    expect(screen.getByText('Chờ lấy hàng')).toBeInTheDocument()
+    expect(screen.getByText('GHN thu hộ (COD)')).toBeInTheDocument()
+    expect(screen.getByText('600 g')).toBeInTheDocument()
   })
 
   it('keeps the combined voucher line for older orders without split amounts', async () => {

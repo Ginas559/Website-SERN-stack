@@ -17,6 +17,8 @@ const orderService = {
     }),
   reorder: (orderId) => axiosClient.post(`/orders/${orderId}/reorder`),
   getAdminOrders: (params = {}) => axiosClient.get('/orders/admin', { params }),
+  getGhnTrackingDetails: (orderId) => axiosClient.get(`/orders/${orderId}/ghn-tracking`),
+  getAdminGhnTrackingDetails: (orderId) => axiosClient.get(`/orders/admin/${orderId}/ghn-tracking`),
   updateOrderStatus: (orderId, data) => axiosClient.patch(`/orders/${orderId}/status`, data),
   assignOrderToShipper: (orderId, data) => axiosClient.post(`/orders/admin/${orderId}/assignment`, data),
 }
