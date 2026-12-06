@@ -89,6 +89,27 @@ describe('Client Unit: cartSlice', () => {
     expect(localStorage.getItem('guestCart')).toBeNull()
   })
 
+  it('TC-FE-SLICE-04A: giu lai cac san pham guest cart dong bo that bai', async () => {
+    localStorage.clear()
+    const guestItems = [
+      { bookId: 1, quantity: 2 },
+      { bookId: 2, quantity: 1 },
+    ]
+    localStorage.setItem('guestCart', JSON.stringify(guestItems))
+    vi.spyOn(cartService, 'addItem').mockImplementation(async (bookId) => {
+      if (bookId === 2) throw new Error('H?t t?n kho')
+      return {}
+    })
+    vi.spyOn(cartService, 'getCart').mockResolvedValue({ items: [{ bookId: 1, quantity: 2 }], total: 100000, totalQuantity: 2 })
+
+    const action = await syncGuestCart()(vi.fn(), () => ({}), undefined)
+    const state = cartReducer(undefined, action)
+
+    expect(JSON.parse(localStorage.getItem('guestCart'))).toEqual([{ bookId: 2, quantity: 1 }])
+    expect(action.payload.guestSyncWarning).toContain('1 s?n ph?m')
+    expect(state.syncWarning).toBe(action.payload.guestSyncWarning)
+  })
+
   it('TC-FE-SLICE-05: xu ly pending va rejected cho fetchCart, updateCartItem, removeFromCart, clearCart', async () => {
     const dispatch = vi.fn()
     const pendingState = cartReducer(undefined, { type: fetchCart.pending.type })
