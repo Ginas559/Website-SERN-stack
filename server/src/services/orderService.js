@@ -11,6 +11,7 @@ const discountModel = require("../models/discountModel");
 const userModel = require("../models/userModel");
 const ghnService = require("./ghnService");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
+const { normalizeGhnTracking } = require("../utils/ghnTracking");
 const AppError = require("../utils/AppError");
 const {
     SUPPORTED_PAYMENT_METHODS,
@@ -725,6 +726,42 @@ async function getOrderDetails(orderId, userId, { actorRole = null } = {}) {
     return parsedOrder;
 }
 
+async function getGhnTrackingDetails(orderId, userId, { actorRole = null } = {}) {
+    const adminActor = actorRole === "Admin";
+    if (!orderId) {
+        throw new AppError("Mã đơn hàng không hợp lệ.", 400);
+    }
+
+    const order = await orderModel.findById(orderId, { includeItems: false });
+    if (!order) {
+        throw new AppError("Không tìm thấy đơn hàng.", 404);
+    }
+    if (!adminActor && order.user_id !== userId) {
+        throw new AppError("Bạn không có quyền xem thông tin vận đơn này.", 403);
+    }
+
+    let ghnInfo = order.ghn_info;
+    if (typeof ghnInfo === "string") {
+        try {
+            ghnInfo = JSON.parse(ghnInfo);
+        } catch {
+            ghnInfo = {};
+        }
+    }
+    const orderCode = order.ghn_code || ghnInfo?.ghnCode || null;
+    if (!orderCode || String(orderCode).startsWith("GHN_")) {
+        throw new AppError("Đơn hàng chưa có mã vận đơn GHN để tra cứu.", 404);
+    }
+
+    const detail = await ghnService.getShippingOrderDetail(orderCode);
+    const tracking = normalizeGhnTracking(detail, order.ghn_response, orderCode);
+    if (!adminActor) {
+        delete tracking.codAmount;
+        delete tracking.shippingFee;
+    }
+    return tracking;
+}
+
 async function getAllOrdersForAdmin(filters = {}) {
     const safePage = Math.max(1, Number(filters.page) || 1);
     const safeLimit = Math.max(1, Math.min(100, Number(filters.limit) || 10));
@@ -1110,6 +1147,7 @@ module.exports = {
     updateOrderStatus,
     getUserOrders,
     getOrderDetails,
+    getGhnTrackingDetails,
     getAllOrdersForAdmin,
     reorder,
     dispatchGhnForPaidOrder,

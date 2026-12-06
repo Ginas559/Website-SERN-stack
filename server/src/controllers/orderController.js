@@ -34,6 +34,23 @@ async function cancelOrder(req, res, next) {
     }
 }
 
+async function getGhnTrackingDetails(req, res, next) {
+    try {
+        const result = await orderService.getGhnTrackingDetails(req.params.id, req.user.id, {
+            actorRole: req.user.role
+        });
+        if (result.status === "delivered") {
+            await orderService.syncGhnDelivered(result.orderCode);
+        }
+        return res.status(200).json({
+            status: "success",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function updateStatus(req, res, next) {
     try {
         const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
@@ -187,6 +204,7 @@ async function getShippingRule(req, res, next) {
 module.exports = {
     createOrder,
     cancelOrder,
+    getGhnTrackingDetails,
     updateStatus,
     getUserOrders,
     getOrderDetails,
