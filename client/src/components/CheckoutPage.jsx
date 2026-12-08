@@ -3,6 +3,7 @@ import orderService from '../services/orderService';
 import discountService from '../services/discountService';
 import userService from '../services/userService';
 import shippingService from '../services/shippingService';
+import branchService from '../services/branchService';
 import {
     getSavedShippingLocation,
     setSavedShippingLocation,
@@ -71,6 +72,10 @@ function CheckoutPage({
     const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
     const [isValidatingShippingCoupon, setIsValidatingShippingCoupon] = useState(false);
     const [availableDiscounts, setAvailableDiscounts] = useState([]);
+    const [branches, setBranches] = useState([]);
+    const [selectedBranchId, setSelectedBranchId] = useState('');
+    const [isLoadingBranches, setIsLoadingBranches] = useState(true);
+    const [branchLoadError, setBranchLoadError] = useState('');
     const [toast, setToast] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successOrder, setSuccessOrder] = useState(null);
@@ -115,6 +120,30 @@ function CheckoutPage({
             setToast(null);
             toastTimerRef.current = null;
         }, 3200);
+    }, []);
+
+    useEffect(() => {
+        let isCurrent = true;
+        branchService.getPublicBranches()
+            .then((response) => {
+                if (!isCurrent) return;
+                const payload = response?.data ?? response;
+                const list = Array.isArray(payload) ? payload : payload?.data;
+                const activeBranches = Array.isArray(list)
+                    ? list.filter((branch) => Number(branch.is_active) === 1 && Number(branch.isDelete) !== 1)
+                    : [];
+                setBranches(activeBranches);
+                setBranchLoadError(activeBranches.length ? '' : 'Hiện không có chi nhánh đang hoạt động để nhận đơn hàng.');
+            })
+            .catch(() => {
+                if (!isCurrent) return;
+                setBranches([]);
+                setBranchLoadError('Không thể tải danh sách chi nhánh. Vui lòng thử tải lại trang.');
+            })
+            .finally(() => {
+                if (isCurrent) setIsLoadingBranches(false);
+            });
+        return () => { isCurrent = false; };
     }, []);
 
     useEffect(() => {
@@ -623,6 +652,12 @@ function CheckoutPage({
             return;
         }
 
+        const selectedBranch = branches.find((branch) => Number(branch.id) === Number(selectedBranchId));
+        if (isLoadingBranches || !selectedBranch) {
+            triggerToast(branchLoadError || 'Vui lòng chọn chi nhánh đang hoạt động để xử lý đơn hàng.', 'warning');
+            return;
+        }
+
         if (!form.fullName.trim()) {
             triggerToast('Vui lòng nhập họ tên người nhận.', 'warning');
             return;
@@ -680,6 +715,7 @@ function CheckoutPage({
         setIsSubmitting(true);
 
         const orderPayload = {
+            branchId: Number(selectedBranchId),
             receiverName: form.fullName.trim(),
             recipientName: form.fullName.trim(),
             fullName: form.fullName.trim(),
@@ -738,7 +774,9 @@ function CheckoutPage({
                 ghnCode: created.ghnCode || created.ghn_code || null
             });
         } catch (err) {
-            if (err.status === 409) {
+            if (err.response?.data?.code === 'BRANCH_NOT_AVAILABLE') {
+                triggerToast(err.message || 'Chi nhánh đã ngừng hoạt động. Vui lòng chọn lại chi nhánh.', 'warning');
+            } else if (err.status === 409) {
                 setShippingDetail(null);
                 setIsLoadingFee(true);
                 setShippingRefreshKey((current) => current + 1);
@@ -884,8 +922,32 @@ function CheckoutPage({
 
                             <div className="checkout-section-card" style={{ marginTop: '24px' }}>
                                 <h2 className="checkout-section-title">
+                                    <MapPinIcon size={18} style={{ color: '#0088a9' }} />
+                                    <span>2. Chi nhánh xử lý đơn hàng</span>
+                                </h2>
+                                <div className="checkout-form-group">
+                                    <label className="checkout-label" htmlFor="checkout-branch">Chi nhánh <span className="required">*</span></label>
+                                    <select
+                                        id="checkout-branch"
+                                        className="checkout-select"
+                                        value={selectedBranchId}
+                                        onChange={(event) => setSelectedBranchId(event.target.value)}
+                                        disabled={isLoadingBranches || branches.length === 0 || isSubmitting}
+                                        required
+                                    >
+                                        <option value="">{isLoadingBranches ? 'Đang tải chi nhánh...' : '-- Chọn chi nhánh --'}</option>
+                                        {branches.map((branch) => (
+                                            <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+                                        ))}
+                                    </select>
+                                    {branchLoadError && <p className="checkout-field-error" role="alert">{branchLoadError}</p>}
+                                </div>
+                            </div>
+
+                            <div className="checkout-section-card" style={{ marginTop: '24px' }}>
+                                <h2 className="checkout-section-title">
                                     <TruckIcon size={18} style={{ color: '#0088a9' }} />
-                                    <span>2. Phương thức vận chuyển</span>
+                                    <span>3. Phương thức vận chuyển</span>
                                 </h2>
                                 <div className="shipping-option-box">
                                     <div className="shipping-option-info">
@@ -917,7 +979,7 @@ function CheckoutPage({
                             <div className="checkout-section-card" style={{ marginTop: '24px' }}>
                                 <h2 className="checkout-section-title">
                                     <CreditCardIcon size={18} style={{ color: '#0088a9' }} />
-                                    <span>3. Phương thức thanh toán</span>
+                                    <span>4. Phương thức thanh toán</span>
                                 </h2>
                                 <div className="payment-options-list">
                                     <label className={`payment-option-label ${paymentMethod === 'COD' ? 'selected' : ''}`}>
@@ -1098,7 +1160,7 @@ function CheckoutPage({
                             <button
                                 type="button"
                                 className="checkout-submit-btn"
-                                disabled={isSubmitting || isLoadingFee || Boolean(shippingError)}
+                                disabled={isSubmitting || isLoadingFee || Boolean(shippingError) || isLoadingBranches || branches.length === 0}
                                 onClick={handlePlaceOrder}
                             >
                                 {isSubmitting ? 'Đang xử lý đơn...' : isLoadingFee ? 'Đang tính cước...' : 'Xác nhận đặt hàng'}

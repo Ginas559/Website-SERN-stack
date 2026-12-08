@@ -29,8 +29,8 @@ describe("Integration: authMiddleware + jwt + rateLimitMiddleware", () => {
     it("TC-INT-AUTH-01: protect + jwt xac thuc token hop le va chan token thieu/bi khoa", async () => {
         const token = jwtUtils.generateAccessToken({ id: "u-1", email: "a@b.com", role: "Customer" });
         stubs.stub(userModel, "findStatusById", async (id) => {
-            if (id === "u-1") return { id: "u-1", role: "Admin", isDelete: 0, isVerified: 1 };
-            if (id === "u-blocked") return { id: "u-blocked", role: "Customer", isDelete: 1, blockReason: "Spam" };
+            if (id === "u-1") return { id: "u-1", role: "Admin", isDelete: false, isVerified: true };
+            if (id === "u-blocked") return { id: "u-blocked", role: "Customer", isDelete: true, blockReason: "Spam" };
             return null;
         });
 

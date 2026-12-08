@@ -2,11 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CheckoutPage from '../components/CheckoutPage'
+import orderService from '../services/orderService'
+import branchService from '../services/branchService'
 import discountService from '../services/discountService'
 import shippingService from '../services/shippingService'
 
 vi.mock('../services/orderService', () => ({
   default: { createOrder: vi.fn(), getShippingRule: vi.fn().mockResolvedValue({ standardFee: 25000, freeThreshold: 250000 }) },
+}))
+vi.mock('../services/branchService', () => ({
+  default: { getPublicBranches: vi.fn().mockResolvedValue({ data: [] }) },
 }))
 vi.mock('../services/discountService', () => ({
   default: {
@@ -15,7 +20,7 @@ vi.mock('../services/discountService', () => ({
   },
 }))
 vi.mock('../services/userService', () => ({
-  default: { getProfile: vi.fn(), updateProfile: vi.fn() },
+  default: { getProfile: vi.fn().mockResolvedValue({}), updateProfile: vi.fn() },
 }))
 vi.mock('../services/shippingService', () => ({
   default: {
@@ -84,5 +89,43 @@ describe('Checkout shipping promotions', () => {
     await user.type(screen.getByPlaceholderText('Chọn địa chỉ để áp dụng voucher ship'), 'SHIP15')
     expect(screen.getAllByRole('button', { name: 'Áp dụng' })[1]).toBeDisabled()
     expect(discountService.validatePromotion).not.toHaveBeenCalled()
+  })
+
+  it('requires an explicit branch choice and submits the selected branchId', async () => {
+    const user = userEvent.setup()
+    const branch = { id: 17, name: 'Chi nhánh thử', code: 'CN17', is_active: 1, isDelete: 0, is_default: 1 }
+    localStorage.setItem('accessToken', 'test-token')
+    localStorage.setItem('savedShippingLocation', JSON.stringify({
+      address: '1 Vo Van Ngan, Thu Duc, Ho Chi Minh',
+      streetAddress: '1 Vo Van Ngan',
+      provinceId: 202,
+      districtId: 1451,
+      wardCode: '20901',
+    }))
+    branchService.getPublicBranches.mockResolvedValue({ data: [branch] })
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    shippingService.getProvinces.mockResolvedValue({ data: [{ provinceId: 202, provinceName: 'TP. Hồ Chí Minh' }] })
+    shippingService.calculateFee.mockResolvedValue({
+      data: { shippingFee: 20000, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
+    })
+    orderService.createOrder.mockResolvedValue({ id: 'order-1', total: 120000 })
+
+    render(<CheckoutPage
+      checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]}
+      currentUser={{ fullName: 'Nguyen Van A', phoneNumber: '0901234567' }}
+    />)
+
+    const branchSelect = await screen.findByLabelText('Chi nhánh *')
+    expect(branchSelect).toHaveValue('')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeEnabled())
+
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
+    expect(await screen.findByText('Vui lòng chọn chi nhánh đang hoạt động để xử lý đơn hàng.')).toBeInTheDocument()
+    expect(orderService.createOrder).not.toHaveBeenCalled()
+
+    await user.selectOptions(branchSelect, '17')
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
+    await waitFor(() => expect(orderService.createOrder).toHaveBeenCalledTimes(1))
+    expect(orderService.createOrder.mock.calls[0][0].branchId).toBe(17)
   })
 })

@@ -11,6 +11,7 @@ const discountModel = require("../models/discountModel");
 const userModel = require("../models/userModel");
 const ghnService = require("./ghnService");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
+const branchModel = require("../models/branchModel");
 const AppError = require("../utils/AppError");
 const {
     SUPPORTED_PAYMENT_METHODS,
@@ -60,6 +61,23 @@ function validateAddress(address) {
     return trimmed;
 }
 
+function parseBranchId(value) {
+    const branchId = Number(value);
+    if (!Number.isInteger(branchId) || branchId <= 0 || branchId > 2147483647) {
+        throw new AppError("Vui lòng chọn chi nhánh đang hoạt động để xử lý đơn hàng.", 400, undefined, {
+            code: "BRANCH_NOT_AVAILABLE"
+        });
+    }
+    return branchId;
+}
+
+function assertActiveBranch(branch) {
+    if (!branch || Number(branch.is_active) !== 1) {
+        throw new AppError("Chi nhánh đã ngừng hoạt động hoặc không tồn tại. Vui lòng chọn lại.", 409, undefined, {
+            code: "BRANCH_NOT_AVAILABLE"
+        });
+    }
+}
 
 async function createOrderFromCart(userId, orderPayload = {}) {
     if (!userId) {
@@ -69,6 +87,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
     const receiverName = validateReceiverName(orderPayload.receiverName || orderPayload.fullName || orderPayload.recipientName || orderPayload.recipient_name || orderPayload.customerName);
     const phone = validatePhoneNumber(orderPayload.phone || orderPayload.phoneNumber || orderPayload.recipientPhone || orderPayload.recipient_phone);
     const address = validateAddress(orderPayload.address || orderPayload.shippingAddress || orderPayload.shipping_address);
+    const branchId = parseBranchId(orderPayload.branchId);
+    const branchSnapshot = await branchModel.findById(branchId, { includeDeleted: false });
+    assertActiveBranch(branchSnapshot);
     const note = orderPayload.note && typeof orderPayload.note === "string" ? orderPayload.note.trim().slice(0, 500) : null;
     const rawPaymentMethod = orderPayload.paymentMethod === undefined || orderPayload.paymentMethod === null || orderPayload.paymentMethod === ""
         ? "COD"
@@ -314,9 +335,13 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         transaction = new sql.Transaction(pool);
         await transaction.begin();
 
+        const lockedBranch = await branchModel.findByIdForUpdate(branchId, transaction);
+        assertActiveBranch(lockedBranch);
+
         const createdOrder = await orderModel.create({
             id: orderId,
             userId,
+            branchId,
             total: finalTotal,
             totalQuantity,
             status: 0,
@@ -413,22 +438,24 @@ async function createOrderFromCart(userId, orderPayload = {}) {
     }
 }
 
-async function cancelOrder(orderId, userId, { reason = null, actorRole = null, currentStatus = null } = {}) {
+async function cancelOrder(orderId, userId, { reason = null, actorRole = null, currentStatus = null, employeeId = null } = {}) {
     const adminActor = actorRole === "Admin";
+    const employeeActor = actorRole === "Employee";
+    if (employeeActor && !employeeId) throw new AppError("Nhân viên không hợp lệ.", 401);
     if (!orderId) {
         throw new AppError("Mã đơn hàng không hợp lệ.", 400);
     }
 
-    const order = await orderModel.findById(orderId, { includeItems: true });
+    const order = await orderModel.findById(orderId, { includeItems: true, employeeId: employeeActor ? employeeId : null });
     if (!order) {
         throw new AppError("Không tìm thấy đơn hàng.", 404);
     }
 
-    if (!adminActor && order.user_id !== userId) {
+    if (!adminActor && !employeeActor && order.user_id !== userId) {
         throw new AppError("Bạn không có quyền hủy đơn hàng này.", 403);
     }
 
-    if (!adminActor && order.payment_method === "VNPAY" && Number(order.status) >= 1) {
+    if (!adminActor && !employeeActor && order.payment_method === "VNPAY" && Number(order.status) >= 1) {
         throw new AppError("Đơn hàng đã được thanh toán qua VNPAY. Quý khách vui lòng liên hệ bộ phận Chăm sóc khách hàng để được hỗ trợ đối soát và hoàn tiền.", 400);
     }
 
@@ -444,7 +471,7 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
         throw new AppError("Đơn hàng đã được giao thành công, không thể hủy.", 400);
     }
 
-    if (order.status === 2 && !adminActor) {
+    if (order.status === 2 && !adminActor && !employeeActor) {
         throw new AppError("Đơn hàng đang trên đường giao, khách hàng không thể tự hủy.", 400);
     }
 
@@ -456,14 +483,14 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
         const expectedCancelStatus = currentStatus !== null && currentStatus !== undefined ? Number(currentStatus) : order.status;
         const assignmentCancelResult = await orderAssignmentModel.cancelActiveByOrderId(
             orderId,
-            reason || (adminActor ? "Quản trị viên hủy đơn hàng" : "Khách hàng hủy đơn hàng"),
+            reason || (adminActor ? "Quản trị viên hủy đơn hàng" : employeeActor ? "Nhân viên chi nhánh hủy đơn hàng" : "Khách hàng hủy đơn hàng"),
             transaction
         );
         if (assignmentCancelResult?.blocked) {
             throw new AppError("Đơn hàng đã được shipper nhận và đang giao, không thể hủy.", 409);
         }
 
-        const updatedOrder = await orderModel.updateStatus(orderId, 4, expectedCancelStatus, transaction);
+        const updatedOrder = await orderModel.updateStatus(orderId, 4, expectedCancelStatus, transaction, employeeActor ? employeeId : null);
 
         let ghnInfoObj = {};
         try {
@@ -472,9 +499,9 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
             ghnInfoObj = {};
         }
 
-        ghnInfoObj.cancelReason = reason || (adminActor ? "Quản trị viên hủy đơn hàng" : "Khách hàng yêu cầu hủy đơn");
+        ghnInfoObj.cancelReason = reason || (adminActor ? "Quản trị viên hủy đơn hàng" : employeeActor ? "Nhân viên chi nhánh hủy đơn hàng" : "Khách hàng yêu cầu hủy đơn");
         ghnInfoObj.cancelledAt = new Date().toISOString();
-        ghnInfoObj.cancelledBy = adminActor ? "ADMIN" : "CUSTOMER";
+        ghnInfoObj.cancelledBy = adminActor ? "ADMIN" : employeeActor ? "EMPLOYEE" : "CUSTOMER";
 
         const updateInfoReq = new sql.Request(transaction);
         await updateInfoReq
@@ -523,7 +550,7 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
     }
 }
 
-async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, note = null } = {}) {
+async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, note = null, actorRole = null, actorId = null } = {}) {
     if (!orderId) {
         throw new AppError("Mã đơn hàng không hợp lệ.", 400);
     }
@@ -533,7 +560,9 @@ async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, no
         throw new AppError("Mã trạng thái đơn hàng không hợp lệ (0: Chờ xử lý, 1: Đã xác nhận, 2: Đang giao, 3: Đã giao, 4: Đã hủy).", 400);
     }
 
-    const order = await orderModel.findById(orderId, { includeItems: true });
+    const employeeActor = actorRole === "Employee";
+    if (employeeActor && !actorId) throw new AppError("Nhân viên không hợp lệ.", 401);
+    const order = await orderModel.findById(orderId, { includeItems: true, employeeId: employeeActor ? actorId : null });
     if (!order) {
         throw new AppError("Không tìm thấy đơn hàng.", 404);
     }
@@ -547,7 +576,12 @@ async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, no
     }
 
     if (safeNext === 4) {
-        return await cancelOrder(orderId, null, { actorRole: "Admin", reason: note, currentStatus });
+        return await cancelOrder(orderId, null, {
+            actorRole: employeeActor ? "Employee" : "Admin",
+            employeeId: employeeActor ? actorId : null,
+            reason: note,
+            currentStatus
+        });
     }
 
     if (order.status === 4) {
@@ -589,7 +623,13 @@ async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, no
             }
         }
 
-        const updated = await orderModel.updateStatus(orderId, safeNext, currentStatus !== null ? Number(currentStatus) : order.status, transaction);
+        const updated = await orderModel.updateStatus(
+            orderId,
+            safeNext,
+            currentStatus !== null ? Number(currentStatus) : order.status,
+            transaction,
+            employeeActor ? actorId : null
+        );
 
         let ghnInfoObj = {};
         try {
@@ -727,23 +767,54 @@ async function getUserOrders(userId, { page = 1, limit = 10, status = null } = {
     };
 }
 
+async function getEmployeeOrders(employeeId, { page = 1, limit = 10, status = null } = {}) {
+    if (!employeeId) throw new AppError("Nhân viên không hợp lệ.", 401);
+    const employee = await userModel.findStaffScope(employeeId, "Employee");
+    if (!employee) throw new AppError("Tài khoản Employee chưa được xác minh hoặc chi nhánh không hoạt động.", 403);
+
+    const parsedStatus = status === null || status === undefined || status === "" ? null : Number(status);
+    if (parsedStatus !== null && ![0, 1, 2, 3, 4].includes(parsedStatus)) {
+        throw new AppError("Mã trạng thái đơn hàng không hợp lệ.", 400);
+    }
+    const result = await orderModel.findForEmployee(employeeId, Number(employee.branch_id), {
+        page: Math.max(1, Number(page) || 1),
+        limit: Math.max(1, Math.min(100, Number(limit) || 10)),
+        status: parsedStatus
+    });
+    const allItems = await orderItemModel.findByOrderIds(result.orders.map((order) => order.id));
+    const itemsByOrderId = new Map();
+    for (const item of allItems) {
+        if (!itemsByOrderId.has(item.order_id)) itemsByOrderId.set(item.order_id, []);
+        itemsByOrderId.get(item.order_id).push(item);
+    }
+    return {
+        ...result,
+        orders: result.orders.map((order) => ({
+            ...parseOrderJsonFields(order),
+            items: itemsByOrderId.get(order.id) || []
+        }))
+    };
+}
+
 async function getOrderDetails(orderId, userId, { actorRole = null } = {}) {
     const adminActor = actorRole === "Admin";
+    const employeeActor = actorRole === "Employee";
+    if (employeeActor && !userId) throw new AppError("Nhân viên không hợp lệ.", 401);
     if (!orderId) {
         throw new AppError("Mã đơn hàng không hợp lệ.", 400);
     }
 
-    const order = await orderModel.findById(orderId, { includeItems: true });
+    const order = await orderModel.findById(orderId, { includeItems: true, employeeId: employeeActor ? userId : null });
     if (!order) {
         throw new AppError("Không tìm thấy đơn hàng.", 404);
     }
 
-    if (!adminActor && order.user_id !== userId) {
+    if (!adminActor && !employeeActor && order.user_id !== userId) {
         throw new AppError("Bạn không có quyền truy cập thông tin đơn hàng này.", 403);
     }
 
     const parsedOrder = parseOrderJsonFields(order);
-    if (!adminActor) {
+    if (!adminActor && !employeeActor) {
         parsedOrder.assignment_shipper_name = null;
         parsedOrder.assignment_rejection_reason = null;
         parsedOrder.assignment_cancellation_reason = null;
@@ -1135,6 +1206,7 @@ module.exports = {
     cancelOrder,
     updateOrderStatus,
     getUserOrders,
+    getEmployeeOrders,
     getOrderDetails,
     getAllOrdersForAdmin,
     reorder,

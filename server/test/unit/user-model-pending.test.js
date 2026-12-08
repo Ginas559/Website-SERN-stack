@@ -35,6 +35,15 @@ describe("Unit: pending user model writes", () => {
             }
             async query(query) {
                 queries.push({ query, inputs: this.inputs });
+                if (query.includes("FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)")) {
+                    return { recordset: [{ id: this.inputs.branchId, is_active: 1 }] };
+                }
+                if (query.includes("SELECT TOP 1 role, branch_id, isVerified, isDelete")) {
+                    return { recordset: [{ role: "Employee", branch_id: 12, isVerified: false, isDelete: false }] };
+                }
+                if (query.includes("SELECT TOP 1 role, branch_id")) {
+                    return { recordset: [{ role: "Employee", branch_id: 12 }] };
+                }
                 if (failOtpInsert && query.includes("INSERT INTO dbo.EmailVerificationOtps")) {
                     throw new Error("OTP insert failed");
                 }
@@ -135,7 +144,8 @@ describe("Unit: pending user model writes", () => {
                 otpHash: Buffer.alloc(32, 9),
                 expiresAt: new Date(Date.now() + 60_000),
                 role: "Manager",
-                cccd: "112345678901"
+                cccd: "112345678901",
+                branchId: 12
             }), /OTP insert failed/);
             assert.equal(transactionState.committed, false);
             assert.equal(transactionState.rolledBack, true);

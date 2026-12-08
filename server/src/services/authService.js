@@ -7,6 +7,7 @@ const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = requir
 const { refreshTokenExpiresIn, refreshTokenSecret, resetTokenExpiresMinutes, authRateLimits } = require("../config/config");
 const emailService = require("./emailService");
 const branchService = require("./branchService");
+const auditLogService = require("./auditLogService");
 const { generateEmailOtp, hashEmailOtp, matchesEmailOtp } = require("../utils/emailOtp");
 
 const EMAIL_OTP_LIFETIME_MS = 60 * 60 * 1000;
@@ -176,7 +177,7 @@ async function register({ username, fullName, email, phone, address, password })
     };
 }
 
-async function createStaffAccount({ fullName, email, phone, address, cccd, password, role, branchId }) {
+async function createStaffAccount({ fullName, email, phone, address, cccd, password, role, branchId }, auditRequest = null) {
     if (!STAFF_ROLES.has(role)) {
         throw new AppError("Chỉ được tạo tài khoản Shipper, Manager hoặc Employee.", 400);
     }
@@ -190,7 +191,12 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
         throw new AppError("Vui lòng nhập đầy đủ thông tin tài khoản.", 400);
     }
 
-    await branchService.getPublicBranchById(branchId);
+    const branch = role === "Manager"
+        ? await branchService.adminGetBranchById(branchId)
+        : await branchService.getPublicBranchById(branchId);
+    if (role !== "Manager" && Number(branch.is_active) !== 1) {
+        throw new AppError("Employee/Shipper chỉ được gán vào chi nhánh đang hoạt động.", 409);
+    }
 
     fullName = fullName.trim();
     email = normalizeEmail(email);
@@ -225,7 +231,14 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
             expiresAt,
             role,
             cccd,
-            branchId
+            branchId,
+            onCreated: auditRequest ? (createdStaff, transaction) => auditLogService.record(auditRequest, {
+                action: "CREATE_STAFF",
+                entityType: "USER",
+                entityId: createdStaff.id,
+                beforeData: null,
+                afterData: { id: createdStaff.id, role, branchId, isVerified: false }
+            }, transaction) : null
         });
     } catch (error) {
         if (error.number === 2601 || error.number === 2627) {

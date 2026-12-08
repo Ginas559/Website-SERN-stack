@@ -23,6 +23,7 @@ import AdminShippingPolicyCard from './AdminShippingPolicyCard'
 import AdminPromotionModal from './AdminPromotionModal'
 import AdminUserTable from './AdminUserTable'
 import AdminStaffAccountModal from './AdminStaffAccountModal'
+import AdminStaffAssignmentModal from './AdminStaffAssignmentModal'
 import AdminUserBlockModal from './AdminUserBlockModal'
 import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
@@ -41,6 +42,7 @@ import {
 import orderService from '../services/orderService'
 import discountService from '../services/discountService'
 import userService from '../services/userService'
+import branchService from '../services/branchService'
 import reviewService from '../services/reviewService'
 import './AdminDashboard.css'
 
@@ -101,6 +103,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userSearch, setUserSearch] = useState('')
   const [userStatusFilter, setUserStatusFilter] = useState('all')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
+  const [userBranchFilter, setUserBranchFilter] = useState('all')
+  const [adminBranches, setAdminBranches] = useState([])
+  const [staffManageTarget, setStaffManageTarget] = useState(null)
   const [userVipFilter, setUserVipFilter] = useState('all')
   const [usersLoading, setUsersLoading] = useState(true)
   const [userRefreshTrigger, setUserRefreshTrigger] = useState(0)
@@ -154,6 +159,18 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       clearTimeout(toastTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    let isCurrent = true
+    branchService.getAdminBranches()
+      .then((response) => {
+        if (isCurrent) setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+      })
+      .catch((error) => {
+        if (isCurrent) showToast(error.message || 'Không thể tải danh sách chi nhánh.', 'error')
+      })
+    return () => { isCurrent = false }
+  }, [showToast])
 
   const fetchBooksData = useCallback((customQuery = null) => {
     const query = customQuery || {
@@ -271,7 +288,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       limit: 10,
       ...(userSearch.trim() ? { search: userSearch.trim() } : {}),
       ...(userStatusFilter !== 'all' ? { isDelete: userStatusFilter } : {}),
-      ...(userRoleFilter === 'admin' ? { role: 'Admin' } : userRoleFilter === 'customer' ? { role: 'Customer' } : userRoleFilter === 'shipper' ? { role: 'Shipper' } : {}),
+      ...(userRoleFilter === 'admin' ? { role: 'Admin' } : userRoleFilter === 'customer' ? { role: 'Customer' } : userRoleFilter === 'shipper' ? { role: 'Shipper' } : userRoleFilter === 'manager' ? { role: 'Manager' } : userRoleFilter === 'employee' ? { role: 'Employee' } : {}),
+      ...(userBranchFilter !== 'all' ? { branchId: userBranchFilter } : {}),
       ...(userVipFilter !== 'all' ? { isVip: userVipFilter } : {}),
     }
     const cacheKey = JSON.stringify({ ...queryParams, refreshTrigger: userRefreshTrigger })
@@ -294,7 +312,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userVipFilter, userRefreshTrigger, showToast])
+  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userBranchFilter, userVipFilter, userRefreshTrigger, showToast])
 
   useEffect(() => {
     let isCurrent = true
@@ -608,6 +626,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setUserPage(1)
   }, [userRoleFilter, userPage])
 
+  const handleUserBranchChange = useCallback((val) => {
+    if (val === userBranchFilter && userPage === 1) return
+    setUsersLoading(true)
+    setUserBranchFilter(val)
+    setUserPage(1)
+  }, [userBranchFilter, userPage])
+
   const handleUserVipChange = useCallback((val) => {
     if (val === userVipFilter && userPage === 1) return
     setUsersLoading(true)
@@ -626,6 +651,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       userSearch !== '' ||
       userStatusFilter !== 'all' ||
       userRoleFilter !== 'all' ||
+      userBranchFilter !== 'all' ||
       userVipFilter !== 'all' ||
       userPage !== 1
     if (!hasChanges) return
@@ -633,13 +659,23 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setUserSearch('')
     setUserStatusFilter('all')
     setUserRoleFilter('all')
+    setUserBranchFilter('all')
     setUserVipFilter('all')
     setUserPage(1)
-  }, [userSearch, userStatusFilter, userRoleFilter, userVipFilter, userPage])
+  }, [userSearch, userStatusFilter, userRoleFilter, userBranchFilter, userVipFilter, userPage])
 
   const handleConfirmBlockUser = useCallback(async (userId, reason) => {
     await userService.blockUser(userId, { blockReason: reason })
     showToast('Đã khóa tài khoản người dùng thành công.')
+    setUsersLoading(true)
+    setUserRefreshTrigger((prev) => prev + 1)
+  }, [showToast])
+
+  const handleManageStaff = useCallback(async (action, user, payload) => {
+    if (action === 'transfer') await userService.transferStaffBranch(user.id, payload)
+    else await userService.changeStaffRole(user.id, payload)
+    showToast(action === 'transfer' ? 'Điều chuyển nhân viên thành công.' : 'Cập nhật vai trò nhân viên thành công.')
+    setStaffManageTarget(null)
     setUsersLoading(true)
     setUserRefreshTrigger((prev) => prev + 1)
   }, [showToast])
@@ -975,10 +1011,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={userStatusFilter}
           roleFilter={userRoleFilter}
           vipFilter={userVipFilter}
+          branchFilter={userBranchFilter}
+          branches={adminBranches}
           onSearchChange={handleUserSearchChange}
           onStatusFilterChange={handleUserStatusChange}
           onRoleFilterChange={handleUserRoleChange}
           onVipFilterChange={handleUserVipChange}
+          onBranchFilterChange={handleUserBranchChange}
           onResetFilters={handleResetUserFilters}
           onPageChange={handleUserPageChange}
           onOpenStaffCreate={() => setStaffAccountModalOpen(true)}
@@ -990,6 +1029,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             setUserBlockTarget(user)
             setUserBlockModalOpen(true)
           }}
+          onManageStaff={(user) => setStaffManageTarget(user)}
           onRestoreUser={handleRestoreUser}
         />
       ) : (
@@ -1063,6 +1103,17 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           isOpen
           onClose={() => setStaffAccountModalOpen(false)}
           onSubmit={handleCreateStaffAccount}
+        />
+      )}
+
+      {adminTab === 'users' && staffManageTarget && (
+        <AdminStaffAssignmentModal
+          key={staffManageTarget.id}
+          isOpen
+          user={staffManageTarget}
+          branches={adminBranches}
+          onClose={() => setStaffManageTarget(null)}
+          onSubmit={(action, payload) => handleManageStaff(action, staffManageTarget, payload)}
         />
       )}
     </div>

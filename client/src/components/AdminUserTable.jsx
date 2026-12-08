@@ -37,16 +37,20 @@ function AdminUserTable({
   statusFilter = 'all',
   roleFilter = 'all',
   vipFilter = 'all',
+  branchFilter = 'all',
+  branches = [],
   onSearchChange,
   onStatusFilterChange,
   onRoleFilterChange,
   onVipFilterChange,
+  onBranchFilterChange,
   onResetFilters,
   onPageChange,
   onViewDetail,
   onRequestBlock,
   onRestoreUser,
   onOpenStaffCreate,
+  onManageStaff,
 }) {
   const [localSearch, setLocalSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
@@ -134,6 +138,7 @@ function AdminUserTable({
       if (statusFilter !== 'all' && onStatusFilterChange) onStatusFilterChange('all')
       if (roleFilter !== 'all' && onRoleFilterChange) onRoleFilterChange('all')
       if (vipFilter !== 'all' && onVipFilterChange) onVipFilterChange('all')
+      if (branchFilter !== 'all' && onBranchFilterChange) onBranchFilterChange('all')
       if (page !== 1 && onPageChange) onPageChange(1)
     }
   }
@@ -210,6 +215,17 @@ function AdminUserTable({
             <option value="admin">Quản trị viên</option>
             <option value="customer">Khách hàng</option>
             <option value="shipper">Shipper</option>
+            <option value="manager">Manager</option>
+            <option value="employee">Employee</option>
+          </select>
+          <select
+            className="admin-filter-select"
+            value={branchFilter}
+            onChange={(e) => onBranchFilterChange(e.target.value)}
+            aria-label="Lọc theo chi nhánh"
+          >
+            <option value="all">Tất cả chi nhánh</option>
+            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}
           </select>
           <select
             className="admin-filter-select"
@@ -365,6 +381,16 @@ function AdminUserTable({
                       <span className={`admin-role-badge ${hasAdminRole ? 'admin' : 'customer'}`}>
                         {roleLabels[user.role] || user.role || 'Không rõ'}
                       </span>
+                      {['Manager', 'Employee', 'Shipper'].includes(user.role) && (
+                        <div style={{ marginTop: 4, fontSize: 12, color: '#64748b' }}>
+                          {user.branchName ? `${user.branchName}${user.branchCode ? ` (${user.branchCode})` : ''}` : 'Chưa gán chi nhánh'}
+                        </div>
+                      )}
+                      {['Manager', 'Employee', 'Shipper'].includes(user.role) && (
+                        <div style={{ marginTop: 3, fontSize: 11, color: Number(user.isVerified) === 1 ? '#15803d' : '#b45309' }}>
+                          {Number(user.isVerified) === 1 ? 'OTP đã xác minh' : 'Chờ xác minh OTP'}
+                        </div>
+                      )}
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       {user.isVip ? (
@@ -385,6 +411,16 @@ function AdminUserTable({
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       <div className="admin-table-actions" onClick={(event) => event.stopPropagation()}>
+                        {['Manager', 'Employee', 'Shipper'].includes(user.role) && !isBlocked && Number(user.isVerified) === 1 && (
+                          <button
+                            type="button"
+                            className="admin-btn-action"
+                            onClick={() => onManageStaff?.(user)}
+                            title="Điều chuyển chi nhánh hoặc đổi vai trò"
+                          >
+                            Quản lý
+                          </button>
+                        )}
                         {isBlocked ? (
                           <button
                             type="button"

@@ -1,9 +1,10 @@
 const { sql, connectDB } = require("../config/connectDB");
+const { TERMINAL_ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
 
 async function findOrderForAssignment(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
-        .query(`SELECT TOP 1 id, status, ghn_info
+        .query(`SELECT TOP 1 id, status, ghn_info, branch_id
                 FROM dbo.orders WITH (UPDLOCK, HOLDLOCK)
                 WHERE id = @orderId`);
     return result.recordset[0] || null;
@@ -13,9 +14,80 @@ async function findUserForAssignment(userId, transaction) {
     const executor = transaction || await connectDB();
     const result = await new sql.Request(executor)
         .input("userId", sql.Char(36), userId)
-        .query(`SELECT TOP 1 id, role, isDelete
+        .query(`SELECT TOP 1 id, role, branch_id, isVerified, isDelete
                 FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
                 WHERE id = @userId`);
+    return result.recordset[0] || null;
+}
+
+async function findUserSnapshot(userId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
+        .input("userId", sql.Char(36), userId)
+        .query("SELECT TOP 1 id, role, branch_id, isVerified, isDelete FROM dbo.Users WHERE id = @userId");
+    return result.recordset[0] || null;
+}
+
+async function findOrderSnapshot(orderId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
+        .input("orderId", sql.Char(36), orderId)
+        .query("SELECT TOP 1 id, status, ghn_info, branch_id FROM dbo.orders WHERE id = @orderId");
+    return result.recordset[0] || null;
+}
+
+async function findBranchForUpdate(branchId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const lockHint = transaction ? "WITH (UPDLOCK, HOLDLOCK)" : "";
+    const result = await new sql.Request(executor)
+        .input("branchId", sql.Int, branchId)
+        .query(`SELECT TOP 1 id, is_active, isDelete
+                FROM dbo.branches ${lockHint}
+                WHERE id = @branchId`);
+    return result.recordset[0] || null;
+}
+
+function bindTerminalAssignmentStatuses(request) {
+    return TERMINAL_ASSIGNMENT_STATUSES.map((status, index) => {
+        const parameterName = `terminalStatus${index}`;
+        request.input(parameterName, sql.VarChar(20), status);
+        return `@${parameterName}`;
+    }).join(", ");
+}
+
+async function findUnfinishedByShipperId(shipperId, transaction) {
+    const request = new sql.Request(transaction)
+        .input("shipperId", sql.Char(36), shipperId);
+    const terminalStatuses = bindTerminalAssignmentStatuses(request);
+    const result = await request.query(`SELECT TOP 1 id, order_id, status
+                FROM dbo.order_assignments WITH (UPDLOCK, HOLDLOCK)
+                WHERE shipper_id = @shipperId
+                  AND status NOT IN (${terminalStatuses})
+                ORDER BY createdAt ASC, id ASC`);
+    return result.recordset[0] || null;
+}
+
+async function findUnfinishedByBranchId(branchId, transaction) {
+    const request = new sql.Request(transaction)
+        .input("branchId", sql.Int, branchId);
+    const terminalStatuses = bindTerminalAssignmentStatuses(request);
+    const result = await request.query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, oa.status
+                FROM dbo.order_assignments AS oa WITH (UPDLOCK, HOLDLOCK)
+                INNER JOIN dbo.orders AS o WITH (UPDLOCK, HOLDLOCK) ON o.id = oa.order_id
+                WHERE o.branch_id = @branchId
+                  AND oa.status NOT IN (${terminalStatuses})
+                ORDER BY oa.createdAt ASC, oa.id ASC`);
+    return result.recordset[0] || null;
+}
+
+async function findAssignmentSnapshot(assignmentId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
+        .input("assignmentId", sql.Char(36), assignmentId)
+        .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, o.branch_id AS orderBranchId
+                FROM dbo.order_assignments AS oa
+                INNER JOIN dbo.orders AS o ON o.id = oa.order_id
+                WHERE oa.id = @assignmentId`);
     return result.recordset[0] || null;
 }
 
@@ -51,7 +123,21 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
     const offset = (safePage - 1) * safeLimit;
-    const whereClauses = ["oa.shipper_id = @shipperId"];
+    const whereClauses = [
+        "oa.shipper_id = @shipperId",
+        `EXISTS (
+            SELECT 1
+            FROM dbo.Users AS activeShipper
+            INNER JOIN dbo.branches AS activeBranch ON activeBranch.id = activeShipper.branch_id
+            WHERE activeShipper.id = @shipperId
+              AND activeShipper.role = 'Shipper'
+              AND activeShipper.isDelete = 0
+              AND activeShipper.isVerified = 1
+              AND activeBranch.isDelete = 0
+              AND activeBranch.is_active = 1
+              AND activeShipper.branch_id = o.branch_id
+        )`
+    ];
     const countRequest = pool.request().input("shipperId", sql.Char(36), shipperId);
     const listRequest = pool.request().input("shipperId", sql.Char(36), shipperId);
 
@@ -84,7 +170,15 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
     const countResult = await countRequest.query(`SELECT COUNT(*) AS total
                                                    FROM dbo.order_assignments oa
                                                    INNER JOIN dbo.orders o ON o.id = oa.order_id
-                                                   WHERE ${whereSql}`);
+                                                   INNER JOIN dbo.Users shipper ON shipper.id = oa.shipper_id
+                                                   INNER JOIN dbo.branches branch ON branch.id = shipper.branch_id
+                                                   WHERE ${whereSql}
+                                                     AND o.branch_id = shipper.branch_id
+                                                     AND shipper.role = 'Shipper'
+                                                     AND shipper.isDelete = 0
+                                                     AND shipper.isVerified = 1
+                                                     AND branch.isDelete = 0
+                                                     AND branch.is_active = 1`);
     const total = Number(countResult.recordset[0]?.total || 0);
 
     const listResult = await listRequest
@@ -116,7 +210,7 @@ async function findAssignmentWithOrderForUpdate(assignmentId, transaction) {
         .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, oa.assigned_by, oa.status, oa.isActive,
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
-                        o.status AS orderStatus, o.payment_method, o.ghn_info
+                       o.status AS orderStatus, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId
                 FROM dbo.order_assignments oa WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.orders o WITH (UPDLOCK, HOLDLOCK) ON o.id = oa.order_id
                 WHERE oa.id = @assignmentId`);
@@ -258,7 +352,13 @@ function handleAssignmentWriteError(error) {
 module.exports = {
     connectDB,
     findOrderForAssignment,
+    findOrderSnapshot,
     findUserForAssignment,
+    findUserSnapshot,
+    findBranchForUpdate,
+    findUnfinishedByShipperId,
+    findUnfinishedByBranchId,
+    findAssignmentSnapshot,
     findActiveByOrderId,
     create,
     findForShipper,

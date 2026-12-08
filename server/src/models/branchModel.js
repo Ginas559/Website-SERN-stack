@@ -49,7 +49,7 @@ async function create({
     wardCode = null,
     wardName = null,
     ghnShopId = null,
-    isActive = true
+    isActive = false
 }) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -109,11 +109,45 @@ async function create({
     }
 }
 
-async function update(id, fields = {}) {
-    const existing = await findById(id, { includeDeleted: false });
-    if (!existing) {
-        return null;
-    }
+async function findByIdForUpdate(id, transaction) {
+    const result = await new sql.Request(transaction)
+        .input("id", sql.Int, id)
+        .query(`SELECT TOP 1 ${branchColumns}
+                FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
+                WHERE id = @id AND isDelete = 0`);
+    return result.recordset[0] || null;
+}
+
+async function findInternalStaffForUpdate(branchId, transaction) {
+    const result = await new sql.Request(transaction)
+        .input("branchId", sql.Int, branchId)
+        .query(`SELECT TOP 1 id, role, isVerified, isDelete
+                FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branchId
+                  AND role IN ('Manager', 'Employee', 'Shipper')
+                ORDER BY id ASC`);
+    return result.recordset[0] || null;
+}
+
+async function countVerifiedManagers(branchId, transaction) {
+    const result = await new sql.Request(transaction)
+        .input("branchId", sql.Int, branchId)
+        .query(`SELECT COUNT_BIG(1) AS total
+                FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branchId
+                  AND role = 'Manager'
+                  AND isVerified = 1
+                  AND isDelete = 0`);
+    return Number(result.recordset[0]?.total || 0);
+}
+
+async function update(id, fields = {}, transaction = null) {
+    const pool = transaction ? null : await connectDB();
+    const executor = transaction || pool;
+    const existing = transaction
+        ? await findByIdForUpdate(id, transaction)
+        : await findById(id, { includeDeleted: false });
+    if (!existing) return null;
 
     const nextCode = fields.code !== undefined ? fields.code : existing.code;
     const nextName = fields.name !== undefined ? fields.name : existing.name;
@@ -128,9 +162,8 @@ async function update(id, fields = {}) {
     const nextGhnShopId = fields.ghnShopId !== undefined ? fields.ghnShopId : existing.ghn_shop_id;
     const nextIsActive = fields.isActive !== undefined ? (fields.isActive ? 1 : 0) : existing.is_active;
 
-    const pool = await connectDB();
     try {
-        const result = await pool.request()
+        const result = await new sql.Request(executor)
             .input("id", sql.Int, id)
             .input("code", sql.VarChar(20), nextCode)
             .input("name", sql.NVarChar(255), nextName)
@@ -171,17 +204,19 @@ async function update(id, fields = {}) {
     }
 }
 
-async function getTotalStockByBranch(branchId) {
-    const pool = await connectDB();
-    const result = await pool.request()
+async function getTotalStockByBranch(branchId, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
         .input("branch_id", sql.Int, branchId)
-        .query("SELECT ISNULL(SUM(quantity), 0) AS totalStock FROM dbo.branch_inventory WHERE branch_id = @branch_id");
+        .query(`SELECT ISNULL(SUM(quantity), 0) AS totalStock
+                FROM dbo.branch_inventory WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branch_id`);
     return Number(result.recordset[0]?.totalStock || 0);
 }
 
-async function softDelete(id) {
-    const pool = await connectDB();
-    const result = await pool.request()
+async function softDelete(id, transaction = null) {
+    const executor = transaction || await connectDB();
+    const result = await new sql.Request(executor)
         .input("id", sql.Int, id)
         .query(`
             UPDATE dbo.branches
@@ -189,7 +224,7 @@ async function softDelete(id) {
                 is_active = 0,
                 updatedAt = SYSUTCDATETIME()
             OUTPUT INSERTED.*
-            WHERE id = @id AND isDelete = 0
+            WHERE id = @id AND isDelete = 0 AND is_default = 0
         `);
     return result.recordset[0] || null;
 }
@@ -197,6 +232,9 @@ async function softDelete(id) {
 module.exports = {
     findAll,
     findById,
+    findByIdForUpdate,
+    findInternalStaffForUpdate,
+    countVerifiedManagers,
     findByCode,
     findDefault,
     create,
