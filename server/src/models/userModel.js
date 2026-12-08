@@ -5,7 +5,7 @@ const { authRateLimits } = require("../config/config");
 
 const safeProfileColumns = "id, username, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
 const insertedSafeColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
-const adminUserColumns = "id, username, email, phone_number, full_name, [address], avatar, role, branch_id, createdAt, updatedAt, isDelete, blockReason, isVerified, isVip";
+const adminUserColumns = "dbo.Users.id, dbo.Users.username, dbo.Users.email, dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address], dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id, dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete, dbo.Users.blockReason, dbo.Users.isVerified, dbo.Users.isVip";
 const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
 const publicColumns = "id, username, email, phone_number, full_name, address, avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
 const insertedPublicColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
@@ -744,7 +744,7 @@ async function findAllForAdmin({
                                          FROM dbo.Users
                                          LEFT JOIN dbo.EmailVerificationOtps AS otp ON otp.UserId = dbo.Users.id
                                          ${whereSql}
-                                         ORDER BY ${sortColumn} ${direction}, id DESC
+                                         ORDER BY dbo.Users.${sortColumn} ${direction}, dbo.Users.id DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return {
