@@ -52,6 +52,14 @@ router.post(
             .notEmpty()
             .isString()
             .trim(),
+        body("address")
+            .optional({ nullable: true })
+            .isString()
+            .withMessage("Địa chỉ giao hàng phải là chuỗi.")
+            .bail()
+            .trim()
+            .isLength({ max: 500 })
+            .withMessage("Địa chỉ giao hàng không được vượt quá 500 ký tự."),
         body("orderTotal")
             .optional({ nullable: true })
             .isFloat({ min: 0 })

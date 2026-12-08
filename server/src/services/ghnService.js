@@ -1,5 +1,7 @@
 const AppError = require("../utils/AppError");
 const storePolicyService = require("./storePolicyService");
+const shippingDistanceService = require("./shippingDistanceService");
+const { calculateDistanceShippingFee, resolveDistanceFeeRule } = require("../utils/pricing");
 const { DELIVERY_ZONE, resolveShippingZone } = require("../utils/shippingZone");
 
 const GHN_CONFIG = Object.freeze({
@@ -168,24 +170,30 @@ async function validateAddressSelection({ provinceId, districtId, wardCode }) {
     }
 
     const provinces = await getProvinces();
-    if (!provinces.some((province) => Number(province.provinceId) === normalizedProvinceId)) {
+    const province = provinces.find((item) => Number(item.provinceId) === normalizedProvinceId);
+    if (!province) {
         throw new AppError("Tỉnh/Thành đã chọn không tồn tại trong dữ liệu GHN.", 400);
     }
 
     const districts = await getDistricts(normalizedProvinceId);
-    if (!districts.some((district) => Number(district.districtId) === normalizedDistrictId)) {
+    const district = districts.find((item) => Number(item.districtId) === normalizedDistrictId);
+    if (!district) {
         throw new AppError("Quận/Huyện không thuộc Tỉnh/Thành đã chọn.", 400);
     }
 
     const wards = await getWards(normalizedDistrictId);
-    if (!wards.some((ward) => String(ward.wardCode) === normalizedWardCode)) {
+    const ward = wards.find((item) => String(item.wardCode) === normalizedWardCode);
+    if (!ward) {
         throw new AppError("Phường/Xã không thuộc Quận/Huyện đã chọn.", 400);
     }
 
     return {
         provinceId: normalizedProvinceId,
         districtId: normalizedDistrictId,
-        wardCode: normalizedWardCode
+        wardCode: normalizedWardCode,
+        provinceName: province.provinceName,
+        districtName: district.districtName,
+        wardName: ward.wardName
     };
 }
 
@@ -198,7 +206,8 @@ async function calculateShippingFee({
     heightCm = 10,
     insuranceValue = 0,
     orderTotal = 0,
-    provinceId = null
+    provinceId = null,
+    address = ""
 }) {
     const addressSelection = await validateAddressSelection({
         provinceId,
@@ -210,7 +219,18 @@ async function calculateShippingFee({
 
     if (shippingZone === DELIVERY_ZONE.INTERNAL_CITY) {
         const isFree = orderTotal >= storePolicy.freeThreshold;
-        const fee = isFree ? 0 : storePolicy.standardFee;
+        const distance = await shippingDistanceService.resolveDeliveryDistance({
+            address,
+            provinceName: addressSelection.provinceName,
+            districtName: addressSelection.districtName,
+            wardName: addressSelection.wardName
+        });
+        const distanceRule = resolveDistanceFeeRule(storePolicy);
+        const distancePricing = distance.distanceKm === null
+            ? null
+            : calculateDistanceShippingFee(distance.distanceKm, distanceRule);
+        const fee = isFree ? 0 : (distancePricing ? distancePricing.fee : storePolicy.standardFee);
+
         return {
             deliveryType: "INTERNAL",
             deliveryProvider: "Shop Shipper (Nội thành TP.HCM)",
@@ -219,6 +239,14 @@ async function calculateShippingFee({
             freeThreshold: storePolicy.freeThreshold,
             isFreeShipping: isFree,
             shippingFee: fee,
+            distanceKm: distance.distanceKm,
+            distanceDurationMin: distance.durationMin,
+            distanceSource: distance.source,
+            isDistanceApproximate: distance.isApproximate,
+            perKmFee: distanceRule.perKmFee,
+            minFee: distanceRule.minFee,
+            maxFee: distanceRule.maxFee,
+            distanceFee: distancePricing ? distancePricing.fee : null,
             rawFeeData: null
         };
     }
