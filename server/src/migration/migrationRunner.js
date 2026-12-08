@@ -88,15 +88,35 @@ async function runPendingMigrations(pool) {
     }
 }
 
+async function runSingleMigration(pool, file) {
+    await ensureMigrationTable(pool);
+    const files = await getMigrationFiles();
+    if (!files.includes(file)) {
+        throw new Error(`Unknown migration file: ${file}`);
+    }
+    const applied = await getAppliedMigrations(pool);
+    if (applied.has(file)) {
+        console.log(`[x] ${file} (already applied)`);
+        return;
+    }
+    await runMigration(pool, file);
+}
+
 async function main() {
     const pool = await connectDB();
+    const command = process.argv[2];
+    const targetFile = process.argv[3];
     try {
-        if (process.argv[2] === "status") {
+        if (command === "status") {
             await showStatus(pool);
-        } else if (!process.argv[2] || process.argv[2] === "run") {
-            await runPendingMigrations(pool);
+        } else if (!command || command === "run") {
+            if (targetFile) {
+                await runSingleMigration(pool, targetFile);
+            } else {
+                await runPendingMigrations(pool);
+            }
         } else {
-            throw new Error("Unknown command. Use: npm run migration:status or npm run migration:run");
+            throw new Error("Unknown command. Use: npm run migration:status or npm run migration:run [file]");
         }
     } finally {
         await pool.close();
