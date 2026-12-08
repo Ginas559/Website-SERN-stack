@@ -23,6 +23,8 @@ function buildShippingInfo(value) {
         deliveryType: info.deliveryType || null,
         estimatedDelivery: info.estimatedDelivery || null,
         address: info.address || null,
+        distanceKm: info.distanceKm ?? null,
+        isDistanceApproximate: Boolean(info.isDistanceApproximate),
         receiverName: info.receiverName || null,
         phone: info.phone || null,
         note: info.note || null

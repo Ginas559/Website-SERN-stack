@@ -4,8 +4,13 @@ const { SHIPPING_RULE } = require("../utils/pricing");
 
 const POLICY_KEYS = Object.freeze({
     STANDARD_FEE: "shipping_standard_fee",
-    FREE_THRESHOLD: "free_shipping_threshold"
+    FREE_THRESHOLD: "free_shipping_threshold",
+    PER_KM_FEE: "shipping_per_km_fee",
+    MIN_FEE: "shipping_min_fee",
+    MAX_FEE: "shipping_max_fee"
 });
+
+const ALL_POLICY_KEYS = Object.freeze(Object.values(POLICY_KEYS));
 
 const MAX_STANDARD_FEE = 10000000;
 const MAX_FREE_THRESHOLD = 1000000000;
@@ -29,12 +34,18 @@ function buildShippingPolicyObject(rows = []) {
     const byKey = new Map(rows.map((row) => [row.policy_key, row]));
     const feeRow = byKey.get(POLICY_KEYS.STANDARD_FEE);
     const thresholdRow = byKey.get(POLICY_KEYS.FREE_THRESHOLD);
+    const perKmRow = byKey.get(POLICY_KEYS.PER_KM_FEE);
+    const minFeeRow = byKey.get(POLICY_KEYS.MIN_FEE);
+    const maxFeeRow = byKey.get(POLICY_KEYS.MAX_FEE);
 
     const standardFee = parsePolicyNonNegativeInt(feeRow?.policy_value, SHIPPING_RULE.standardFee);
     const freeThreshold = parsePolicyNonNegativeInt(thresholdRow?.policy_value, SHIPPING_RULE.freeThreshold);
+    const perKmFee = parsePolicyNonNegativeInt(perKmRow?.policy_value, SHIPPING_RULE.perKmFee);
+    const minFee = parsePolicyNonNegativeInt(minFeeRow?.policy_value, SHIPPING_RULE.minFee);
+    const maxFee = Math.max(minFee, parsePolicyNonNegativeInt(maxFeeRow?.policy_value, SHIPPING_RULE.maxFee));
 
     let latestUpdatedAt = null;
-    for (const row of [feeRow, thresholdRow]) {
+    for (const row of [feeRow, thresholdRow, perKmRow, minFeeRow, maxFeeRow]) {
         if (row?.updatedAt) {
             if (!latestUpdatedAt || new Date(row.updatedAt) > new Date(latestUpdatedAt)) {
                 latestUpdatedAt = row.updatedAt;
@@ -45,6 +56,9 @@ function buildShippingPolicyObject(rows = []) {
     return {
         freeThreshold,
         standardFee,
+        perKmFee,
+        minFee,
+        maxFee,
         updatedAt: latestUpdatedAt
     };
 }
@@ -61,19 +75,12 @@ async function getShippingPolicy({ bypassCache = false } = {}) {
     }
 
     try {
-        const rows = await storePolicyModel.findByKeys([
-            POLICY_KEYS.STANDARD_FEE,
-            POLICY_KEYS.FREE_THRESHOLD
-        ]);
+        const rows = await storePolicyModel.findByKeys(ALL_POLICY_KEYS);
         cachedShippingPolicy = buildShippingPolicyObject(rows);
         cacheLoadedAt = now;
         return cachedShippingPolicy;
     } catch {
-        return {
-            freeThreshold: SHIPPING_RULE.freeThreshold,
-            standardFee: SHIPPING_RULE.standardFee,
-            updatedAt: null
-        };
+        return buildShippingPolicyObject([]);
     }
 }
 
@@ -99,7 +106,7 @@ async function updateShippingPolicy({ standardFee, freeThreshold, expectedUpdate
     const validStandardFee = validatePolicyInteger(standardFee, "Phí giao hàng tiêu chuẩn", MAX_STANDARD_FEE);
     const validFreeThreshold = validatePolicyInteger(freeThreshold, "Ngưỡng miễn phí vận chuyển", MAX_FREE_THRESHOLD);
 
-    const updatedRows = await storePolicyModel.upsertPolicies(
+    await storePolicyModel.upsertPolicies(
         [
             {
                 policyKey: POLICY_KEYS.STANDARD_FEE,
@@ -118,9 +125,8 @@ async function updateShippingPolicy({ standardFee, freeThreshold, expectedUpdate
         expectedUpdatedAt
     );
 
-    cachedShippingPolicy = buildShippingPolicyObject(updatedRows);
-    cacheLoadedAt = Date.now();
-    return cachedShippingPolicy;
+    invalidateShippingPolicyCache();
+    return await getShippingPolicy({ bypassCache: true });
 }
 
 async function getAllPolicies() {

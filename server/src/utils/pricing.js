@@ -1,7 +1,12 @@
 const SHIPPING_RULE = Object.freeze({
     freeThreshold: 250000,
-    standardFee: 25000
+    standardFee: 25000,
+    perKmFee: 5000,
+    minFee: 15000,
+    maxFee: 40000
 });
+
+const FEE_ROUNDING_STEP = 1000;
 
 const SUPPORTED_PAYMENT_METHODS = Object.freeze(["COD", "VNPAY"]);
 
@@ -18,6 +23,41 @@ function calculateShippingFee(subtotal, rule = SHIPPING_RULE) {
         return 0;
     }
     return rule.standardFee;
+}
+
+function pickRuleAmount(rule, key) {
+    const raw = rule?.[key];
+    if (raw === undefined || raw === null || raw === "") {
+        return SHIPPING_RULE[key];
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : SHIPPING_RULE[key];
+}
+
+function resolveDistanceFeeRule(rule = SHIPPING_RULE) {
+    const perKmFee = pickRuleAmount(rule, "perKmFee");
+    const minFee = pickRuleAmount(rule, "minFee");
+    const maxFee = Math.max(minFee, pickRuleAmount(rule, "maxFee"));
+    return { perKmFee, minFee, maxFee };
+}
+
+function calculateDistanceShippingFee(distanceKm, rule = SHIPPING_RULE) {
+    const km = Math.max(0, Number(distanceKm) || 0);
+    const { perKmFee, minFee, maxFee } = resolveDistanceFeeRule(rule);
+
+    const roundedFee = Math.round((km * perKmFee) / FEE_ROUNDING_STEP) * FEE_ROUNDING_STEP;
+    const fee = Math.min(maxFee, Math.max(minFee, roundedFee));
+
+    return {
+        distanceKm: km,
+        perKmFee,
+        minFee,
+        maxFee,
+        roundedFee,
+        fee,
+        appliedMinFee: roundedFee < minFee,
+        appliedMaxFee: roundedFee > maxFee
+    };
 }
 
 function calculateSelectedItemsTotals(items = []) {
@@ -80,6 +120,8 @@ module.exports = {
     SUPPORTED_PAYMENT_METHODS,
     calculateDiscountedUnitPrice,
     calculateShippingFee,
+    calculateDistanceShippingFee,
+    resolveDistanceFeeRule,
     calculateSelectedItemsTotals,
     getPromotionScope,
     isShippingPromotion,

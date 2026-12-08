@@ -49,7 +49,8 @@ async function calculateFee(req, res, next) {
             heightCm: req.body.heightCm,
             insuranceValue: req.body.insuranceValue,
             orderTotal: req.body.orderTotal,
-            provinceId: req.body.provinceId
+            provinceId: req.body.provinceId,
+            address: req.body.address
         });
         return res.status(200).json({
             status: "success",
