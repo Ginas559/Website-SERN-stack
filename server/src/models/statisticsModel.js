@@ -87,9 +87,7 @@ async function getOverviewMetrics() {
             vnpay: o.vnpayRevenue || 0,
             pending: o.pendingRevenue || 0,
             shipping: o.shippingRevenue || 0,
-            cancelled: o.cancelledRevenue || 0,
-            reconciled: o.vnpayRevenue || 0,
-            unreconciled: o.codRevenue || 0
+            cancelled: o.cancelledRevenue || 0
         },
         orders: {
             total: o.totalOrders || 0,
@@ -157,16 +155,46 @@ async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "da
             COUNT(1) AS ordersCount,
             COUNT(CASE WHEN status = 0 THEN 1 END) AS pendingOrdersCount,
             COUNT(CASE WHEN status IN (1, 2) THEN 1 END) AS shippingOrdersCount,
-            COUNT(CASE WHEN status = 3 THEN 1 END) AS completedOrdersCount,
+            COUNT(CASE WHEN status = 3 THEN 1 END) AS placedCompletedOrdersCount,
             COUNT(CASE WHEN status = 4 THEN 1 END) AS cancelledOrdersCount,
-            COALESCE(SUM(CASE WHEN status = 3 THEN total ELSE 0 END), 0) AS revenue,
+            COALESCE(SUM(CASE WHEN status = 3 THEN total ELSE 0 END), 0) AS placedRevenue,
             COALESCE(SUM(CASE WHEN status = 0 THEN total ELSE 0 END), 0) AS pendingRevenue,
-            COALESCE(SUM(CASE WHEN status IN (1, 2) THEN total ELSE 0 END), 0) AS shippingRevenue,
-            COALESCE(SUM(CASE WHEN status = 3 AND payment_method = 'VNPAY' THEN total ELSE 0 END), 0) AS vnpayRevenue,
-            COALESCE(SUM(CASE WHEN status = 3 AND payment_method = 'COD' THEN total ELSE 0 END), 0) AS codRevenue
+            COALESCE(SUM(CASE WHEN status IN (1, 2) THEN total ELSE 0 END), 0) AS shippingRevenue
         FROM dbo.orders
         ${whereClause}
         GROUP BY CONVERT(VARCHAR(${dateLen}), createdAt, 120)
+        ORDER BY [date] ASC
+    `;
+
+    const res = await req.query(query);
+    return res.recordset;
+}
+
+async function getCompletedRevenueTimeSeries({ startDate, endDate, groupBy = "day" }) {
+    const pool = await connectDB();
+    const req = pool.request();
+    const dateLen = groupBy === "month" ? 7 : 10;
+
+    let whereClause = "WHERE status = 3 AND completedAt IS NOT NULL";
+    if (startDate && endDate) {
+        whereClause += " AND completedAt >= @startDate AND completedAt <= @endDate";
+        req.input("startDate", sql.DateTime, new Date(startDate));
+        req.input("endDate", sql.DateTime, new Date(endDate));
+    } else if (startDate) {
+        whereClause += " AND completedAt >= @startDate";
+        req.input("startDate", sql.DateTime, new Date(startDate));
+    }
+
+    const query = `
+        SELECT
+            CONVERT(VARCHAR(${dateLen}), completedAt, 120) AS [date],
+            COUNT(1) AS completedOrdersCount,
+            COALESCE(SUM(total), 0) AS revenue,
+            COALESCE(SUM(CASE WHEN payment_method = 'VNPAY' THEN total ELSE 0 END), 0) AS vnpayRevenue,
+            COALESCE(SUM(CASE WHEN payment_method = 'COD' THEN total ELSE 0 END), 0) AS codRevenue
+        FROM dbo.orders
+        ${whereClause}
+        GROUP BY CONVERT(VARCHAR(${dateLen}), completedAt, 120)
         ORDER BY [date] ASC
     `;
 
@@ -259,13 +287,13 @@ async function getPromotionAnalytics({ startDate = null, endDate = null } = {}) 
     const pool = await connectDB();
     const adoptionReq = pool.request();
 
-    let whereClause = "";
+    let whereClause = "WHERE status = 3";
     if (startDate && endDate) {
-        whereClause = "WHERE createdAt >= @startDate AND createdAt <= @endDate";
+        whereClause += " AND completedAt >= @startDate AND completedAt <= @endDate";
         adoptionReq.input("startDate", sql.DateTime, new Date(startDate));
         adoptionReq.input("endDate", sql.DateTime, new Date(endDate));
     } else if (startDate) {
-        whereClause = "WHERE createdAt >= @startDate";
+        whereClause += " AND completedAt >= @startDate";
         adoptionReq.input("startDate", sql.DateTime, new Date(startDate));
     }
 
@@ -359,6 +387,7 @@ async function getRecentOrders({ limit = 5 }) {
 module.exports = {
     getOverviewMetrics,
     getRevenueAndOrdersTimeSeries,
+    getCompletedRevenueTimeSeries,
     getUsersTimeSeries,
     getTopSellingBooks,
     getCategoryDistribution,

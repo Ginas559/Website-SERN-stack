@@ -31,7 +31,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
       isCurrent = false
     }
 
-    branchService.getPublicBranches()
+    branchService.getAdminBranches()
       .then((response) => {
         if (!isCurrent) return
         if (response?.status !== 'success' || !Array.isArray(response.data)) {
@@ -59,12 +59,20 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
   }, [isOpen, branchLoadAttempt])
 
   const { branches, loading: branchesLoading, error: branchesError } = branchState
+  const selectableBranches = branches.filter((branch) => formData.role === 'Manager' || Number(branch.is_active) === 1)
 
   if (!isOpen) return null
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    setFormData((previous) => ({ ...previous, [name]: value }))
+    setFormData((previous) => {
+      const next = { ...previous, [name]: value }
+      if (name === 'role' && value !== 'Manager') {
+        const selected = branches.find((branch) => Number(branch.id) === Number(previous.branchId))
+        if (selected && Number(selected.is_active) !== 1) next.branchId = ''
+      }
+      return next
+    })
     if (name === 'cccd' && value && !/^[0-9]{12}$/.test(value)) {
       setError('CCCD phải gồm đúng 12 chữ số.')
     } else if (error) {
@@ -94,9 +102,11 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
       !formData.branchId
       || !Number.isSafeInteger(branchId)
       || branchId <= 0
-      || !branches.some((branch) => Number(branch.id) === branchId)
+      || !selectableBranches.some((branch) => Number(branch.id) === branchId)
     ) {
-      setError('Vui lòng chọn chi nhánh đang hoạt động.')
+      setError(formData.role === 'Manager'
+        ? 'Vui lòng chọn một chi nhánh hợp lệ.'
+        : 'Employee và Shipper chỉ được gán vào chi nhánh đang hoạt động.')
       return
     }
     if (cleanFullName.length < 2 || cleanFullName.length > 255) {
@@ -323,12 +333,14 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
               <option value="">
                 {branchesLoading
                   ? 'Đang tải chi nhánh...'
-                  : branches.length === 0
-                    ? 'Không có chi nhánh đang hoạt động'
+                  : selectableBranches.length === 0
+                    ? (formData.role === 'Manager' ? 'Không có chi nhánh hợp lệ' : 'Không có chi nhánh đang hoạt động')
                     : 'Chọn chi nhánh'}
               </option>
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>{branch.name}</option>
+              {selectableBranches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}{Number(branch.is_active) === 1 ? '' : ' (chưa hoạt động)'}
+                </option>
               ))}
             </select>
           </div>
@@ -345,7 +357,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
             <button
               type="submit"
               className="admin-btn-primary"
-              disabled={submitting || branchesLoading || Boolean(branchesError) || branches.length === 0 || !formData.branchId}
+              disabled={submitting || branchesLoading || Boolean(branchesError) || selectableBranches.length === 0 || !formData.branchId}
             >
               {submitting ? 'Đang tạo...' : 'Tạo tài khoản'}
             </button>

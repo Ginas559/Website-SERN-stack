@@ -84,6 +84,13 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
               </span>
             </div>
 
+            {['Manager', 'Employee', 'Shipper'].includes(user.role) && (
+              <div className="admin-user-detail-field">
+                <span className="label">Chi nhánh:</span>
+                <span className="value">{user.branchName ? `${user.branchName}${user.branchCode ? ` (${user.branchCode})` : ''}` : 'Chưa được gán'}</span>
+              </div>
+            )}
+
             <div className="admin-user-detail-field">
               <span className="label">Hạng thành viên:</span>
               <span className="value">
@@ -96,12 +103,15 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
             </div>
 
             <div className="admin-user-detail-field">
-              <span className="label">Xác thực tài khoản:</span>
+              <span className="label">Xác minh email OTP:</span>
               <span className="value">
                 {user.isVerified ? (
-                  <span className="admin-verified-tag yes">✓ Đã xác thực email</span>
+                  <span className="admin-verified-tag yes">✓ Đã xác minh OTP</span>
                 ) : (
-                  <span className="admin-verified-tag no">✗ Chưa xác thực</span>
+                  <span className="admin-verified-tag no">✗ Chờ xác minh OTP</span>
+                )}
+                {!user.isVerified && user.otpExpiresAt && (
+                  <small> Hết hạn: {formatDate(user.otpExpiresAt)}</small>
                 )}
               </span>
             </div>

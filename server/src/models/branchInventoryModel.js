@@ -1,4 +1,6 @@
 const { sql, connectDB } = require("../config/connectDB");
+const branchModel = require("./branchModel");
+const AppError = require("../utils/AppError");
 
 async function getStockByBranch(branchId, bookId) {
     const pool = await connectDB();
@@ -136,9 +138,9 @@ async function syncBookTotalQuantity(transaction, bookId) {
     return Number(result.recordset[0]?.quantity || 0);
 }
 
-async function syncBooksTotalQuantityForBranch(branchId) {
-    const pool = await connectDB();
-    await pool.request()
+async function syncBooksTotalQuantityForBranch(branchId, transaction = null) {
+    const executor = transaction || await connectDB();
+    await new sql.Request(executor)
         .input("branch_id", sql.Int, branchId)
         .query(`
             UPDATE b
@@ -160,19 +162,32 @@ async function syncBooksTotalQuantityForBranch(branchId) {
         `);
 }
 
-async function setDefaultBranchStockInTransaction(transaction, bookId, quantity, branchId = null) {
+async function lockBranchForStockUpdate(transaction, branchId = null) {
     let targetBranchId = branchId;
     if (!targetBranchId) {
         const defaultBranchResult = await new sql.Request(transaction).query(`
             SELECT TOP 1 id
-            FROM dbo.branches
+            FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
             WHERE is_default = 1 AND isDelete = 0
             ORDER BY id ASC
         `);
         targetBranchId = defaultBranchResult.recordset[0]?.id || null;
     }
-    if (!targetBranchId) {
-        return null;
+    if (!targetBranchId) return null;
+
+    const branch = await branchModel.findByIdForUpdate(targetBranchId, transaction);
+    if (!branch) {
+        throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
+    }
+    return Number(targetBranchId);
+}
+
+async function setDefaultBranchStockInTransaction(transaction, bookId, quantity, targetBranchId = null) {
+    if (!targetBranchId) return null;
+
+    const branch = await branchModel.findByIdForUpdate(targetBranchId, transaction);
+    if (!branch) {
+        throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
     }
 
     const updateResult = await new sql.Request(transaction)
@@ -205,6 +220,11 @@ async function setStock(branchId, bookId, quantity) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        const branch = await branchModel.findByIdForUpdate(branchId, transaction);
+        if (!branch) {
+            throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
+        }
+
         const updateResult = await new sql.Request(transaction)
             .input("branch_id", sql.Int, branchId)
             .input("book_id", sql.Int, bookId)
@@ -246,6 +266,13 @@ async function setStock(branchId, bookId, quantity) {
 }
 
 async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = null, initialQuantity = 0 } = {}) {
+    await new sql.Request(transaction).query(`
+        SELECT id
+        FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
+        WHERE isDelete = 0
+        ORDER BY id ASC
+    `);
+
     await new sql.Request(transaction)
         .input("book_id", sql.Int, bookId)
         .input("default_branch_id", sql.Int, defaultBranchId)
@@ -261,7 +288,7 @@ async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = n
                     THEN @initial_quantity
                     ELSE 0
                 END
-            FROM dbo.branches br
+            FROM dbo.branches AS br WITH (UPDLOCK, HOLDLOCK)
             WHERE br.isDelete = 0
               AND NOT EXISTS (
                   SELECT 1
@@ -279,6 +306,7 @@ module.exports = {
     syncBookTotalQuantity,
     syncBooksTotalQuantityForBranch,
     setDefaultBranchStockInTransaction,
+    lockBranchForStockUpdate,
     setStock,
     seedBookAcrossBranches
 };

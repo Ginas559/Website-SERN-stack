@@ -3,6 +3,7 @@ const { sql } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const { ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
 
 function parseGhnInfo(value) {
     if (!value) return {};
@@ -36,7 +37,6 @@ function validateId(value, label) {
     return String(value);
 }
 
-const ASSIGNMENT_STATUSES = Object.freeze(["ASSIGNED", "ACCEPTED", "REJECTED", "COMPLETED", "CANCELLED"]);
 
 function isInternalDeliveryType(value) {
     const normalized = String(value || "").trim().toUpperCase();
@@ -52,11 +52,15 @@ async function getAssignmentsForShipper({ shipperId, status = null, search = nul
     }
 
     const user = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, null);
-    if (!user || user.isDelete === 1) {
+    if (!user || Number(user.isDelete) === 1) {
         throw new AppError("Tài khoản shipper không tồn tại hoặc đã bị khóa.", 403);
     }
-    if (user.role !== "Shipper") {
-        throw new AppError("Tài khoản không có role Shipper.", 403);
+    if (user.role !== "Shipper" || Number(user.isVerified) !== 1 || !user.branch_id) {
+        throw new AppError("Tài khoản không có quyền Shipper hợp lệ hoặc chưa được gán chi nhánh.", 403);
+    }
+    const branch = await orderAssignmentModel.findBranchForUpdate(user.branch_id, null);
+    if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+        throw new AppError("Chi nhánh Shipper không hoạt động.", 403);
     }
 
     const result = await orderAssignmentModel.findForShipper({
@@ -114,14 +118,49 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
     await transaction.begin();
 
     try {
-        const activeAssignment = await orderAssignmentModel.findActiveByOrderId(normalizedOrderId, transaction);
-        if (activeAssignment) {
-            throw new AppError("Đơn hàng đã có một phân công đang hoạt động.", 409);
+        const [shipperSnapshot, orderSnapshot] = await Promise.all([
+            orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction),
+            orderAssignmentModel.findOrderSnapshot(normalizedOrderId, transaction)
+        ]);
+        if (!orderSnapshot) {
+            throw new AppError("Không tìm thấy đơn hàng.", 404);
+        }
+        if (!shipperSnapshot || shipperSnapshot.role !== "Shipper" || Number(shipperSnapshot.isDelete) === 1
+            || Number(shipperSnapshot.isVerified) !== 1 || !shipperSnapshot.branch_id) {
+            throw new AppError("Shipper không tồn tại, chưa xác minh hoặc chưa được gán chi nhánh.", 404);
+        }
+        if (!orderSnapshot.branch_id || Number(orderSnapshot.branch_id) !== Number(shipperSnapshot.branch_id)) {
+            throw new AppError("Shipper và đơn hàng phải thuộc cùng một chi nhánh.", 409);
+        }
+
+        const branchIds = [...new Set([Number(shipperSnapshot.branch_id), Number(orderSnapshot.branch_id)])].sort((a, b) => a - b);
+        const branches = [];
+        for (const branchId of branchIds) {
+            const branch = await orderAssignmentModel.findBranchForUpdate(branchId, transaction);
+            if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+                throw new AppError("Chi nhánh của đơn hàng hoặc Shipper không hoạt động.", 409);
+            }
+            branches.push(branch);
+        }
+
+        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
+        if (!shipper || shipper.role !== "Shipper" || Number(shipper.isDelete) === 1
+            || Number(shipper.isVerified) !== 1
+            || Number(shipper.branch_id) !== Number(shipperSnapshot.branch_id)) {
+            throw new AppError("Shipper đã thay đổi trạng thái hoặc chi nhánh; vui lòng tải lại.", 409);
         }
 
         const order = await orderAssignmentModel.findOrderForAssignment(normalizedOrderId, transaction);
-        if (!order) {
-            throw new AppError("Không tìm thấy đơn hàng.", 404);
+        if (!order || Number(order.branch_id) !== Number(orderSnapshot.branch_id)) {
+            throw new AppError("Đơn hàng đã thay đổi chi nhánh hoặc không còn tồn tại.", 409);
+        }
+        if (Number(order.branch_id) !== Number(shipper.branch_id)) {
+            throw new AppError("Shipper và đơn hàng phải thuộc cùng một chi nhánh.", 409);
+        }
+
+        const activeAssignment = await orderAssignmentModel.findActiveByOrderId(normalizedOrderId, transaction);
+        if (activeAssignment) {
+            throw new AppError("Đơn hàng đã có một phân công đang hoạt động.", 409);
         }
 
         const ghnInfo = parseGhnInfo(order.ghn_info);
@@ -133,16 +172,8 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
             throw new AppError("Chỉ đơn đã xác nhận hoặc đã thanh toán mới được phân công.", 400);
         }
 
-        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
-        if (!shipper || shipper.isDelete === 1) {
-            throw new AppError("Shipper không tồn tại hoặc đã bị khóa.", 404);
-        }
-        if (shipper.role !== "Shipper") {
-            throw new AppError("Tài khoản được chọn không có role Shipper.", 400);
-        }
-
         const assigner = await orderAssignmentModel.findUserForAssignment(normalizedAssignedBy, transaction);
-        if (!assigner || assigner.isDelete === 1) {
+        if (!assigner || Number(assigner.isDelete) === 1) {
             throw new AppError("Người phân công không tồn tại hoặc đã bị khóa.", 403);
         }
         if (assigner.role !== "Admin") {
@@ -193,6 +224,20 @@ async function updateAssignmentByShipper({ assignmentId, shipperId, action, reje
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        const shipperSnapshot = await orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction);
+        if (!shipperSnapshot?.branch_id) {
+            throw new AppError("Shipper chưa được gán chi nhánh.", 403);
+        }
+        const branch = await orderAssignmentModel.findBranchForUpdate(shipperSnapshot.branch_id, transaction);
+        if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+            throw new AppError("Chi nhánh Shipper không hoạt động.", 403);
+        }
+        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
+        if (!shipper || Number(shipper.isDelete) === 1 || shipper.role !== "Shipper" || Number(shipper.isVerified) !== 1
+            || Number(shipper.branch_id) !== Number(shipperSnapshot.branch_id)) {
+            throw new AppError("Tài khoản Shipper không tồn tại, chưa xác minh hoặc đã thay đổi chi nhánh.", 403);
+        }
+
         const assignment = await orderAssignmentModel.findAssignmentWithOrderForUpdate(normalizedAssignmentId, transaction);
         if (!assignment) {
             throw new AppError("Không tìm thấy phân công.", 404);
@@ -200,13 +245,11 @@ async function updateAssignmentByShipper({ assignmentId, shipperId, action, reje
         if (assignment.shipper_id !== normalizedShipperId) {
             throw new AppError("Bạn không có quyền thao tác phân công này.", 403);
         }
+        if (Number(assignment.orderBranchId) !== Number(shipper.branch_id)) {
+            throw new AppError("Phân công không thuộc chi nhánh Shipper.", 403);
+        }
         if (assignment.status !== "ASSIGNED" || !assignment.isActive) {
             throw new AppError("Phân công không còn ở trạng thái chờ xử lý.", 409);
-        }
-
-        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
-        if (!shipper || shipper.isDelete === 1 || shipper.role !== "Shipper") {
-            throw new AppError("Tài khoản shipper không tồn tại, đã bị khóa hoặc không còn quyền Shipper.", 403);
         }
 
         if (normalizedAction === "ACCEPT") {
@@ -263,6 +306,20 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        const shipperSnapshot = await orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction);
+        if (!shipperSnapshot?.branch_id) {
+            throw new AppError("Shipper chưa được gán chi nhánh.", 403);
+        }
+        const branch = await orderAssignmentModel.findBranchForUpdate(shipperSnapshot.branch_id, transaction);
+        if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+            throw new AppError("Chi nhánh Shipper không hoạt động.", 403);
+        }
+        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
+        if (!shipper || Number(shipper.isDelete) === 1 || shipper.role !== "Shipper" || Number(shipper.isVerified) !== 1
+            || Number(shipper.branch_id) !== Number(shipperSnapshot.branch_id)) {
+            throw new AppError("Tài khoản Shipper không tồn tại, chưa xác minh hoặc đã thay đổi chi nhánh.", 403);
+        }
+
         const assignment = await orderAssignmentModel.findAssignmentWithOrderForUpdate(normalizedAssignmentId, transaction);
         if (!assignment) {
             throw new AppError("Không tìm thấy phân công.", 404);
@@ -270,13 +327,11 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
         if (assignment.shipper_id !== normalizedShipperId) {
             throw new AppError("Bạn không có quyền thao tác phân công này.", 403);
         }
+        if (Number(assignment.orderBranchId) !== Number(shipper.branch_id)) {
+            throw new AppError("Phân công không thuộc chi nhánh Shipper.", 403);
+        }
         if (assignment.status !== "ACCEPTED" || !assignment.isActive) {
             throw new AppError("Chỉ phân công đã được nhận mới có thể hoàn tất.", 409);
-        }
-
-        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
-        if (!shipper || shipper.isDelete === 1 || shipper.role !== "Shipper") {
-            throw new AppError("Tài khoản shipper không tồn tại, đã bị khóa hoặc không còn quyền Shipper.", 403);
         }
         if (Number(assignment.orderStatus) !== 2) {
             throw new AppError("Đơn hàng không còn ở trạng thái đang giao.", 409);

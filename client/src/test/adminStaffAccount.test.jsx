@@ -6,7 +6,7 @@ import AdminUserTable from '../components/AdminUserTable'
 import branchService from '../services/branchService'
 
 vi.mock('../services/branchService', () => ({
-  default: { getPublicBranches: vi.fn() },
+  default: { getAdminBranches: vi.fn() }
 }))
 
 afterEach(() => {
@@ -15,9 +15,9 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  branchService.getPublicBranches.mockResolvedValue({
+  branchService.getAdminBranches.mockResolvedValue({
     status: 'success',
-    data: [{ id: 1, name: 'Chi nhánh 1' }],
+    data: [{ id: 1, name: 'Chi nhánh 1', is_active: 1 }],
   })
 })
 
@@ -126,7 +126,7 @@ describe('AdminStaffAccountModal', () => {
   it('shows branch loading and supports retry after a load error', async () => {
     const user = userEvent.setup()
     let resolveBranches
-    branchService.getPublicBranches
+    branchService.getAdminBranches
       .mockReturnValueOnce(new Promise((resolve) => {
         resolveBranches = resolve
       }))
@@ -137,7 +137,7 @@ describe('AdminStaffAccountModal', () => {
     expect(screen.getByRole('button', { name: 'Tạo tài khoản' })).toBeDisabled()
 
     await act(async () => {
-      resolveBranches({ status: 'success', data: [{ id: 1, name: 'Chi nhánh 1' }] })
+      resolveBranches({ status: 'success', data: [{ id: 1, name: 'Chi nhánh 1', is_active: 1 }] })
     })
     expect(await screen.findByRole('option', { name: 'Chi nhánh 1' })).toBeInTheDocument()
 
@@ -149,7 +149,7 @@ describe('AdminStaffAccountModal', () => {
   })
 
   it('disables staff creation when the branch API returns an empty list', async () => {
-    branchService.getPublicBranches.mockResolvedValueOnce({ status: 'success', data: [] })
+    branchService.getAdminBranches.mockResolvedValueOnce({ status: 'success', data: [] })
     render(<AdminStaffAccountModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} />)
 
     expect(await screen.findByRole('option', { name: 'Không có chi nhánh đang hoạt động' })).toBeInTheDocument()

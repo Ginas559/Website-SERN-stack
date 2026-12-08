@@ -9,6 +9,9 @@ const orderService = {
     return axiosClient.get(`/orders/vnpay/return?${cleanQuery}`)
   },
   getUserOrders: (params = {}) => axiosClient.get('/orders', { params }),
+  getEmployeeOrders: (params = {}) => axiosClient.get('/orders/staff', { params }),
+  getEmployeeOrderDetails: (orderId) => axiosClient.get(`/orders/staff/${orderId}`),
+  updateEmployeeOrderStatus: (orderId, data) => axiosClient.patch(`/orders/staff/${orderId}/status`, data),
   getOrderDetails: (orderId) => axiosClient.get(`/orders/${orderId}`),
   cancelOrder: (orderId, reason = '', currentStatus = null) =>
     axiosClient.patch(`/orders/${orderId}/cancel`, {

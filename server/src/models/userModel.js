@@ -5,8 +5,8 @@ const { authRateLimits } = require("../config/config");
 
 const safeProfileColumns = "id, username, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
 const insertedSafeColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
-const adminUserColumns = "id, username, email, phone_number, full_name, [address], avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, isVip";
-const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
+const adminUserColumns = "dbo.Users.id, dbo.Users.username, dbo.Users.email, dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address], dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id, dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete, dbo.Users.blockReason, dbo.Users.isVerified, dbo.Users.isVip";
+const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
 const publicColumns = "id, username, email, phone_number, full_name, address, avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
 const insertedPublicColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
 
@@ -76,13 +76,40 @@ async function createPendingUserWithEmailOtp({
     expiresAt,
     role = "Customer",
     cccd = null,
-    branchId = null
+    branchId = null,
+    onCreated = null
 }) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
     try {
+        if (["Manager", "Employee", "Shipper"].includes(role)) {
+            if (!Number.isInteger(Number(branchId)) || Number(branchId) <= 0) {
+                throw new AppError("Nhân viên nội bộ phải được gán một chi nhánh hợp lệ.", 400);
+            }
+            const branchResult = await new sql.Request(transaction)
+                .input("branchId", sql.Int, branchId)
+                .query(`SELECT TOP 1 id, is_active
+                        FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
+                        WHERE id = @branchId AND isDelete = 0`);
+            const branch = branchResult.recordset[0];
+            if (!branch) {
+                throw new AppError("Không tìm thấy chi nhánh.", 404);
+            }
+            if (role !== "Manager" && Number(branch.is_active) !== 1) {
+                throw new AppError("Nhân viên Employee/Shipper chỉ được gán vào chi nhánh đang hoạt động.", 409);
+            }
+            if (role === "Manager") {
+                const assignedManager = await findActiveManagerByBranchForUpdate(branchId, transaction);
+                if (assignedManager) {
+                    throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, undefined, {
+                        code: "BRANCH_MANAGER_EXISTS"
+                    });
+                }
+            }
+        }
+
         const userRequest = new sql.Request(transaction)
             .input("id", sql.Char(36), id)
             .input("username", sql.NVarChar(255), username)
@@ -110,10 +137,19 @@ async function createPendingUserWithEmailOtp({
             .query(`INSERT INTO dbo.EmailVerificationOtps (UserId, OtpHash, ExpiresAt)
                     VALUES (@userId, @otpHash, @expiresAt)`);
 
+        if (typeof onCreated === "function") {
+            await onCreated(userResult.recordset[0], transaction);
+        }
         await transaction.commit();
         return userResult.recordset[0];
     } catch (error) {
         await transaction.rollback();
+        if ((error.number === 2601 || error.number === 2627)
+            && String(error.message || "").includes("UX_users_one_live_manager_per_branch")) {
+            throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, error, {
+                code: "BRANCH_MANAGER_EXISTS"
+            });
+        }
         throw error;
     }
 }
@@ -211,6 +247,42 @@ async function consumeEmailOtpAndVerifyUser(userId, otpHash) {
     await transaction.begin();
 
     try {
+        // Read only to discover the branch; acquire locks in branch -> user -> OTP order.
+        const snapshotResult = await new sql.Request(transaction)
+            .input("userId", sql.Char(36), userId)
+            .query(`SELECT TOP 1 role, branch_id
+                    FROM dbo.Users
+                    WHERE id = @userId AND isVerified = 0 AND isDelete = 0`);
+        const snapshot = snapshotResult.recordset[0];
+        if (!snapshot) {
+            await transaction.rollback();
+            return false;
+        }
+
+        if (["Manager", "Employee", "Shipper"].includes(snapshot.role)) {
+            const branchResult = await new sql.Request(transaction)
+                .input("branchId", sql.Int, snapshot.branch_id)
+                .query(`SELECT TOP 1 id
+                        FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
+                        WHERE id = @branchId AND isDelete = 0`);
+            if (!branchResult.recordset[0]) {
+                await transaction.rollback();
+                return false;
+            }
+        }
+
+        const lockedUserResult = await new sql.Request(transaction)
+            .input("userId", sql.Char(36), userId)
+            .query(`SELECT TOP 1 role, branch_id, isVerified, isDelete
+                    FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+                    WHERE id = @userId`);
+        const lockedUser = lockedUserResult.recordset[0];
+        if (!lockedUser || Number(lockedUser.isDelete) !== 0 || Number(lockedUser.isVerified) !== 0
+            || lockedUser.role !== snapshot.role || lockedUser.branch_id !== snapshot.branch_id) {
+            await transaction.rollback();
+            return false;
+        }
+
         const consumed = await new sql.Request(transaction)
             .input("userId", sql.Char(36), userId)
             .input("otpHash", sql.Binary(32), otpHash)
@@ -246,7 +318,13 @@ async function consumeEmailOtpAndVerifyUser(userId, otpHash) {
         await transaction.commit();
         return true;
     } catch (error) {
-        await transaction.rollback();
+        try { await transaction.rollback(); } catch { void error; }
+        if ((error.number === 2601 || error.number === 2627)
+            && String(error.message || "").includes("UX_users_one_live_manager_per_branch")) {
+            throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, error, {
+                code: "BRANCH_MANAGER_EXISTS"
+            });
+        }
         throw error;
     }
 }
@@ -520,6 +598,11 @@ async function changePassword(userId, currentPasswordHash, passwordHash) {
 
 function handleUserWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
+        if (String(error.message || "").includes("UX_users_one_live_manager_per_branch")) {
+            throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, error, {
+                code: "BRANCH_MANAGER_EXISTS"
+            });
+        }
         throw new AppError("Username hoặc email đã tồn tại trong hệ thống.", 409, error);
     }
     throw error;
@@ -537,7 +620,7 @@ async function findStatusById(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query("SELECT TOP 1 id, isDelete, blockReason, isVerified, isVip, role FROM dbo.Users WHERE id = @id");
+        .query("SELECT TOP 1 id, isDelete, blockReason, isVerified, isVip, role, branch_id FROM dbo.Users WHERE id = @id");
     return result.recordset[0] || null;
 }
 
@@ -582,6 +665,7 @@ async function findAllForAdmin({
     role,
     isVerified,
     isVip,
+    branchId,
     sortBy = "createdAt",
     sortOrder = "DESC"
 } = {}) {
@@ -618,6 +702,12 @@ async function findAllForAdmin({
         listReq.input("isVip", sql.TinyInt, Number(isVip));
     }
 
+    if (branchId !== null && branchId !== undefined) {
+        whereClauses.push("branch_id = @branchId");
+        countReq.input("branchId", sql.Int, Number(branchId));
+        listReq.input("branchId", sql.Int, Number(branchId));
+    }
+
     if (search && typeof search === "string" && search.trim()) {
         const cleanSearch = `%${search.trim()}%`;
         whereClauses.push("(username LIKE @search OR email LIKE @search OR full_name LIKE @search OR phone_number LIKE @search)");
@@ -644,10 +734,17 @@ async function findAllForAdmin({
     listReq.input("offset", sql.Int, offset);
     listReq.input("limit", sql.Int, safeLimit);
 
-    const listRes = await listReq.query(`SELECT ${adminUserColumns}
+    const listRes = await listReq.query(`SELECT ${adminUserColumns},
+                                                (SELECT TOP 1 b.code FROM dbo.branches b WHERE b.id = dbo.Users.branch_id) AS branchCode,
+                                                (SELECT TOP 1 b.name FROM dbo.branches b WHERE b.id = dbo.Users.branch_id) AS branchName,
+                                                otp.ExpiresAt AS otpExpiresAt,
+                                                otp.FailedAttempts AS otpFailedAttempts,
+                                                otp.LockedUntil AS otpLockedUntil,
+                                                otp.UsedAt AS otpUsedAt
                                          FROM dbo.Users
+                                         LEFT JOIN dbo.EmailVerificationOtps AS otp ON otp.UserId = dbo.Users.id
                                          ${whereSql}
-                                         ORDER BY ${sortColumn} ${direction}, id DESC
+                                         ORDER BY dbo.Users.${sortColumn} ${direction}, dbo.Users.id DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return {
@@ -757,7 +854,83 @@ async function findByIdAdmin(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query(`SELECT TOP 1 ${adminUserColumns} FROM dbo.Users WHERE id = @id`);
+        .query(`SELECT TOP 1 dbo.Users.id, dbo.Users.username, dbo.Users.email,
+                       dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address],
+                       dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id,
+                       dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete,
+                       dbo.Users.blockReason, dbo.Users.isVerified, dbo.Users.isVip,
+                       branch.code AS branchCode,
+                       branch.name AS branchName,
+                       otp.ExpiresAt AS otpExpiresAt,
+                       otp.FailedAttempts AS otpFailedAttempts,
+                       otp.LockedUntil AS otpLockedUntil,
+                       otp.UsedAt AS otpUsedAt
+                FROM dbo.Users
+                LEFT JOIN dbo.branches AS branch ON branch.id = dbo.Users.branch_id
+                LEFT JOIN dbo.EmailVerificationOtps AS otp ON otp.UserId = dbo.Users.id
+                WHERE dbo.Users.id = @id`);
+    return result.recordset[0] || null;
+}
+
+async function findStaffScope(userId, expectedRole, { activeBranchOnly = true } = {}) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("userId", sql.Char(36), userId)
+        .input("role", sql.VarChar(20), expectedRole)
+        .query(`SELECT TOP 1 u.id, u.role, u.branch_id, u.isVerified, u.isDelete,
+                       branch.is_active AS branchIsActive, branch.isDelete AS branchIsDelete
+                FROM dbo.Users AS u
+                LEFT JOIN dbo.branches AS branch ON branch.id = u.branch_id
+                WHERE u.id = @userId AND u.role = @role`);
+    const staff = result.recordset[0] || null;
+    if (!staff || Number(staff.isDelete) !== 0 || Number(staff.isVerified) !== 1
+        || staff.branch_id === null || staff.branch_id === undefined
+        || staff.branchIsDelete === null || staff.branchIsDelete === undefined
+        || Number(staff.branchIsDelete) !== 0
+        || (activeBranchOnly && Number(staff.branchIsActive) !== 1)) {
+        return null;
+    }
+    return staff;
+}
+
+async function findStaffByIdForUpdate(userId, transaction) {
+    const result = await new sql.Request(transaction)
+        .input("userId", sql.Char(36), userId)
+        .query(`SELECT TOP 1 ${adminUserColumns}
+                FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+                WHERE id = @userId`);
+    return result.recordset[0] || null;
+}
+
+async function updateStaffAssignment(userId, { role, branchId }, transaction) {
+    try {
+        const result = await new sql.Request(transaction)
+            .input("userId", sql.Char(36), userId)
+            .input("role", sql.VarChar(20), role)
+            .input("branchId", sql.Int, branchId)
+            .query(`UPDATE dbo.Users
+                    SET role = @role,
+                        branch_id = @branchId,
+                        updatedAt = SYSUTCDATETIME()
+                    OUTPUT ${insertedAdminColumns}
+                    WHERE id = @userId AND isDelete = 0`);
+        return result.recordset[0] || null;
+    } catch (error) {
+        handleUserWriteError(error);
+    }
+}
+
+async function findActiveManagerByBranchForUpdate(branchId, transaction, excludeUserId = null) {
+    const result = await new sql.Request(transaction)
+        .input("branchId", sql.Int, branchId)
+        .input("excludeUserId", sql.Char(36), excludeUserId)
+        .query(`SELECT TOP 1 ${adminUserColumns}
+                FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branchId
+                  AND role = 'Manager'
+                  AND isDelete = 0
+                  AND (@excludeUserId IS NULL OR id <> @excludeUserId)
+                ORDER BY id ASC`);
     return result.recordset[0] || null;
 }
 
@@ -827,6 +1000,10 @@ module.exports = {
     findAllForAdmin,
     findAllForManager,
     findByIdAdmin,
+    findStaffScope,
+    findStaffByIdForUpdate,
+    updateStaffAssignment,
+    findActiveManagerByBranchForUpdate,
     block,
     restore,
     changeStatus

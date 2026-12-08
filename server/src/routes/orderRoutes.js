@@ -14,6 +14,39 @@ router.get("/vnpay/ipn", controller.handleVNPayIPN);
 router.use(protect);
 
 router.get(
+    "/staff",
+    restrictTo("Employee"),
+    [
+        query("page").optional().isInt({ min: 1 }).withMessage("Số trang không hợp lệ.").toInt(),
+        query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Số lượng mỗi trang không hợp lệ.").toInt(),
+        query("status").optional().isInt({ min: 0, max: 4 }).withMessage("Trạng thái đơn hàng không hợp lệ.").toInt()
+    ],
+    validate,
+    controller.getEmployeeOrders
+);
+
+router.get(
+    "/staff/:id",
+    restrictTo("Employee"),
+    [param("id").isUUID().withMessage("Mã đơn hàng không hợp lệ.")],
+    validate,
+    controller.getEmployeeOrderDetails
+);
+
+router.patch(
+    "/staff/:id/status",
+    restrictTo("Employee"),
+    [
+        param("id").isUUID().withMessage("Mã đơn hàng không hợp lệ."),
+        body("status").isInt({ min: 0, max: 4 }).withMessage("Trạng thái đơn hàng phải từ 0 đến 4.").toInt(),
+        body("currentStatus").optional().isInt({ min: 0, max: 4 }).withMessage("Trạng thái hiện tại không hợp lệ.").toInt(),
+        body("note").optional().isString().trim().isLength({ max: 255 }).withMessage("Ghi chú không được vượt quá 255 ký tự.")
+    ],
+    validate,
+    controller.updateEmployeeOrderStatus
+);
+
+router.get(
     "/",
     [
         query("page")
@@ -39,6 +72,14 @@ router.get(
 router.post(
     "/",
     [
+        body("branchId")
+            .notEmpty()
+            .withMessage("Vui lòng chọn chi nhánh xử lý đơn hàng.")
+            .bail()
+            .isInt({ min: 1 })
+            .withMessage("Mã chi nhánh không hợp lệ.")
+            .bail()
+            .toInt(),
         body("receiverName")
             .optional()
             .trim()

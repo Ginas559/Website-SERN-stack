@@ -58,7 +58,7 @@ async function managerGetStaff(req, res, next) {
 
 async function adminCreateStaff(req, res, next) {
     try {
-        const result = await authService.createStaffAccount(req.body);
+        const result = await authService.createStaffAccount(req.body, req);
         return res.status(201).json(result);
     } catch (error) {
         next(error);
@@ -123,6 +123,24 @@ async function adminRestoreUser(req, res, next) {
     }
 }
 
+async function adminTransferStaff(req, res, next) {
+    try {
+        const user = await userService.transferStaffBranch(req.params.id, req.body, req.user.id, req);
+        return res.status(200).json({ status: "success", message: "Điều chuyển nhân viên thành công.", data: user });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function adminChangeStaffRole(req, res, next) {
+    try {
+        const user = await userService.changeStaffRole(req.params.id, req.body, req.user.id, req);
+        return res.status(200).json({ status: "success", message: "Cập nhật vai trò nhân viên thành công.", data: user });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     getProfile,
     updateProfile,
@@ -133,6 +151,8 @@ module.exports = {
     adminGetById,
     adminChangeStatus,
     adminBlockUser,
-    adminRestoreUser
+    adminRestoreUser,
+    adminTransferStaff,
+    adminChangeStaffRole
 };
 

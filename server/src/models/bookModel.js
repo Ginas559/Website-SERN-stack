@@ -284,6 +284,10 @@ async function update(id, fields = {}, categoryIds = null) {
         await transaction.begin();
         isTransactionActive = true;
 
+        const stockBranchId = fields.quantity !== undefined
+            ? await branchInventoryModel.lockBranchForStockUpdate(transaction, fields.branchId || null)
+            : null;
+
         const bookReq = new sql.Request(transaction);
         bookReq.input("id", sql.Int, id);
 
@@ -378,7 +382,7 @@ async function update(id, fields = {}, categoryIds = null) {
                 transaction,
                 id,
                 fields.quantity,
-                fields.branchId || null
+                stockBranchId
             );
             if (syncedTotal !== null && syncedTotal !== undefined) {
                 updatedBook.quantity = syncedTotal;

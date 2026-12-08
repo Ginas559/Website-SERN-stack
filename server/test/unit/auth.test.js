@@ -114,6 +114,7 @@ describe("Unit: authService & jwt", () => {
         const insertedUsers = [];
         const sentOtps = [];
         stubs.stub(branchService, "getPublicBranchById", async (id) => ({ id, is_active: true, isDelete: 0 }));
+        stubs.stub(branchService, "adminGetBranchById", async (id) => ({ id, is_active: false, isDelete: 0 }));
         stubs.stub(emailService, "sendEmailVerificationOtp", async (email, otp) => {
             sentOtps.push({ email, otp });
         });

@@ -6,6 +6,7 @@ setupTestEnv();
 
 const { sql } = require("../../src/config/connectDB");
 const orderService = require("../../src/services/orderService");
+const branchModel = require("../../src/models/branchModel");
 const cartModel = require("../../src/models/cartModel");
 const orderModel = require("../../src/models/orderModel");
 const orderItemModel = require("../../src/models/orderItemModel");
@@ -37,6 +38,8 @@ describe("Integration: order with product and shipping vouchers", () => {
         stubs.stub(sql, "Transaction", FakeTransaction);
         stubs.stub(sql, "Request", FakeRequest);
         stubs.stub(sql, "connect", async () => ({}));
+        stubs.stub(branchModel, "findById", async () => ({ id: 7, is_active: true, isDelete: false }));
+        stubs.stub(branchModel, "findByIdForUpdate", async () => ({ id: 7, is_active: true, isDelete: false }));
         stubs.stub(cartModel, "findByUserId", async () => ({ id: "cart-1" }));
         stubs.stub(cartModel, "getCartDetails", async () => [{
             book_id: 1,
@@ -86,6 +89,7 @@ describe("Integration: order with product and shipping vouchers", () => {
         });
 
         const result = await orderService.createOrderFromCart("user-1", {
+            branchId: 7,
             receiverName: "Nguyen Van A",
             phone: "0901234567",
             address: "1 Vo Van Ngan, Thu Duc",
@@ -98,6 +102,7 @@ describe("Integration: order with product and shipping vouchers", () => {
         });
 
         assert.equal(capturedOrder.total, 95000);
+        assert.equal(capturedOrder.branchId, 7);
         assert.equal(capturedOrder.discount, 11);
         assert.equal(capturedOrder.shippingDiscount, 12);
         assert.equal(capturedOrder.ghnFee, 20000);
