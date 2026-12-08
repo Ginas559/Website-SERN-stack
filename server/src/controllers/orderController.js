@@ -22,7 +22,8 @@ async function cancelOrder(req, res, next) {
         const result = await orderService.cancelOrder(req.params.id, userId, {
             reason: req.body.reason,
             currentStatus: req.body.currentStatus,
-            actorRole: req.user.role
+            actorRole: req.user.role,
+            employeeId: req.user.role === "Employee" ? userId : null
         });
         return res.status(200).json({
             status: "success",
@@ -84,6 +85,47 @@ async function assignOrderToShipper(req, res, next) {
             message: "Phân công đơn hàng cho shipper thành công.",
             data: result
         });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function getEmployeeOrders(req, res, next) {
+    try {
+        const { page, limit, status } = req.query;
+        const result = await orderService.getEmployeeOrders(req.user.id, { page, limit, status });
+        return res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function getEmployeeOrderDetails(req, res, next) {
+    try {
+        const result = await orderService.getOrderDetails(req.params.id, req.user.id, { actorRole: "Employee" });
+        return res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function updateEmployeeOrderStatus(req, res, next) {
+    try {
+        const beforeOrder = await orderService.getOrderDetails(req.params.id, req.user.id, { actorRole: "Employee" });
+        const result = await orderService.updateOrderStatus(req.params.id, req.body.status, {
+            currentStatus: req.body.currentStatus,
+            note: req.body.note,
+            actorRole: "Employee",
+            actorId: req.user.id
+        });
+        await auditLogService.recordBestEffort(req, {
+            action: "UPDATE_ORDER_STATUS",
+            entityType: "ORDER",
+            entityId: req.params.id,
+            beforeData: beforeOrder,
+            afterData: result
+        });
+        return res.status(200).json({ status: "success", message: "Cập nhật trạng thái đơn hàng thành công.", data: result });
     } catch (error) {
         next(error);
     }
@@ -188,6 +230,9 @@ module.exports = {
     createOrder,
     cancelOrder,
     updateStatus,
+    getEmployeeOrders,
+    getEmployeeOrderDetails,
+    updateEmployeeOrderStatus,
     getUserOrders,
     getOrderDetails,
     getAllOrdersForAdmin,
