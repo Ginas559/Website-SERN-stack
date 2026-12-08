@@ -96,7 +96,9 @@ WHERE dc.parent_object_id = OBJECT_ID(N'dbo.branches')
 
 IF @activeDefaultConstraint IS NOT NULL
 BEGIN
-    EXEC(N'ALTER TABLE dbo.branches DROP CONSTRAINT ' + QUOTENAME(@activeDefaultConstraint));
+    DECLARE @dropActiveDefaultSql NVARCHAR(MAX);
+    SET @dropActiveDefaultSql = N'ALTER TABLE dbo.branches DROP CONSTRAINT ' + QUOTENAME(@activeDefaultConstraint);
+    EXEC sys.sp_executesql @dropActiveDefaultSql;
 END;
 
 ALTER TABLE dbo.branches
