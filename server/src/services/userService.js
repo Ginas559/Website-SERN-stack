@@ -1,4 +1,5 @@
 const userModel = require("../models/userModel");
+const branchModel = require("../models/branchModel");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
@@ -62,7 +63,7 @@ async function getProfile(userId) {
     const user = await userModel.findByIdSafe(userId);
     if (!user) {
         const status = await userModel.findStatusById(userId);
-        if (status && status.isDelete === 1) {
+        if (status && Number(status.isDelete) === 1) {
             const reason = status.blockReason ? `: ${status.blockReason}` : "";
             throw new AppError(`Tài khoản của bạn đã bị khóa${reason}.`, 403);
         }
@@ -82,7 +83,7 @@ async function updateProfile(userId, updateData = {}) {
         throw new AppError("Không tìm thấy thông tin người dùng.", 404);
     }
 
-    if (status.isDelete === 1) {
+    if (Number(status.isDelete) === 1) {
         const reason = status.blockReason ? `: ${status.blockReason}` : "";
         throw new AppError(`Tài khoản của bạn đã bị khóa${reason}.`, 403);
     }
@@ -123,7 +124,7 @@ async function getAccountStatus(userId) {
 
     return {
         id: status.id,
-        isBlocked: status.isDelete === 1,
+        isBlocked: Number(status.isDelete) === 1,
         blockReason: status.blockReason || null,
         isVerified: Boolean(status.isVerified),
         isVip: Boolean(status.isVip)
@@ -139,6 +140,7 @@ async function getAdminUsers(queryParams = {}) {
         role,
         isVerified,
         isVip,
+        branchId,
         sortBy = "createdAt",
         sortOrder = "DESC"
     } = queryParams;
@@ -149,9 +151,12 @@ async function getAdminUsers(queryParams = {}) {
     if (limit !== undefined && (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100)) {
         throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
     }
+    if (branchId !== undefined && (!Number.isSafeInteger(Number(branchId)) || Number(branchId) <= 0)) {
+        throw new AppError("ID chi nhánh không hợp lệ.", 400);
+    }
 
     const normalizedRole = role
-        ? ({ admin: "Admin", customer: "Customer", shipper: "Shipper" }[String(role).toLowerCase()] || role)
+        ? ({ admin: "Admin", customer: "Customer", manager: "Manager", employee: "Employee", shipper: "Shipper" }[String(role).toLowerCase()] || role)
         : role;
 
     return userModel.findAllForAdmin({
@@ -162,6 +167,7 @@ async function getAdminUsers(queryParams = {}) {
         role: normalizedRole,
         isVerified,
         isVip,
+        branchId,
         sortBy,
         sortOrder
     });
@@ -213,6 +219,258 @@ async function getAdminUserById(userId) {
     return user;
 }
 
+const INTERNAL_STAFF_ROLES = new Set(["Manager", "Employee", "Shipper"]);
+
+function normalizeReason(reason) {
+    const cleanReason = typeof reason === "string" ? reason.trim() : "";
+    if (!cleanReason) throw new AppError("Vui lòng nhập lý do thao tác.", 400);
+    if (cleanReason.length > 1000) throw new AppError("Lý do không được vượt quá 1000 ký tự.", 400);
+    return cleanReason;
+}
+
+async function lockBranches(branchIds, transaction) {
+    const uniqueIds = [...new Set(branchIds.map(Number))].sort((a, b) => a - b);
+    const branches = new Map();
+    for (const branchId of uniqueIds) {
+        const branch = await branchModel.findByIdForUpdate(branchId, transaction);
+        if (!branch) throw new AppError("Không tìm thấy chi nhánh.", 404);
+        branches.set(branchId, branch);
+    }
+    return branches;
+}
+
+async function lockStaffUsers(userIds, transaction) {
+    const uniqueIds = [...new Set(userIds.filter(Boolean).map(String))].sort((a, b) => a.localeCompare(b));
+    const users = new Map();
+    for (const userId of uniqueIds) {
+        const user = await userModel.findStaffByIdForUpdate(userId, transaction);
+        if (!user) throw new AppError("Không tìm thấy tài khoản nhân viên.", 404);
+        users.set(userId, user);
+    }
+    return users;
+}
+
+async function transferStaffBranch(targetUserId, {
+    branchId,
+    reason,
+    sourceReplacementManagerId = null,
+    destinationManagerId = null
+} = {}, adminId, auditRequest = null) {
+    if (!targetUserId || !Number.isSafeInteger(Number(branchId)) || Number(branchId) <= 0) {
+        throw new AppError("Nhân viên hoặc chi nhánh đích không hợp lệ.", 400);
+    }
+    const cleanReason = normalizeReason(reason);
+    const targetBranchId = Number(branchId);
+    const snapshot = await userModel.findByIdAdmin(targetUserId);
+    if (!snapshot) throw new AppError("Không tìm thấy tài khoản nhân viên.", 404);
+    if (!INTERNAL_STAFF_ROLES.has(snapshot.role) || Number(snapshot.isDelete) !== 0 || Number(snapshot.isVerified) !== 1) {
+        throw new AppError("Chỉ nhân viên nội bộ đang hoạt động và đã xác minh mới được điều chuyển.", 409);
+    }
+    const sourceBranchId = Number(snapshot.branch_id);
+    if (!Number.isSafeInteger(sourceBranchId) || sourceBranchId <= 0) {
+        throw new AppError("Nhân viên chưa được gán chi nhánh hợp lệ.", 409);
+    }
+    if (sourceBranchId === targetBranchId) {
+        throw new AppError("Nhân viên đã thuộc chi nhánh được chọn.", 400);
+    }
+
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const branches = await lockBranches([sourceBranchId, targetBranchId], transaction);
+        const sourceBranch = branches.get(sourceBranchId);
+        const targetBranch = branches.get(targetBranchId);
+        if (Number(targetBranch.is_active) !== 1) {
+            throw new AppError("Chi nhánh đích phải đang hoạt động.", 409);
+        }
+
+        const relatedIds = [targetUserId];
+        if (snapshot.role === "Manager") relatedIds.push(sourceReplacementManagerId, destinationManagerId);
+        const users = await lockStaffUsers(relatedIds, transaction);
+        const movingStaff = users.get(String(targetUserId));
+        if (movingStaff.role !== snapshot.role || Number(movingStaff.branch_id) !== sourceBranchId
+            || Number(movingStaff.isDelete) !== 0 || Number(movingStaff.isVerified) !== 1) {
+            throw new AppError("Thông tin nhân viên đã thay đổi, vui lòng tải lại.", 409);
+        }
+
+        let sourceReplacement = null;
+        let destinationManager = null;
+        if (movingStaff.role === "Shipper") {
+            const unfinished = await orderAssignmentModel.findUnfinishedByShipperId(targetUserId, transaction);
+            if (unfinished) {
+                throw new AppError("Không thể điều chuyển Shipper đang có assignment chưa hoàn thành.", 409, undefined, {
+                    code: "SHIPPER_HAS_UNFINISHED_ASSIGNMENT"
+                });
+            }
+        } else if (movingStaff.role === "Manager") {
+            if (!destinationManagerId) {
+                throw new AppError("Điều chuyển Manager cần xác định Manager hiện tại của chi nhánh đích để thay thế.", 409, undefined, {
+                    code: "MANAGER_REPLACEMENT_REQUIRED"
+                });
+            }
+            destinationManager = users.get(String(destinationManagerId));
+            if (!destinationManager || destinationManager.id === movingStaff.id
+                || destinationManager.role !== "Manager"
+                || Number(destinationManager.branch_id) !== targetBranchId
+                || Number(destinationManager.isDelete) !== 0
+                || Number(destinationManager.isVerified) !== 1) {
+                throw new AppError("Manager thay thế tại chi nhánh đích không hợp lệ.", 409);
+            }
+            if (Number(sourceBranch.is_active) === 1) {
+                if (!sourceReplacementManagerId) {
+                    throw new AppError("Chi nhánh nguồn đang hoạt động; phải chọn Employee đã xác minh làm Manager thay thế.", 409, undefined, {
+                        code: "SOURCE_MANAGER_REPLACEMENT_REQUIRED"
+                    });
+                }
+                sourceReplacement = users.get(String(sourceReplacementManagerId));
+                if (!sourceReplacement || sourceReplacement.role !== "Employee"
+                    || Number(sourceReplacement.branch_id) !== sourceBranchId
+                    || Number(sourceReplacement.isDelete) !== 0
+                    || Number(sourceReplacement.isVerified) !== 1) {
+                    throw new AppError("Manager thay thế tại chi nhánh nguồn phải là Employee cùng chi nhánh, đang hoạt động và đã xác minh.", 409);
+                }
+            } else if (sourceReplacementManagerId) {
+                sourceReplacement = users.get(String(sourceReplacementManagerId));
+                if (!sourceReplacement || sourceReplacement.role !== "Employee"
+                    || Number(sourceReplacement.branch_id) !== sourceBranchId
+                    || Number(sourceReplacement.isDelete) !== 0 || Number(sourceReplacement.isVerified) !== 1) {
+                    throw new AppError("Employee được chọn làm Manager thay thế không hợp lệ.", 409);
+                }
+            }
+
+            await userModel.updateStaffAssignment(destinationManager.id, {
+                role: "Employee",
+                branchId: targetBranchId
+            }, transaction);
+        }
+
+        const transferred = await userModel.updateStaffAssignment(targetUserId, {
+            role: movingStaff.role,
+            branchId: targetBranchId
+        }, transaction);
+        if (!transferred) throw new AppError("Không thể cập nhật chi nhánh nhân viên.", 409);
+        if (movingStaff.role === "Manager" && sourceReplacement) {
+            await userModel.updateStaffAssignment(sourceReplacement.id, {
+                role: "Manager",
+                branchId: sourceBranchId
+            }, transaction);
+        }
+
+        if (movingStaff.role === "Manager") {
+            const destinationCount = await branchModel.countVerifiedManagers(targetBranchId, transaction);
+            const sourceCount = Number(sourceBranch.is_active) === 1
+                ? await branchModel.countVerifiedManagers(sourceBranchId, transaction)
+                : null;
+            if (destinationCount !== 1 || (sourceCount !== null && sourceCount !== 1)) {
+                throw new AppError("Điều chuyển làm mất điều kiện Manager của chi nhánh.", 409);
+            }
+        }
+
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "TRANSFER_STAFF_BRANCH",
+                entityType: "USER",
+                entityId: targetUserId,
+                beforeData: {
+                    staffId: targetUserId,
+                    role: movingStaff.role,
+                    branchId: sourceBranchId,
+                    branchCode: sourceBranch.code,
+                    reason: cleanReason,
+                    sourceReplacementManagerId: sourceReplacement?.id || null,
+                    destinationManagerId: destinationManager?.id || null
+                },
+                afterData: {
+                    staffId: targetUserId,
+                    role: movingStaff.role,
+                    branchId: targetBranchId,
+                    branchCode: targetBranch.code,
+                    reason: cleanReason,
+                    sourceReplacementManagerId: sourceReplacement?.id || null,
+                    destinationManagerId: destinationManager?.id || null
+                }
+            }, transaction);
+        }
+        await transaction.commit();
+        return transferred;
+    } catch (error) {
+        try { await transaction.rollback(); } catch { void error; }
+        throw error;
+    }
+}
+
+async function changeStaffRole(targetUserId, { role, replacementManagerId = null, reason } = {}, adminId, auditRequest = null) {
+    if (!INTERNAL_STAFF_ROLES.has(role)) throw new AppError("Vai trò nhân viên không hợp lệ.", 400);
+    const cleanReason = normalizeReason(reason);
+    const snapshot = await userModel.findByIdAdmin(targetUserId);
+    if (!snapshot || !INTERNAL_STAFF_ROLES.has(snapshot.role) || Number(snapshot.isDelete) !== 0 || !snapshot.branch_id) {
+        throw new AppError("Chỉ có thể đổi vai trò tài khoản nhân viên nội bộ đang hoạt động.", 409);
+    }
+    if (snapshot.role === role) throw new AppError("Nhân viên đã có vai trò được chọn.", 400);
+    const branchId = Number(snapshot.branch_id);
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const branches = await lockBranches([branchId], transaction);
+        const ids = [targetUserId, replacementManagerId].filter(Boolean);
+        const users = await lockStaffUsers(ids, transaction);
+        const staff = users.get(String(targetUserId));
+        if (staff.role !== snapshot.role || Number(staff.branch_id) !== branchId || Number(staff.isDelete) !== 0) {
+            throw new AppError("Nhân viên đã thay đổi, vui lòng tải lại.", 409);
+        }
+        let replacement = null;
+        if (staff.role === "Manager" && Number(branches.get(branchId).is_active) === 1) {
+            if (!replacementManagerId) {
+                throw new AppError("Không thể hạ quyền Manager cuối cùng của chi nhánh đang hoạt động.", 409, undefined, {
+                    code: "BRANCH_MANAGER_REPLACEMENT_REQUIRED"
+                });
+            }
+            replacement = users.get(String(replacementManagerId));
+            if (!replacement || replacement.role !== "Employee" || Number(replacement.isDelete) !== 0
+                || Number(replacement.isVerified) !== 1 || Number(replacement.branch_id) !== branchId) {
+                throw new AppError("Manager thay thế phải là Employee đã xác minh cùng chi nhánh.", 409);
+            }
+        }
+        if (staff.role === "Shipper" && role !== "Shipper") {
+            const unfinished = await orderAssignmentModel.findUnfinishedByShipperId(targetUserId, transaction);
+            if (unfinished) throw new AppError("Không thể đổi vai trò Shipper đang có assignment chưa hoàn thành.", 409);
+        }
+        if (role === "Manager") {
+            if (Number(branches.get(branchId).is_active) === 1 && Number(staff.isVerified) !== 1) {
+                throw new AppError("Manager của chi nhánh đang hoạt động phải xác minh OTP trước.", 409);
+            }
+            const otherManager = await userModel.findActiveManagerByBranchForUpdate(branchId, transaction, targetUserId);
+            if (otherManager) throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, undefined, { code: "BRANCH_MANAGER_EXISTS" });
+        }
+        const updated = await userModel.updateStaffAssignment(targetUserId, { role, branchId }, transaction);
+        if (!updated) throw new AppError("Không thể cập nhật vai trò nhân viên.", 409);
+        if (replacement) {
+            const promoted = await userModel.updateStaffAssignment(replacement.id, { role: "Manager", branchId }, transaction);
+            if (!promoted) throw new AppError("Không thể phân công Manager thay thế.", 409);
+        }
+        if (Number(branches.get(branchId).is_active) === 1
+            && await branchModel.countVerifiedManagers(branchId, transaction) !== 1) {
+            throw new AppError("Chi nhánh đang hoạt động phải có đúng một Manager đã xác minh.", 409);
+        }
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "CHANGE_STAFF_ROLE",
+                entityType: "USER",
+                entityId: targetUserId,
+                beforeData: { staffId: targetUserId, role: staff.role, branchId, replacementManagerId, reason: cleanReason },
+                afterData: { staffId: targetUserId, role, branchId, replacementManagerId, reason: cleanReason }
+            }, transaction);
+        }
+        await transaction.commit();
+        return updated;
+    } catch (error) {
+        try { await transaction.rollback(); } catch { void error; }
+        throw error;
+    }
+}
+
 async function blockUser(targetUserId, { blockReason = null } = {}, adminId, auditRequest = null) {
     if (!targetUserId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
@@ -221,12 +479,11 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId, aud
         throw new AppError("Không thể tự chặn tài khoản của chính mình.", 400);
     }
 
-    const user = await userModel.findByIdAdmin(targetUserId);
-    if (!user) {
+    const snapshot = await userModel.findByIdAdmin(targetUserId);
+    if (!snapshot) {
         throw new AppError("Không tìm thấy thông tin người dùng.", 404);
     }
-
-    if (user.role === "Admin") {
+    if (snapshot.role === "Admin") {
         throw new AppError("Không thể chặn tài khoản Quản trị viên.", 403);
     }
 
@@ -234,32 +491,53 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId, aud
     if (cleanReason && cleanReason.length > 255) {
         throw new AppError("Lý do chặn không được vượt quá 255 ký tự.", 400);
     }
-
-    if (user.isDelete === 1) {
-        return user;
-    }
+    if (Number(snapshot.isDelete) === 1) return snapshot;
 
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     let blockedUser;
     try {
-        const acceptedAssignment = await orderAssignmentModel.findActiveAcceptedByShipperId(targetUserId, transaction);
-        if (acceptedAssignment) {
-            throw new AppError("Không thể khóa shipper đang có đơn đã nhận và đang giao. Vui lòng hoàn tất hoặc xử lý đơn trước.", 409);
+        const branchId = INTERNAL_STAFF_ROLES.has(snapshot.role) ? Number(snapshot.branch_id) : null;
+        if (INTERNAL_STAFF_ROLES.has(snapshot.role) && (!Number.isSafeInteger(branchId) || branchId <= 0)) {
+            throw new AppError("Nhân viên chưa được gán chi nhánh hợp lệ.", 409);
+        }
+        let branch = null;
+        if (branchId) {
+            branch = (await lockBranches([branchId], transaction)).get(branchId);
+            if (snapshot.role === "Manager" && Number(branch.is_active) === 1
+                && Number(snapshot.isVerified) === 1
+                && await branchModel.countVerifiedManagers(branchId, transaction) <= 1) {
+                throw new AppError("Không thể khóa Manager cuối cùng đã xác minh của chi nhánh đang hoạt động.", 409, undefined, {
+                    code: "ACTIVE_BRANCH_MANAGER_REQUIRED"
+                });
+            }
+        }
+
+        const current = await userModel.findStaffByIdForUpdate(targetUserId, transaction);
+        if (!current || Number(current.isDelete) !== 0 || current.role !== snapshot.role
+            || (branchId && Number(current.branch_id) !== branchId)) {
+            throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng tải lại.", 409);
+        }
+        if (current.role === "Shipper") {
+            const acceptedAssignment = await orderAssignmentModel.findActiveAcceptedByShipperId(targetUserId, transaction);
+            if (acceptedAssignment) {
+                throw new AppError("Không thể khóa shipper đang có đơn đã nhận và đang giao. Vui lòng hoàn tất hoặc xử lý đơn trước.", 409);
+            }
         }
         blockedUser = await userModel.block(targetUserId, cleanReason, transaction);
         if (!blockedUser) {
-            await transaction.rollback();
             throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
         }
-        await orderAssignmentModel.cancelActiveByShipperId(targetUserId, "Tài khoản shipper đã bị khóa.", transaction);
+        if (current.role === "Shipper") {
+            await orderAssignmentModel.cancelActiveByShipperId(targetUserId, "Tài khoản shipper đã bị khóa.", transaction);
+        }
         if (auditRequest) {
             await auditLogService.record(auditRequest, {
                 action: "BLOCK_USER",
                 entityType: "USER",
                 entityId: blockedUser.id,
-                beforeData: userStatusSnapshot(user),
+                beforeData: userStatusSnapshot(current),
                 afterData: userStatusSnapshot(blockedUser),
             }, transaction);
         }
@@ -267,9 +545,6 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId, aud
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }
         throw error;
-    }
-    if (!blockedUser) {
-        throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
     }
 
     await userModel.revokeUserRefreshTokens(targetUserId);
@@ -281,29 +556,52 @@ async function restoreUser(targetUserId, auditRequest = null) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
 
-    const user = await userModel.findByIdAdmin(targetUserId);
-    if (!user) {
+    const snapshot = await userModel.findByIdAdmin(targetUserId);
+    if (!snapshot) {
         throw new AppError("Không tìm thấy thông tin người dùng.", 404);
     }
-
-    if (user.isDelete === 0) {
-        return user;
-    }
+    if (Number(snapshot.isDelete) === 0) return snapshot;
 
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        const branchId = INTERNAL_STAFF_ROLES.has(snapshot.role) && snapshot.branch_id !== null
+            ? Number(snapshot.branch_id)
+            : null;
+        if (INTERNAL_STAFF_ROLES.has(snapshot.role) && (!Number.isSafeInteger(branchId) || branchId <= 0)) {
+            throw new AppError("Nhân viên chưa được gán chi nhánh hợp lệ.", 409);
+        }
+        let branch = null;
+        if (branchId) {
+            branch = (await lockBranches([branchId], transaction)).get(branchId);
+            if (Number(branch.isDelete) !== 0) {
+                throw new AppError("Không thể khôi phục nhân viên vào chi nhánh đã ngừng sử dụng.", 409);
+            }
+        }
+        const current = await userModel.findStaffByIdForUpdate(targetUserId, transaction);
+        if (!current || Number(current.isDelete) !== 1 || current.role !== snapshot.role
+            || (branchId && Number(current.branch_id) !== branchId)) {
+            throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng tải lại.", 409);
+        }
+        if (current.role === "Manager" && branch && Number(branch.is_active) === 1
+            && Number(current.isVerified) !== 1) {
+            throw new AppError("Manager phải xác minh OTP trước khi khôi phục vào chi nhánh đang hoạt động.", 409);
+        }
         const restoredUser = await userModel.restore(targetUserId, transaction);
         if (!restoredUser) {
-            throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng thử lại.", 409);
+            throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng tải lại.", 409);
+        }
+        if (restoredUser.role === "Manager" && branch && Number(branch.is_active) === 1
+            && await branchModel.countVerifiedManagers(branchId, transaction) !== 1) {
+            throw new AppError("Chi nhánh đang hoạt động phải có đúng một Manager đã xác minh.", 409);
         }
         if (auditRequest) {
             await auditLogService.record(auditRequest, {
                 action: "RESTORE_USER",
                 entityType: "USER",
                 entityId: restoredUser.id,
-                beforeData: userStatusSnapshot(user),
+                beforeData: userStatusSnapshot(current),
                 afterData: userStatusSnapshot(restoredUser),
             }, transaction);
         }
@@ -334,6 +632,8 @@ module.exports = {
     getAdminUserById,
     blockUser,
     restoreUser,
-    changeUserStatus
+    changeUserStatus,
+    transferStaffBranch,
+    changeStaffRole
 };
 
