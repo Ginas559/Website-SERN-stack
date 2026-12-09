@@ -77,6 +77,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [orderStatusFilter, setOrderStatusFilter] = useState('all')
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all')
   const [orderDeliveryTypeFilter, setOrderDeliveryTypeFilter] = useState('all')
+  const [orderBranchFilter, setOrderBranchFilter] = useState('all')
   const [orderSortBy, setOrderSortBy] = useState('createdAt')
   const [orderSortOrder, setOrderSortOrder] = useState('DESC')
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -221,6 +222,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ...(orderStatusFilter !== 'all' ? { status: orderStatusFilter } : {}),
       ...(orderPaymentFilter !== 'all' ? { paymentMethod: orderPaymentFilter } : {}),
       ...(orderDeliveryTypeFilter !== 'all' ? { deliveryType: orderDeliveryTypeFilter } : {}),
+      ...(orderBranchFilter !== 'all' ? { branchId: orderBranchFilter } : {}),
       sortBy: orderSortBy,
       sortOrder: orderSortOrder,
     }
@@ -244,7 +246,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
+  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
 
   useEffect(() => {
     let isCurrent = true
@@ -509,6 +511,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setOrderPage(1)
   }, [orderDeliveryTypeFilter, orderPage])
 
+  const handleOrderBranchChange = useCallback((val) => {
+    if (val === orderBranchFilter && orderPage === 1) return
+    setOrdersLoading(true)
+    setOrderBranchFilter(val)
+    setOrderPage(1)
+  }, [orderBranchFilter, orderPage])
+
   const handleOrderPageChange = useCallback((nextPage) => {
     if (nextPage === orderPage) return
     setOrdersLoading(true)
@@ -532,6 +541,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       orderStatusFilter !== 'all' ||
       orderPaymentFilter !== 'all' ||
       orderDeliveryTypeFilter !== 'all' ||
+      orderBranchFilter !== 'all' ||
       orderSortBy !== 'createdAt' ||
       orderSortOrder !== 'DESC' ||
       orderPage !== 1
@@ -541,10 +551,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setOrderStatusFilter('all')
     setOrderPaymentFilter('all')
     setOrderDeliveryTypeFilter('all')
+    setOrderBranchFilter('all')
     setOrderSortBy('createdAt')
     setOrderSortOrder('DESC')
     setOrderPage(1)
-  }, [orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderPage])
+  }, [orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderPage])
 
   const handlePromoSearchChange = useCallback((val) => {
     if (val === promoSearch && promoPage === 1) return
@@ -962,6 +973,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={orderStatusFilter}
           paymentMethodFilter={orderPaymentFilter}
           deliveryTypeFilter={orderDeliveryTypeFilter}
+          branchFilter={orderBranchFilter}
+          branches={adminBranches}
+          onBranchFilterChange={handleOrderBranchChange}
           sortBy={orderSortBy}
           sortOrder={orderSortOrder}
           onSearchChange={handleOrderSearchChange}

@@ -63,6 +63,9 @@ function AdminOrderTable({
   statusFilter = 'all',
   paymentMethodFilter = 'all',
   deliveryTypeFilter = 'all',
+  branchFilter = 'all',
+  branches = [],
+  onBranchFilterChange,
   sortBy = 'createdAt',
   sortOrder = 'DESC',
   onSearchChange,
@@ -223,6 +226,17 @@ function AdminOrderTable({
             <option value="all">Tất cả tuyến giao</option>
             <option value="INTERNAL">Nội thành · Shipper nội bộ</option>
             <option value="GHN">Ngoại thành · GHN</option>
+          </select>
+          <select
+            className="admin-filter-select"
+            value={branchFilter}
+            onChange={(e) => onBranchFilterChange?.(e.target.value)}
+            title="Lọc theo chi nhánh xử lý đơn"
+          >
+            <option value="all">Tất cả chi nhánh</option>
+            {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
+              <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+            ))}
           </select>
           <select
             className="admin-filter-select"

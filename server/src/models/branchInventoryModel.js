@@ -39,6 +39,85 @@ async function getStockByBranchMap(branchId, bookIds = []) {
     return map;
 }
 
+// Aggregate quantity sync reads every branch row, so lock books before branch inventory rows.
+async function lockBooksForStockUpdate(transaction, bookIds = []) {
+    const cleanIds = [...new Set(bookIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))].sort((a, b) => a - b);
+    for (const bookId of cleanIds) {
+        await new sql.Request(transaction)
+            .input("book_id", sql.Int, bookId)
+            .query("SELECT id FROM dbo.books WITH (UPDLOCK, HOLDLOCK) WHERE id = @book_id");
+    }
+}
+
+async function lockAllBooksForStockUpdate(transaction) {
+    await new sql.Request(transaction)
+        .query("SELECT id FROM dbo.books WITH (UPDLOCK) ORDER BY id ASC");
+}
+
+async function deductStock(transaction, branchId, bookId, quantity) {
+    await lockBooksForStockUpdate(transaction, [bookId]);
+    const result = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .input("quantity", sql.Int, quantity)
+        .query(`
+            UPDATE dbo.branch_inventory
+            SET quantity = quantity - @quantity,
+                updatedAt = SYSUTCDATETIME()
+            OUTPUT INSERTED.quantity
+            WHERE branch_id = @branch_id
+              AND book_id = @book_id
+              AND quantity >= @quantity
+        `);
+
+    if (!result.recordset[0]) {
+        throw new AppError("Tồn kho tại chi nhánh vừa thay đổi. Vui lòng kiểm tra lại số lượng và thử lại.", 409);
+    }
+
+    await syncBookTotalQuantity(transaction, bookId);
+    return Number(result.recordset[0].quantity);
+}
+
+async function lockBranchForStockRestore(transaction, branchId) {
+    const result = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .query("SELECT id FROM dbo.branches WITH (UPDLOCK, HOLDLOCK) WHERE id = @branch_id");
+    if (!result.recordset[0]) {
+        throw new AppError("Không tìm thấy chi nhánh gốc của đơn hàng để hoàn tồn kho.", 404);
+    }
+}
+
+async function restoreStock(transaction, branchId, bookId, quantity) {
+    await lockBooksForStockUpdate(transaction, [bookId]);
+    await lockBranchForStockRestore(transaction, branchId);
+
+    const inventoryResult = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .query(`SELECT quantity FROM dbo.branch_inventory WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branch_id AND book_id = @book_id`);
+
+    if (inventoryResult.recordset[0]) {
+        await new sql.Request(transaction)
+            .input("branch_id", sql.Int, branchId)
+            .input("book_id", sql.Int, bookId)
+            .input("quantity", sql.Int, quantity)
+            .query(`UPDATE dbo.branch_inventory
+                    SET quantity = quantity + @quantity,
+                        updatedAt = SYSUTCDATETIME()
+                    WHERE branch_id = @branch_id AND book_id = @book_id`);
+    } else {
+        await new sql.Request(transaction)
+            .input("branch_id", sql.Int, branchId)
+            .input("book_id", sql.Int, bookId)
+            .input("quantity", sql.Int, quantity)
+            .query(`INSERT INTO dbo.branch_inventory (branch_id, book_id, quantity)
+                    VALUES (@branch_id, @book_id, @quantity)`);
+    }
+
+    await syncBookTotalQuantity(transaction, bookId);
+}
+
 async function getStockSummaryByBook(bookId) {
     const pool = await connectDB();
     const result = await pool.request()
@@ -220,6 +299,7 @@ async function setStock(branchId, bookId, quantity) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        await lockBooksForStockUpdate(transaction, [bookId]);
         const branch = await branchModel.findByIdForUpdate(branchId, transaction);
         if (!branch) {
             throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
@@ -301,6 +381,11 @@ async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = n
 module.exports = {
     getStockByBranch,
     getStockByBranchMap,
+    lockBooksForStockUpdate,
+    lockAllBooksForStockUpdate,
+    lockBranchForStockRestore,
+    deductStock,
+    restoreStock,
     getStockSummaryByBook,
     findInventoryByBranch,
     syncBookTotalQuantity,

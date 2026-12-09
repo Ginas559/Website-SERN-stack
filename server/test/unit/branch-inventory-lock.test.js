@@ -16,6 +16,10 @@ function createRequestStub(events) {
     return class FakeRequest {
         input() { return this; }
         async query(queryText) {
+            if (/SELECT id FROM dbo\.books WITH \(UPDLOCK, HOLDLOCK\)/i.test(queryText)) {
+                events.push("book-lock");
+                return { rowsAffected: [0], recordset: [] };
+            }
             if (/UPDATE dbo\.branch_inventory/i.test(queryText)) {
                 events.push("stock-write");
                 return { rowsAffected: [1], recordset: [] };
@@ -49,12 +53,12 @@ describe("Unit: branch inventory write locking", () => {
 
         const result = await branchInventoryModel.setStock(9, 2, 8);
 
-        assert.deepEqual(events, ["begin", "branch-lock", "stock-write", "total-sync", "commit"]);
+        assert.deepEqual(events, ["begin", "book-lock", "branch-lock", "stock-write", "total-sync", "commit"]);
         assert.equal(state.committed, true);
         assert.equal(result.total_quantity, 8);
     });
 
-    it("locks the branch before a book quantity update to keep branch-first lock order", async () => {
+    it("locks the book before the branch for quantity updates", async () => {
         const events = [];
         class FakeTransaction {
             async begin() { events.push("begin"); }
@@ -78,7 +82,20 @@ describe("Unit: branch inventory write locking", () => {
 
         await bookModel.update(2, { quantity: 8, branchId: 9 });
 
-        assert.deepEqual(events, ["begin", "branch-lock", "total-sync", "inventory-sync", "commit"]);
+        assert.deepEqual(events, ["begin", "book-lock", "branch-lock", "total-sync", "inventory-sync", "commit"]);
+    });
+
+    it("locks distinct book rows in ascending order", async () => {
+        const lockedBookIds = [];
+        class FakeRequest {
+            input(name, _type, value) { this.bookId = value; return this; }
+            async query() { lockedBookIds.push(this.bookId); return { recordset: [] }; }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        await branchInventoryModel.lockBooksForStockUpdate("tx", [5, 2, 5, 0]);
+
+        assert.deepEqual(lockedBookIds, [2, 5]);
     });
 
     it("locks branch rows in deterministic order before seeding inventory", async () => {
@@ -115,6 +132,96 @@ describe("Unit: branch inventory write locking", () => {
         });
 
         await assert.rejects(() => branchInventoryModel.setStock(9, 2, 8), (error) => error.statusCode === 404);
-        assert.deepEqual(events, ["begin", "branch-lock", "rollback"]);
+        assert.deepEqual(events, ["begin", "book-lock", "branch-lock", "rollback"]);
+    });
+
+    it("conditionally deducts branch stock and synchronizes the total book quantity", async () => {
+        const queries = [];
+        class FakeRequest {
+            constructor(transaction) { assert.equal(transaction, "tx"); this.inputs = new Map(); }
+            input(name, _type, value) { this.inputs.set(name, value); return this; }
+            async query(queryText) {
+                queries.push({ queryText, inputs: new Map(this.inputs) });
+                if (/UPDATE dbo\.branch_inventory/i.test(queryText)) return { recordset: [{ quantity: 4 }] };
+                if (/UPDATE dbo\.books/i.test(queryText)) return { recordset: [{ quantity: 12 }] };
+                return { recordset: [] };
+            }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        const result = await branchInventoryModel.deductStock("tx", 9, 2, 3);
+
+        assert.equal(result, 4);
+        assert.equal(queries.length, 3);
+        assert.match(queries[0].queryText, /FROM dbo\.books WITH \(UPDLOCK, HOLDLOCK\)/);
+        assert.equal(queries[1].inputs.get("branch_id"), 9);
+        assert.equal(queries[1].inputs.get("book_id"), 2);
+        assert.equal(queries[1].inputs.get("quantity"), 3);
+        assert.match(queries[1].queryText, /quantity >= @quantity/);
+        assert.match(queries[2].queryText, /UPDATE dbo\.books/);
+    });
+
+    it("does not synchronize total quantity when branch stock deduction fails", async () => {
+        const queries = [];
+        class FakeRequest {
+            constructor() { this.inputs = new Map(); }
+            input(name, _type, value) { this.inputs.set(name, value); return this; }
+            async query(queryText) {
+                queries.push(queryText);
+                return { recordset: [] };
+            }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        await assert.rejects(() => branchInventoryModel.deductStock("tx", 9, 2, 3), (error) => error.statusCode === 409);
+        assert.equal(queries.length, 2);
+        assert.match(queries[1], /UPDATE dbo\.branch_inventory/);
+    });
+
+    it("restores stock to the branch and synchronizes aggregate quantity", async () => {
+        const queries = [];
+        class FakeRequest {
+            constructor() { this.inputs = new Map(); }
+            input(name, _type, value) { this.inputs.set(name, value); return this; }
+            async query(queryText) {
+                queries.push({ queryText, inputs: new Map(this.inputs) });
+                if (/FROM dbo\.branches WITH \(UPDLOCK, HOLDLOCK\)/i.test(queryText)) return { recordset: [{ id: 9 }] };
+                if (/FROM dbo\.branch_inventory WITH \(UPDLOCK, HOLDLOCK\)/i.test(queryText)) return { recordset: [{ quantity: 4 }] };
+                if (/UPDATE dbo\.books/i.test(queryText)) return { recordset: [{ quantity: 13 }] };
+                return { recordset: [] };
+            }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        await branchInventoryModel.restoreStock("tx", 9, 2, 3);
+
+        assert.match(queries[0].queryText, /FROM dbo\.books WITH \(UPDLOCK, HOLDLOCK\)/);
+        assert.match(queries[1].queryText, /dbo\.branches WITH \(UPDLOCK, HOLDLOCK\)/);
+        assert.match(queries[2].queryText, /dbo\.branch_inventory WITH \(UPDLOCK, HOLDLOCK\)/);
+        assert.match(queries[3].queryText, /SET quantity = quantity \+ @quantity/);
+        assert.equal(queries[3].inputs.get("branch_id"), 9);
+        assert.equal(queries[3].inputs.get("book_id"), 2);
+        assert.equal(queries[3].inputs.get("quantity"), 3);
+        assert.match(queries[4].queryText, /UPDATE dbo\.books/);
+    });
+
+    it("inserts a branch inventory row when cancellation restores missing stock", async () => {
+        const queries = [];
+        class FakeRequest {
+            constructor() { this.inputs = new Map(); }
+            input(name, _type, value) { this.inputs.set(name, value); return this; }
+            async query(queryText) {
+                queries.push(queryText);
+                if (/FROM dbo\.branches WITH \(UPDLOCK, HOLDLOCK\)/i.test(queryText)) return { recordset: [{ id: 9 }] };
+                if (/UPDATE dbo\.books/i.test(queryText)) return { recordset: [{ quantity: 3 }] };
+                return { recordset: [] };
+            }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        await branchInventoryModel.restoreStock("tx", 9, 2, 3);
+
+        assert.ok(queries.some((queryText) => /INSERT INTO dbo\.branch_inventory/.test(queryText)));
+        assert.ok(queries.some((queryText) => /UPDATE dbo\.books/.test(queryText)));
     });
 });

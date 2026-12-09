@@ -46,4 +46,28 @@ describe("Unit: Employee branch-scoped orders", () => {
         );
         assert.equal(queriedOrders, false);
     });
+
+    it("rejects Employee cancellation of paid VNPAY orders before any mutation", async () => {
+        const order = {
+            id: "order-vnpay-paid",
+            user_id: "customer-1",
+            branch_id: 17,
+            status: 1,
+            payment_method: "VNPAY",
+            items: [{ book_id: 7, quantity: 1 }]
+        };
+        let mutationCalled = false;
+        stubs.stub(orderModel, "findById", async () => order);
+        stubs.stub(orderModel, "updateStatus", async () => { mutationCalled = true; });
+
+        await assert.rejects(
+            () => orderService.updateOrderStatus(order.id, 4, {
+                currentStatus: 1,
+                actorRole: "Employee",
+                actorId: "employee-1"
+            }),
+            (error) => error.statusCode === 403 && error.code === "EMPLOYEE_VNPAY_CANCELLATION_FORBIDDEN"
+        );
+        assert.equal(mutationCalled, false);
+    });
 });

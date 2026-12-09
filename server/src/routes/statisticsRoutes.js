@@ -43,7 +43,12 @@ const chartQueryValidators = [
         .bail()
 ];
 
-router.get("/overview", controller.getOverview);
+router.get(
+    "/overview",
+    [query("branchId").optional().isInt({ min: 1 }).withMessage("Mã chi nhánh không hợp lệ.").toInt()],
+    validate,
+    controller.getOverview
+);
 
 router.get("/revenue-orders", chartQueryValidators, validate, controller.getRevenueChart);
 

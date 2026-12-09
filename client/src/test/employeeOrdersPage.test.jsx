@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EmployeeOrdersPage from '../components/EmployeeOrdersPage'
 import orderService from '../services/orderService'
@@ -18,6 +18,26 @@ afterEach(() => {
 })
 
 describe('EmployeeOrdersPage', () => {
+  it('blocks paid VNPAY cancellation in the employee UI', async () => {
+    const user = userEvent.setup()
+    const order = {
+      id: 'paid-vnpay', status: 1, total: 25000, payment_method: 'VNPAY',
+      recipientName: 'Customer', shippingAddress: 'Branch delivery address',
+      items: [{ order_id: 'paid-vnpay', book_id: 7, book_title: 'Book', quantity: 1, total: 25000 }],
+    }
+    orderService.getEmployeeOrders.mockResolvedValue({ data: { orders: [order], totalPages: 1 } })
+    orderService.getEmployeeOrderDetails.mockResolvedValue({ data: order })
+
+    render(<EmployeeOrdersPage />)
+    await screen.findByText('paid-vnpay')
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }))
+    expect(await screen.findByText('Branch delivery address')).toBeInTheDocument()
+    const statusSelect = screen.getByLabelText('Cập nhật trạng thái')
+    expect(within(statusSelect).getByRole('option', { name: 'Đã xác nhận' })).toBeInTheDocument()
+    expect(within(statusSelect).queryByRole('option', { name: 'Đã hủy' })).not.toBeInTheDocument()
+    expect(orderService.updateEmployeeOrderStatus).not.toHaveBeenCalled()
+  })
+
   it('loads branch orders and submits status without a client branch identifier', async () => {
     const user = userEvent.setup()
     const order = {

@@ -219,6 +219,12 @@ router.get(
             .isIn(["INTERNAL", "GHN"])
             .withMessage("Loại giao hàng không hợp lệ.")
             .bail(),
+        query("branchId")
+            .optional()
+            .isInt({ min: 1 })
+            .withMessage("Mã chi nhánh không hợp lệ.")
+            .bail()
+            .toInt(),
         query("sortBy")
             .optional()
             .isIn(["createdAt", "total", "total_quantity", "status", "customer_name", "id"])
@@ -314,6 +320,7 @@ router.post(
 
 router.patch(
     "/:id/cancel",
+    restrictTo("Customer", "Admin"),
     [
         param("id")
             .isUUID()

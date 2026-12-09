@@ -151,6 +151,10 @@ async function createPaymentUrlForOrder(orderId, userId, { ipAddr = "127.0.0.1",
         throw new AppError("Bạn không có quyền thanh toán đơn hàng này.", 403);
     }
 
+    if (String(order.payment_method || "").toUpperCase() !== "VNPAY") {
+        throw new AppError("Chỉ đơn hàng sử dụng VNPAY mới được tạo URL thanh toán.", 400);
+    }
+
     if (Number(order.status) === 1) {
         throw new AppError("Đơn hàng này đã được xác nhận thanh toán.", 400);
     }
@@ -188,6 +192,9 @@ async function processPaymentReturn(queryParams = {}) {
     const order = await orderModel.findById(orderId, { includeItems: true });
     if (!order) {
         throw new AppError("Không tìm thấy đơn hàng tương ứng với mã giao dịch.", 404);
+    }
+    if (String(order.payment_method || "").toUpperCase() !== "VNPAY") {
+        throw new AppError("Đơn hàng không sử dụng VNPAY.", 400);
     }
 
     const expectedAmount = Math.round(Number(order.total) * 100);
@@ -255,6 +262,9 @@ async function processPaymentIPN(queryParams = {}) {
     const order = await orderModel.findById(orderId, { includeItems: false });
     if (!order) {
         return { RspCode: "01", Message: "Order Not Found" };
+    }
+    if (String(order.payment_method || "").toUpperCase() !== "VNPAY") {
+        return { RspCode: "04", Message: "Order is not a VNPAY order" };
     }
 
     const expectedAmount = Math.round(Number(order.total) * 100);

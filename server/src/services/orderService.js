@@ -4,6 +4,7 @@ const orderModel = require("../models/orderModel");
 const orderItemModel = require("../models/orderItemModel");
 const cartModel = require("../models/cartModel");
 const bookModel = require("../models/bookModel");
+const branchInventoryModel = require("../models/branchInventoryModel");
 const paymentService = require("./paymentService");
 const discountService = require("./discountService");
 const storePolicyService = require("./storePolicyService");
@@ -125,17 +126,21 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         targetItems = cartDetails.filter((item) => selectedSet.has(Number(item.book_id)));
     }
 
+    const branchStockMap = await branchInventoryModel.getStockByBranchMap(
+        branchId,
+        targetItems.map((item) => item.book_id)
+    );
     for (const item of targetItems) {
         if (item.book_is_deleted === 1) {
             throw new AppError(`Ấn phẩm "${item.title || item.book_id}" đã ngừng kinh doanh.`, 400);
         }
-        const stock = Math.max(0, Number(item.stock_quantity) || 0);
+        const stock = Math.max(0, Number(branchStockMap.get(Number(item.book_id))) || 0);
         const requestedQuantity = Math.max(1, Number(item.quantity) || 1);
         if (stock <= 0) {
-            throw new AppError(`Ấn phẩm "${item.title}" tạm thời hết hàng.`, 400);
+            throw new AppError(`Ấn phẩm "${item.title}" tạm thời hết hàng tại chi nhánh đã chọn.`, 400);
         }
         if (requestedQuantity > stock) {
-            throw new AppError(`Ấn phẩm "${item.title}" chỉ còn ${stock} cuốn trong kho (bạn đặt ${requestedQuantity} cuốn).`, 400);
+            throw new AppError(`Ấn phẩm "${item.title}" chỉ còn ${stock} cuốn tại chi nhánh đã chọn (bạn đặt ${requestedQuantity} cuốn).`, 400);
         }
     }
 
@@ -316,7 +321,8 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         provinceId: orderPayload.provinceId || null,
         districtId: orderPayload.toDistrictId || null,
         wardCode: orderPayload.toWardCode || null,
-        ghnCode
+        ghnCode,
+        branchInventoryDeducted: true
     };
 
     let payUrl = null;
@@ -335,6 +341,10 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         transaction = new sql.Transaction(pool);
         await transaction.begin();
 
+        await branchInventoryModel.lockBooksForStockUpdate(
+            transaction,
+            orderItems.map((item) => item.bookId)
+        );
         const lockedBranch = await branchModel.findByIdForUpdate(branchId, transaction);
         assertActiveBranch(lockedBranch);
 
@@ -342,6 +352,7 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             id: orderId,
             userId,
             branchId,
+            inventoryBranchId: branchId,
             total: finalTotal,
             totalQuantity,
             status: 0,
@@ -370,7 +381,7 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         }
 
         for (const item of orderItems) {
-            await bookModel.deductStock(item.bookId, item.quantity, transaction);
+            await branchInventoryModel.deductStock(transaction, branchId, item.bookId, item.quantity);
         }
 
         for (const item of targetItems) {
@@ -455,7 +466,13 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
         throw new AppError("Bạn không có quyền hủy đơn hàng này.", 403);
     }
 
-    if (!adminActor && !employeeActor && order.payment_method === "VNPAY" && Number(order.status) >= 1) {
+    const isVnpayOrder = String(order.payment_method || "").toUpperCase() === "VNPAY";
+    if (employeeActor && isVnpayOrder && Number(order.status) >= 1) {
+        throw new AppError("Nhân viên không được hủy đơn VNPAY đã thanh toán.", 403, undefined, {
+            code: "EMPLOYEE_VNPAY_CANCELLATION_FORBIDDEN"
+        });
+    }
+    if (!adminActor && !employeeActor && isVnpayOrder && Number(order.status) >= 1) {
         throw new AppError("Đơn hàng đã được thanh toán qua VNPAY. Quý khách vui lòng liên hệ bộ phận Chăm sóc khách hàng để được hỗ trợ đối soát và hoàn tiền.", 400);
     }
 
@@ -475,11 +492,32 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
         throw new AppError("Đơn hàng đang trên đường giao, khách hàng không thể tự hủy.", 400);
     }
 
+    const orderItems = order.items && order.items.length > 0
+        ? order.items
+        : await orderItemModel.findByOrderId(orderId);
+    let originalGhnInfo = order.ghn_info;
+    if (typeof originalGhnInfo === "string") {
+        try {
+            originalGhnInfo = JSON.parse(originalGhnInfo);
+        } catch {
+            originalGhnInfo = {};
+        }
+    }
+    const branchInventoryDeducted = order.inventory_branch_id !== null
+        && order.inventory_branch_id !== undefined
+        || originalGhnInfo?.branchInventoryDeducted === true;
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
     try {
+        await branchInventoryModel.lockBooksForStockUpdate(
+            transaction,
+            orderItems.map((item) => item.book_id)
+        );
+        if (branchInventoryDeducted) {
+            await branchInventoryModel.lockBranchForStockRestore(transaction, order.branch_id);
+        }
         const expectedCancelStatus = currentStatus !== null && currentStatus !== undefined ? Number(currentStatus) : order.status;
         const assignmentCancelResult = await orderAssignmentModel.cancelActiveByOrderId(
             orderId,
@@ -498,6 +536,7 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
         } catch {
             ghnInfoObj = {};
         }
+        const committedBranchInventoryDeducted = branchInventoryDeducted || ghnInfoObj.branchInventoryDeducted === true;
 
         ghnInfoObj.cancelReason = reason || (adminActor ? "Quản trị viên hủy đơn hàng" : employeeActor ? "Nhân viên chi nhánh hủy đơn hàng" : "Khách hàng yêu cầu hủy đơn");
         ghnInfoObj.cancelledAt = new Date().toISOString();
@@ -509,12 +548,12 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
             .input("ghn_info", sql.NVarChar(sql.MAX), JSON.stringify(ghnInfoObj))
             .query("UPDATE dbo.orders SET ghn_info = @ghn_info WHERE id = @id");
 
-        const orderItems = order.items && order.items.length > 0
-            ? order.items
-            : await orderItemModel.findByOrderId(orderId);
-
         for (const item of orderItems) {
-            await bookModel.restoreStock(item.book_id, item.quantity, transaction);
+            if (committedBranchInventoryDeducted) {
+                await branchInventoryModel.restoreStock(transaction, order.branch_id, item.book_id, item.quantity);
+            } else {
+                await bookModel.restoreStock(item.book_id, item.quantity, transaction);
+            }
         }
 
         if (order.discount) {
@@ -846,6 +885,12 @@ async function getAllOrdersForAdmin(filters = {}) {
     const parsedDeliveryType = filters.deliveryType === "INTERNAL" || filters.deliveryType === "GHN"
         ? filters.deliveryType
         : null;
+    const parsedBranchId = filters.branchId === null || filters.branchId === undefined || filters.branchId === ""
+        ? null
+        : Number(filters.branchId);
+    if (parsedBranchId !== null && (!Number.isInteger(parsedBranchId) || parsedBranchId <= 0)) {
+        throw new AppError("ID chi nhánh không hợp lệ.", 400);
+    }
 
     const result = await orderModel.findAllForAdmin({
         page: safePage,
@@ -854,6 +899,7 @@ async function getAllOrdersForAdmin(filters = {}) {
         status: parsedStatus,
         paymentMethod: parsedPaymentMethod,
         deliveryType: parsedDeliveryType,
+        branchId: parsedBranchId,
         fromDate: filters.fromDate || null,
         toDate: filters.toDate || null,
         sortBy: filters.sortBy || "createdAt",

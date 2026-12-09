@@ -34,4 +34,26 @@ describe("Unit: order branch persistence", () => {
         assert.match(captured.query, /VALUES\s*\([^)]*@branch_id/);
         assert.equal(created.branch_id, 23);
     });
+
+    it("locks and finds nonterminal orders for a branch", async () => {
+        const captured = { inputs: new Map(), query: "" };
+        class FakeRequest {
+            input(name, _type, value) {
+                captured.inputs.set(name, value);
+                return this;
+            }
+            async query(queryText) {
+                captured.query = queryText;
+                return { recordset: [{ id: "order-1", status: 0 }] };
+            }
+        }
+        stubs.stub(sql, "Request", FakeRequest);
+
+        const order = await orderModel.findNonterminalByBranchId(9, "tx");
+
+        assert.equal(captured.inputs.get("branchId"), 9);
+        assert.match(captured.query, /FROM dbo\.orders WITH \(UPDLOCK, HOLDLOCK\)/);
+        assert.match(captured.query, /status NOT IN \(3, 4\)/);
+        assert.equal(order.id, "order-1");
+    });
 });

@@ -1,6 +1,7 @@
 const branchModel = require("../models/branchModel");
 const branchInventoryModel = require("../models/branchInventoryModel");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
+const orderModel = require("../models/orderModel");
 const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
@@ -242,6 +243,9 @@ async function adminUpdateBranch(id, payload = {}) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        if (fields.isActive !== undefined) {
+            await branchInventoryModel.lockAllBooksForStockUpdate(transaction);
+        }
         const lockedBranch = await branchModel.findByIdForUpdate(id, transaction);
         if (!lockedBranch) {
             throw new AppError("Không tìm thấy chi nhánh.", 404);
@@ -294,6 +298,11 @@ async function adminDeleteBranch(id) {
         const unfinishedAssignment = await orderAssignmentModel.findUnfinishedByBranchId(id, transaction);
         if (unfinishedAssignment) {
             throw new AppError("Không thể xóa chi nhánh còn đơn hàng đang được shipper xử lý.", 409);
+        }
+
+        const nonterminalOrder = await orderModel.findNonterminalByBranchId(id, transaction);
+        if (nonterminalOrder) {
+            throw new AppError("Không thể xóa chi nhánh còn đơn hàng chưa hoàn tất.", 409);
         }
 
         const totalStock = await branchModel.getTotalStockByBranch(id, transaction);

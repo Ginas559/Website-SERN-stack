@@ -68,9 +68,10 @@ describe("Unit: paymentService (VNPAY)", () => {
     it("TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen", async () => {
         stubs.stub(orderModel, "findById", async (id) => {
             if (id === "missing") return null;
-            if (id === "other-user") return { id, user_id: "u2", status: 0, total: 100000 };
-            if (id === "paid") return { id, user_id: "u1", status: 1, total: 100000 };
-            if (id === "cancelled") return { id, user_id: "u1", status: 4, total: 100000 };
+            if (id === "other-user") return { id, user_id: "u2", status: 0, total: 100000, payment_method: "VNPAY" };
+            if (id === "paid") return { id, user_id: "u1", status: 1, total: 100000, payment_method: "VNPAY" };
+            if (id === "cancelled") return { id, user_id: "u1", status: 4, total: 100000, payment_method: "VNPAY" };
+            if (id === "cod") return { id, user_id: "u1", status: 0, total: 100000, payment_method: "COD" };
             return { id, user_id: "u1", status: 0, total: 100000, payment_method: "VNPAY" };
         });
         stubs.stub(orderModel, "updatePaymentUrl", async () => true);
@@ -80,6 +81,7 @@ describe("Unit: paymentService (VNPAY)", () => {
         await assert.rejects(() => paymentService.createPaymentUrlForOrder("other-user", "u1"), /không có quyền/);
         await assert.rejects(() => paymentService.createPaymentUrlForOrder("paid", "u1"), /đã được xác nhận/);
         await assert.rejects(() => paymentService.createPaymentUrlForOrder("cancelled", "u1"), /đã bị hủy/);
+        await assert.rejects(() => paymentService.createPaymentUrlForOrder("cod", "u1"), /Chỉ đơn hàng sử dụng VNPAY/);
 
         const res = await paymentService.createPaymentUrlForOrder("ok", "u1");
         assert.equal(res.orderId, "ok");
@@ -99,7 +101,7 @@ describe("Unit: paymentService (VNPAY)", () => {
         const crypto = require("crypto");
         params.vnp_SecureHash = crypto.createHmac("sha512", process.env.VNP_HASH_SECRET).update(Buffer.from(signData, "utf-8")).digest("hex");
 
-        stubs.stub(orderModel, "findById", async () => ({ id: "ORD-200", total: 200000, status: 0 }));
+        stubs.stub(orderModel, "findById", async () => ({ id: "ORD-200", total: 200000, status: 0, payment_method: "VNPAY" }));
         stubs.stub(orderModel, "updatePaymentSuccess", async (id) => ({ id, status: 1 }));
         stubs.stub(orderService, "dispatchGhnForPaidOrder", async () => ({ id: "ORD-200", status: 1 }));
 
@@ -126,7 +128,7 @@ describe("Unit: paymentService (VNPAY)", () => {
         const crypto = require("crypto");
         params.vnp_SecureHash = crypto.createHmac("sha512", process.env.VNP_HASH_SECRET).update(Buffer.from(paymentService.buildSignData(sorted), "utf-8")).digest("hex");
 
-        stubs.stub(orderModel, "findById", async () => ({ id: "ORD-300", total: 50000, status: 1 }));
+        stubs.stub(orderModel, "findById", async () => ({ id: "ORD-300", total: 50000, status: 1, payment_method: "VNPAY" }));
         const alreadyPaid = await paymentService.processPaymentIPN(params);
         assert.deepEqual(alreadyPaid, { RspCode: "02", Message: "Order already confirmed" });
     });

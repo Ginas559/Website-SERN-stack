@@ -140,11 +140,11 @@ function resolveDateRange(timeRange, customStart, customEnd) {
     return { start, end };
 }
 
-async function getOverview() {
-    return await statisticsModel.getOverviewMetrics();
+async function getOverview({ branchId = null } = {}) {
+    return await statisticsModel.getOverviewMetrics({ branchId });
 }
 
-async function getRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null }) {
+async function getRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
     if (groupBy !== null && groupBy !== undefined && groupBy !== "" && !VALID_GROUP_BY.has(groupBy)) {
         throw new AppError("Tham số groupBy phải là day hoặc month.", 400);
     }
@@ -155,8 +155,8 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
         : "day";
 
     const [rawPlacementData, rawCompletionData, rawUserData] = await Promise.all([
-        statisticsModel.getRevenueAndOrdersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
-        statisticsModel.getCompletedRevenueTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
+        statisticsModel.getRevenueAndOrdersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy, branchId }),
+        statisticsModel.getCompletedRevenueTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy, branchId }),
         statisticsModel.getUsersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy })
     ]);
 

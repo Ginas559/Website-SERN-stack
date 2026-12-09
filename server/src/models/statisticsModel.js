@@ -1,8 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 
-async function getOverviewMetrics() {
+async function getOverviewMetrics({ branchId = null } = {}) {
     const pool = await connectDB();
-
     const ordersQuery = `
         SELECT 
             COUNT(1) AS totalOrders,
@@ -20,10 +19,24 @@ async function getOverviewMetrics() {
             COALESCE(SUM(CASE WHEN payment_method = 'COD' AND status = 3 THEN total ELSE 0 END), 0) AS codRevenue,
             COALESCE(SUM(CASE WHEN payment_method = 'VNPAY' AND status = 3 THEN total ELSE 0 END), 0) AS vnpayRevenue
         FROM dbo.orders
+        ${branchId ? "WHERE branch_id = @branchId" : ""}
     `;
 
-    const booksQuery = `
-        SELECT 
+    const booksQuery = branchId ? `
+        SELECT
+            COUNT(1) AS totalBooks,
+            COUNT(CASE WHEN stock_quantity = 0 THEN 1 END) AS outOfStockBooks,
+            COUNT(CASE WHEN stock_quantity > 0 AND stock_quantity <= 10 THEN 1 END) AS lowStockBooks,
+            COUNT(CASE WHEN stock_quantity > 10 THEN 1 END) AS inStockBooks,
+            COALESCE(SUM(stock_quantity), 0) AS totalInventoryQuantity
+        FROM (
+            SELECT b.id, COALESCE(bi.quantity, 0) AS stock_quantity
+            FROM dbo.books b
+            LEFT JOIN dbo.branch_inventory bi ON bi.book_id = b.id AND bi.branch_id = @branchId
+            WHERE b.isDelete = 0
+        ) branchBooks
+    ` : `
+        SELECT
             COUNT(1) AS totalBooks,
             COUNT(CASE WHEN quantity = 0 THEN 1 END) AS outOfStockBooks,
             COUNT(CASE WHEN quantity > 0 AND quantity <= 10 THEN 1 END) AS lowStockBooks,
@@ -66,9 +79,15 @@ async function getOverviewMetrics() {
         WHERE isDelete = 0
     `;
 
+    const orderRequest = pool.request();
+    const booksRequest = pool.request();
+    if (branchId) {
+        orderRequest.input("branchId", sql.Int, branchId);
+        booksRequest.input("branchId", sql.Int, branchId);
+    }
     const [ordersRes, booksRes, usersRes, reviewsRes, promosRes] = await Promise.all([
-        pool.request().query(ordersQuery),
-        pool.request().query(booksQuery),
+        orderRequest.query(ordersQuery),
+        booksRequest.query(booksQuery),
         pool.request().query(usersQuery),
         pool.request().query(reviewsQuery),
         pool.request().query(promotionsQuery)
@@ -134,20 +153,25 @@ async function getOverviewMetrics() {
     };
 }
 
-async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "day" }) {
+async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "day", branchId = null }) {
     const pool = await connectDB();
     const req = pool.request();
     const dateLen = groupBy === "month" ? 7 : 10;
 
-    let whereClause = "";
+    const whereConditions = [];
+    if (branchId) {
+        whereConditions.push("branch_id = @branchId");
+        req.input("branchId", sql.Int, branchId);
+    }
     if (startDate && endDate) {
-        whereClause = "WHERE createdAt >= @startDate AND createdAt <= @endDate";
+        whereConditions.push("createdAt >= @startDate AND createdAt <= @endDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
         req.input("endDate", sql.DateTime, new Date(endDate));
     } else if (startDate) {
-        whereClause = "WHERE createdAt >= @startDate";
+        whereConditions.push("createdAt >= @startDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
     }
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(" AND ")}` : "";
 
     const query = `
         SELECT 
@@ -170,20 +194,25 @@ async function getRevenueAndOrdersTimeSeries({ startDate, endDate, groupBy = "da
     return res.recordset;
 }
 
-async function getCompletedRevenueTimeSeries({ startDate, endDate, groupBy = "day" }) {
+async function getCompletedRevenueTimeSeries({ startDate, endDate, groupBy = "day", branchId = null }) {
     const pool = await connectDB();
     const req = pool.request();
     const dateLen = groupBy === "month" ? 7 : 10;
 
-    let whereClause = "WHERE status = 3 AND completedAt IS NOT NULL";
+    const whereConditions = ["status = 3", "completedAt IS NOT NULL"];
+    if (branchId) {
+        whereConditions.push("branch_id = @branchId");
+        req.input("branchId", sql.Int, branchId);
+    }
     if (startDate && endDate) {
-        whereClause += " AND completedAt >= @startDate AND completedAt <= @endDate";
+        whereConditions.push("completedAt >= @startDate AND completedAt <= @endDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
         req.input("endDate", sql.DateTime, new Date(endDate));
     } else if (startDate) {
-        whereClause += " AND completedAt >= @startDate";
+        whereConditions.push("completedAt >= @startDate");
         req.input("startDate", sql.DateTime, new Date(startDate));
     }
+    const whereClause = `WHERE ${whereConditions.join(" AND ")}`;
 
     const query = `
         SELECT

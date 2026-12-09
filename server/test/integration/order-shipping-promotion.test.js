@@ -10,7 +10,7 @@ const branchModel = require("../../src/models/branchModel");
 const cartModel = require("../../src/models/cartModel");
 const orderModel = require("../../src/models/orderModel");
 const orderItemModel = require("../../src/models/orderItemModel");
-const bookModel = require("../../src/models/bookModel");
+const branchInventoryModel = require("../../src/models/branchInventoryModel");
 const discountModel = require("../../src/models/discountModel");
 const discountService = require("../../src/services/discountService");
 const ghnService = require("../../src/services/ghnService");
@@ -40,6 +40,7 @@ describe("Integration: order with product and shipping vouchers", () => {
         stubs.stub(sql, "connect", async () => ({}));
         stubs.stub(branchModel, "findById", async () => ({ id: 7, is_active: true, isDelete: false }));
         stubs.stub(branchModel, "findByIdForUpdate", async () => ({ id: 7, is_active: true, isDelete: false }));
+        stubs.stub(branchInventoryModel, "getStockByBranchMap", async () => new Map([[1, 5]]));
         stubs.stub(cartModel, "findByUserId", async () => ({ id: "cart-1" }));
         stubs.stub(cartModel, "getCartDetails", async () => [{
             book_id: 1,
@@ -82,7 +83,7 @@ describe("Integration: order with product and shipping vouchers", () => {
             return { id: data.id, total: data.total, discount: data.discount, shipping_discount: data.shippingDiscount };
         });
         stubs.stub(orderItemModel, "createMany", async (_orderId, items) => items);
-        stubs.stub(bookModel, "deductStock", async () => true);
+        stubs.stub(branchInventoryModel, "deductStock", async () => true);
         stubs.stub(ghnService, "createShippingOrder", async (payload) => {
             Object.assign(capturedGhn, payload);
             return { order_code: "GHN-TEST-001" };

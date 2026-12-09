@@ -83,6 +83,11 @@ export default function EmployeeOrdersPage() {
   const handleStatusUpdate = async (event) => {
     event.preventDefault()
     if (!selectedOrder) return
+    const isPaidVnpay = String(selectedOrder.payment_method || '').toUpperCase() === 'VNPAY' && Number(selectedOrder.status) >= 1
+    if (isPaidVnpay && Number(nextStatus) === 4) {
+      setMessage('Nhân viên không được hủy đơn VNPAY đã thanh toán.')
+      return
+    }
     setSaving(true)
     setMessage('')
     try {
@@ -169,7 +174,11 @@ export default function EmployeeOrdersPage() {
             <label htmlFor="employee-order-status">Cập nhật trạng thái</label>
             <div className="employee-order-status-controls">
               <select id="employee-order-status" value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>
-                {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(STATUS_LABELS).map(([value, label]) => {
+                  const isPaidVnpay = String(selectedOrder.payment_method || '').toUpperCase() === 'VNPAY' && Number(selectedOrder.status) >= 1
+                  if (Number(value) === 4 && isPaidVnpay) return null
+                  return <option key={value} value={value}>{label}</option>
+                })}
               </select>
               <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={255} placeholder="Ghi chú (không bắt buộc)" />
               <button type="submit" disabled={saving || Number(nextStatus) === Number(selectedOrder.status)}>{saving ? 'Đang lưu...' : 'Cập nhật'}</button>
