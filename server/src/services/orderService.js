@@ -15,6 +15,9 @@ const AppError = require("../utils/AppError");
 const {
     SUPPORTED_PAYMENT_METHODS,
     calculateDiscountedUnitPrice,
+    calculateEffectiveUnitPrice,
+    calculateEffectiveDiscount,
+    isFlashSaleActive,
     calculateShippingFee,
     calculateSelectedItemsTotals,
     calculateOrderAmounts,
@@ -118,15 +121,52 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         }
     }
 
-    const { subtotal, totalQuantity, lineItems } = calculateSelectedItemsTotals(targetItems);
+    const orderPricingTime = new Date();
+    const { subtotal, totalQuantity, lineItems } = calculateSelectedItemsTotals(targetItems, orderPricingTime);
+    if (!Array.isArray(orderPayload.items)) {
+        throw new AppError("Thiếu giá sản phẩm đã xác nhận. Vui lòng quay lại giỏ hàng để kiểm tra.", 400, undefined, { code: "EXPECTED_PRICES_REQUIRED" });
+    }
+    const expectedPrices = new Map();
+    for (const item of orderPayload.items) {
+        const bookId = Number(item.bookId ?? item.book_id ?? item.id);
+        const expectedUnitPrice = Number(item.expectedUnitPrice);
+        if (!Number.isInteger(bookId) || !Number.isInteger(expectedUnitPrice) || expectedUnitPrice < 0 || expectedPrices.has(bookId)) {
+            throw new AppError("Thông tin giá xác nhận không hợp lệ. Vui lòng quay lại giỏ hàng.", 400, undefined, { code: "INVALID_EXPECTED_PRICES" });
+        }
+        expectedPrices.set(bookId, expectedUnitPrice);
+    }
+    if (expectedPrices.size !== lineItems.length) {
+        throw new AppError("Danh sách giá xác nhận không khớp với sản phẩm đã chọn. Vui lòng quay lại giỏ hàng.", 400, undefined, { code: "EXPECTED_PRICES_INCOMPLETE" });
+    }
+    for (const lineItem of lineItems) {
+        const expectedUnitPrice = expectedPrices.get(Number(lineItem.bookId));
+        const item = targetItems.find((target) => Number(target.book_id) === Number(lineItem.bookId));
+        if (expectedUnitPrice === undefined) {
+            throw new AppError(`Thiếu giá xác nhận cho “${item?.title || 'sản phẩm'}”. Vui lòng quay lại giỏ hàng.`, 400, undefined, { code: "EXPECTED_PRICE_MISSING" });
+        }
+        if (expectedUnitPrice !== lineItem.unitPrice) {
+            throw new AppError(
+                `Giá của “${item?.title || 'sản phẩm'}” đã thay đổi thành ${lineItem.unitPrice.toLocaleString('vi-VN')}đ. Vui lòng quay lại giỏ hàng để kiểm tra trước khi đặt.`,
+                409,
+                undefined,
+                { code: "CART_PRICE_CHANGED" }
+            );
+        }
+    }
     const targetItemsByBookId = new Map(targetItems.map((item) => [Number(item.book_id), item]));
     const orderItems = lineItems.map(({ bookId, quantity, unitPrice, total }) => {
         const source = targetItemsByBookId.get(Number(bookId));
+        const originalUnitPrice = Math.max(0, Number(source?.price) || 0);
+        const appliedDiscount = calculateEffectiveDiscount(source, orderPricingTime);
+        const isFlashSale = isFlashSaleActive(source, orderPricingTime);
         return {
             bookId,
             quantity,
             total,
             unitPrice,
+            originalUnitPrice,
+            appliedDiscount,
+            appliedPromotionType: isFlashSale ? "FLASH_SALE" : appliedDiscount > 0 ? "REGULAR" : "NONE",
             bookTitle: source?.title || null,
             bookAuthor: source?.author || null,
             bookIsbn: source?.isbn || null,
@@ -256,7 +296,7 @@ async function createOrderFromCart(userId, orderPayload = {}) {
                 items: targetItems.map((it) => ({
                     title: it.title,
                     quantity: it.quantity,
-                    price: it.price
+                    price: calculateEffectiveUnitPrice(it)
                 })),
                 codAmount,
                 insuranceValue: Math.max(0, subtotal - productDiscountAmount),
@@ -888,7 +928,7 @@ async function reorder(orderId, userId) {
             continue;
         }
 
-        const unitPrice = calculateDiscountedUnitPrice(book.price, book.discount);
+        const unitPrice = calculateEffectiveUnitPrice(book);
         const lineTotal = unitPrice * targetQty;
 
         itemsToAdd.push({

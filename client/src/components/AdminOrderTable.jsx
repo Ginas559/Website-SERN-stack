@@ -604,9 +604,20 @@ function AdminOrderTable({
                             {it.book_publisher && <div className="admin-order-item-meta">Nhà xuất bản: {it.book_publisher}</div>}
                             {it.book_publication_year && <div className="admin-order-item-meta">Năm xuất bản: {it.book_publication_year}</div>}
                             <div className="admin-order-item-qty">Số lượng: x{it.quantity}</div>
+                            {it.promotion_type === 'FLASH_SALE' ? (
+                              <div className="admin-order-item-promotion flash-sale">Flash Sale −{it.applied_discount_percent}%</div>
+                            ) : it.promotion_type === 'REGULAR' ? (
+                              <div className="admin-order-item-promotion regular-discount">Giảm thường −{it.applied_discount_percent}%</div>
+                            ) : it.promotion_type === 'UNKNOWN' ? (
+                              <div className="admin-order-item-promotion unknown">Không lưu thông tin khuyến mãi thời điểm đặt</div>
+                            ) : null}
                           </div>
-                          <div className="admin-order-item-price">
-                            {formatCurrency(it.total)}
+                          <div className="admin-order-item-price-block">
+                            {Number(it.applied_discount_percent) > 0 && Number(it.original_unit_price) > Number(it.price) ? (
+                              <span className="admin-order-item-original-price">Giá gốc: {formatCurrency(it.original_unit_price)}</span>
+                            ) : null}
+                            <span className="admin-order-item-price">Đơn giá: {formatCurrency(it.price)}</span>
+                            <strong className="admin-order-item-line-total">Thành tiền: {formatCurrency(it.total)}</strong>
                           </div>
                         </div>
                       ))}

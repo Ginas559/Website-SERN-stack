@@ -10,6 +10,7 @@ const jwtUtils = require("../../src/utils/jwt");
 const userModel = require("../../src/models/userModel");
 const discountModel = require("../../src/models/discountModel");
 const auditLogModel = require("../../src/models/auditLogModel");
+const flashSaleService = require("../../src/services/flashSaleService");
 const stubs = createStubManager();
 
 afterEach(() => {
@@ -59,6 +60,51 @@ describe("API: Express endpoints (supertest)", () => {
 
         assert.equal((await request(app).get("/api/admin/discounts").set("Authorization", `Bearer ${customerToken}`)).status, 403);
         assert.equal((await request(app).get("/api/admin/discounts").set("Authorization", `Bearer ${adminToken}`)).status, 200);
+    });
+
+    it("returns the specific conflict message when a Flash Sale overlaps another sale for the same book", async () => {
+        const adminToken = jwtUtils.generateAccessToken({ id: "u-adm", email: "a@test.com", role: "Admin" });
+        stubs.stub(userModel, "findStatusById", async () => ({ id: "u-adm", role: "Admin", isDelete: 0, isVerified: 1 }));
+        stubs.stub(flashSaleService, "create", async () => {
+            const error = new (require("../../src/utils/AppError"))("Sách đã nằm trong chiến dịch “Sinh nhật” ở khoảng thời gian này.", 409, undefined, { code: "FLASH_SALE_OVERLAP" });
+            throw error;
+        });
+
+        const response = await request(app)
+            .post("/api/admin/flash-sales")
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({
+                name: "Thử trùng lịch",
+                discountPercent: 10,
+                startsAt: "2026-12-10T11:00:00.000Z",
+                endsAt: "2026-12-10T12:00:00.000Z",
+                bookIds: [41],
+            });
+
+        assert.equal(response.status, 409);
+        assert.equal(response.body.code, "FLASH_SALE_OVERLAP");
+        assert.match(response.body.message, /đã nằm trong chiến dịch/);
+    });
+
+    it("rejects checkout payloads without expected unit prices before touching order services", async () => {
+        const token = jwtUtils.generateAccessToken({ id: "u-cust", email: "c@test.com", role: "Customer" });
+        stubs.stub(userModel, "findStatusById", async () => ({ id: "u-cust", role: "Customer", isDelete: 0, isVerified: 1 }));
+        const response = await request(app)
+            .post("/api/orders")
+            .set("Authorization", `Bearer ${token}`)
+            .send({
+                receiverName: "Nguyen Van A",
+                phone: "0901234567",
+                address: "1 Vo Van Ngan, Thu Duc",
+                paymentMethod: "COD",
+                toDistrictId: 1451,
+                toWardCode: "20901",
+                provinceId: 202,
+                items: [{ bookId: 41, quantity: 1 }],
+            });
+        assert.equal(response.status, 400);
+        assert.match(response.body.message, /Dữ liệu không hợp lệ/);
+        assert.ok(response.body.errors.some((error) => error.field === "items[0].expectedUnitPrice"));
     });
 
     it("TC-API-07: GET /api/books chan tham so sai voi 400", async () => {

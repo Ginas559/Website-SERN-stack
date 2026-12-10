@@ -50,7 +50,11 @@ function stubValidGhnOrderFlow({ transactionState, failOnStockDeduction = false,
         discount: 0,
         stock_quantity: 5,
         quantity: 1,
-        book_is_deleted: 0
+        book_is_deleted: 0,
+        flash_sale_discount: null,
+        flash_sale_starts_at: null,
+        flash_sale_ends_at: null,
+        flash_sale_is_deleted: null
     }]);
     stubs.stub(ghnService, "calculateShippingFee", async () => ({
         shippingFee: 20000,
@@ -79,7 +83,8 @@ const orderPayload = {
     paymentMethod: "COD",
     toDistrictId: 1451,
     toWardCode: "20901",
-    provinceId: 201
+    provinceId: 201,
+    items: [{ bookId: 1, quantity: 1, expectedUnitPrice: 100000 }]
 };
 
 describe("Integration: compensate GHN shipment when order persistence fails", () => {

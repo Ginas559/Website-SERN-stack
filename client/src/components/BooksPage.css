@@ -1397,6 +1397,31 @@
     white-space: nowrap;
 }
 
+.detail-sale-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1px solid #f2b9a8;
+    border-radius: 5px;
+    background: #fff2ed;
+    color: #a43f24;
+    white-space: nowrap;
+}
+
+.detail-sale-time-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.detail-sale-countdown {
+    color: #8f2517;
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.035em;
+}
+
 .detail-buy-panel {
     padding: 17px 17px 18px;
     border: 0;
