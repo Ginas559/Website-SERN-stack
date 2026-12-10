@@ -4,7 +4,9 @@ const discountService = require("./discountService");
 const storePolicyService = require("./storePolicyService");
 const AppError = require("../utils/AppError");
 const {
-    calculateDiscountedUnitPrice,
+    calculateEffectiveUnitPrice,
+    getEffectiveDiscount,
+    isFlashSaleActive,
     calculateShippingFee,
     calculateSelectedItemsTotals
 } = require("../utils/pricing");
@@ -38,7 +40,20 @@ function handleCartWriteError(error) {
 async function getCart(userId) {
     if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
     const cart = await cartModel.getOrCreateCart(userId);
-    const details = await cartModel.getCartDetails(cart.id);
+    let details = await cartModel.getCartDetails(cart.id);
+    for (const item of details) {
+        if (!item.title || item.book_is_deleted === 1) continue;
+        const expectedTotal = calculateEffectiveUnitPrice(item) * item.quantity;
+        if (item.total !== expectedTotal) {
+            await cartModel.saveItemAndSync({
+                cartId: cart.id,
+                bookId: item.book_id,
+                quantity: item.quantity,
+                total: expectedTotal,
+            });
+        }
+    }
+    details = await cartModel.getCartDetails(cart.id);
 
     const items = details.map((item) => ({
         bookId: item.book_id,
@@ -46,7 +61,11 @@ async function getCart(userId) {
         author: item.author,
         price: item.price,
         discount: item.discount,
-        unitPrice: calculateDiscountedUnitPrice(item.price, item.discount),
+        effectiveDiscount: getEffectiveDiscount(item),
+        flashSaleDiscount: item.flash_sale_discount,
+        flashSaleActive: isFlashSaleActive(item),
+        flashSaleEndsAt: item.flash_sale_ends_at || null,
+        unitPrice: calculateEffectiveUnitPrice(item),
         image: item.image,
         stockQuantity: Math.max(0, Number(item.stock_quantity) || 0),
         stock: Math.max(0, Number(item.stock_quantity) || 0),
@@ -98,7 +117,7 @@ async function addItem(userId, { bookId, quantity = 1 }) {
         throw new AppError(`Số lượng sách yêu cầu vượt quá tồn kho (hiện còn ${book.quantity} cuốn).`, 400);
     }
 
-    const unitPrice = calculateDiscountedUnitPrice(book.price, book.discount);
+    const unitPrice = calculateEffectiveUnitPrice(book);
     const itemTotal = unitPrice * targetQuantity;
 
     try {
@@ -143,7 +162,7 @@ async function updateItemQuantity(userId, bookId, quantity) {
         return await getCart(userId);
     }
 
-    const unitPrice = calculateDiscountedUnitPrice(book.price, book.discount);
+    const unitPrice = calculateEffectiveUnitPrice(book);
     const itemTotal = unitPrice * validQuantity;
 
     try {
@@ -205,8 +224,7 @@ async function calculateCartSummary(userId) {
     for (const item of details) {
         if (!item.title || item.book_is_deleted === null) continue;
         const originalPrice = Math.max(0, Number(item.price) || 0);
-        const discountRate = Math.max(0, Math.min(100, Number(item.discount) || 0));
-        const unitPrice = calculateDiscountedUnitPrice(originalPrice, discountRate);
+        const unitPrice = calculateEffectiveUnitPrice(item);
         const quantity = Math.max(0, Number(item.quantity) || 0);
 
         subtotal += originalPrice * quantity;
@@ -266,8 +284,8 @@ async function validateCart(userId) {
     const validatedItems = details.map((item) => {
         const isNotFound = !item.title || item.book_is_deleted === null;
         const originalPrice = isNotFound ? 0 : Math.max(0, Number(item.price) || 0);
-        const discountRate = isNotFound ? 0 : Math.max(0, Math.min(100, Number(item.discount) || 0));
-        const currentUnitPrice = calculateDiscountedUnitPrice(originalPrice, discountRate);
+        const discountRate = isNotFound ? 0 : getEffectiveDiscount(item);
+        const currentUnitPrice = isNotFound ? 0 : calculateEffectiveUnitPrice(item);
         const quantity = Math.max(0, Number(item.quantity) || 0);
         const currentTotal = currentUnitPrice * quantity;
         const stockQuantity = isNotFound ? 0 : Math.max(0, Number(item.stock_quantity) || 0);
@@ -320,6 +338,9 @@ async function validateCart(userId) {
             stockQuantity,
             originalPrice,
             discount: discountRate,
+            flashSaleDiscount: item.flash_sale_discount,
+            flashSaleActive: !isNotFound && isFlashSaleActive(item),
+            flashSaleEndsAt: item.flash_sale_ends_at || null,
             unitPrice: currentUnitPrice,
             total: currentTotal,
             priceChanged,
@@ -364,7 +385,7 @@ async function syncCart(userId) {
             continue;
         }
 
-        const unitPrice = calculateDiscountedUnitPrice(item.price, item.discount);
+        const unitPrice = calculateEffectiveUnitPrice(item);
         const expectedTotal = unitPrice * item.quantity;
         if (item.total !== expectedTotal) {
             try {

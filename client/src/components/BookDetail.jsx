@@ -28,6 +28,9 @@ function BookDetail({
 
     const [quantity, setQuantity] = useState(1);
     const [addedNotice, setAddedNotice] = useState(false);
+    const [isAdding, setIsAdding] = useState(false);
+    const addInFlightRef = useRef(false);
+    const [currentTime, setCurrentTime] = useState(0);
     const [isBuyingNow, setIsBuyingNow] = useState(false);
     const [buyNowError, setBuyNowError] = useState('');
     const [optimisticFavorite, setOptimisticFavorite] = useState(null);
@@ -47,6 +50,16 @@ function BookDetail({
     useEffect(() => () => {
         if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
     }, []);
+
+    useEffect(() => {
+        if (!book?.flash_sale_ends_at) return undefined;
+        const initialTimer = setTimeout(() => setCurrentTime(Date.now()), 0);
+        const timer = setInterval(() => setCurrentTime(Date.now()), 1000);
+        return () => {
+            clearTimeout(initialTimer);
+            clearInterval(timer);
+        };
+    }, [book?.flash_sale_ends_at]);
 
     const isFavoriteRedux = isAuthenticated && Array.isArray(reduxWishlist.items)
         ? reduxWishlist.items.some((it) => (it.bookId || it.id) === book.id)
@@ -97,9 +110,13 @@ function BookDetail({
 
     const discount = Number(book.discount) || 0;
     const originalPrice = Number(book.price) || 0;
-    const finalPrice = discount > 0
-        ? Math.round(originalPrice * (100 - discount) / 100)
-        : originalPrice;
+    const saleStartsAt = book.flash_sale_starts_at ? new Date(book.flash_sale_starts_at).getTime() : Infinity;
+    const saleEndsAt = book.flash_sale_ends_at ? new Date(book.flash_sale_ends_at).getTime() : -Infinity;
+    const flashSaleActive = book.flashSaleActive && currentTime >= saleStartsAt && currentTime < saleEndsAt;
+    const saleSecondsLeft = flashSaleActive ? Math.max(0, Math.ceil((saleEndsAt - currentTime) / 1000)) : 0;
+    const saleCountdown = `${String(Math.floor(saleSecondsLeft / 3600)).padStart(2, '0')}:${String(Math.floor((saleSecondsLeft % 3600) / 60)).padStart(2, '0')}:${String(saleSecondsLeft % 60).padStart(2, '0')}`;
+    const effectiveDiscount = flashSaleActive ? Number(book.flash_sale_discount) || 0 : (Number(book.discount) || 0);
+    const finalPrice = Math.round(originalPrice * (100 - effectiveDiscount) / 100);
 
     const pubDate = book.publication_date
         ? new Date(book.publication_date).toLocaleDateString("vi-VN")
@@ -108,14 +125,18 @@ function BookDetail({
     const stockCount = Number(book.quantity) || 0;
     const inStock = stockCount > 0;
 
-    const handleAdd = () => {
-        if (!inStock) return;
-        if (onAddToCart) {
-            onAddToCart(book, quantity);
-        } else if (isAuthenticated) {
-            dispatch(addToCart({ bookId: book.id, quantity }));
-        } else {
-            try {
+    const handleAdd = async () => {
+        if (!inStock || addInFlightRef.current) return;
+        addInFlightRef.current = true;
+        setIsAdding(true);
+        try {
+            if (onAddToCart) {
+                await onAddToCart(book, quantity);
+            } else if (isAuthenticated) {
+                const result = await dispatch(addToCart({ bookId: book.id, quantity }));
+                if (addToCart.rejected.match(result)) throw new Error(result.payload || 'Không thể thêm vào giỏ hàng.');
+            } else {
+                try {
                 const current = JSON.parse(localStorage.getItem("guestCart") || "[]");
                 const existingIndex = current.findIndex((item) => (item.bookId || item.id) === book.id);
                 if (existingIndex >= 0) {
@@ -128,6 +149,11 @@ function BookDetail({
                         author: book.author,
                         price: originalPrice,
                         discount,
+                        effectiveDiscount,
+                        flashSaleDiscount: book.flash_sale_discount,
+                        flashSaleActive,
+                        flashSaleEndsAt: book.flash_sale_ends_at,
+                        unitPrice: finalPrice,
                         quantity,
                         stock: stockCount,
                         image: book.image
@@ -135,16 +161,20 @@ function BookDetail({
                 }
                 localStorage.setItem("guestCart", JSON.stringify(current));
                 window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'));
-            } catch {
-                return;
+                } catch {
+                    return;
+                }
             }
+            setAddedNotice(true);
+            if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
+            addedNoticeTimerRef.current = setTimeout(() => {
+                setAddedNotice(false);
+                addedNoticeTimerRef.current = null;
+            }, 2500);
+        } finally {
+            addInFlightRef.current = false;
+            setIsAdding(false);
         }
-        setAddedNotice(true);
-        if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
-        addedNoticeTimerRef.current = setTimeout(() => {
-            setAddedNotice(false);
-            addedNoticeTimerRef.current = null;
-        }, 2500);
     };
 
     const handleToggleFavorite = () => {
@@ -229,7 +259,7 @@ function BookDetail({
                         >
                             <BookIcon size={64} />
                         </div>
-                        {discount > 0 ? <span className="discount-badge">-{discount}%</span> : null}
+                        {flashSaleActive ? <span className="discount-badge">Flash Sale -{effectiveDiscount}%</span> : (effectiveDiscount > 0 ? <span className="discount-badge">-{effectiveDiscount}%</span> : null)}
                     </div>
                     <div className="detail-gallery-caption">
                         <span className="detail-gallery-caption-icon" aria-hidden="true">▣</span>
@@ -272,7 +302,8 @@ function BookDetail({
                                             +
                                         </button>
                                     </div>
-                                    <button type="button" className="detail-cart-btn" onClick={handleAdd}>
+                                    <button type="button" className="detail-cart-btn" onClick={handleAdd} disabled={isAdding}>
+                                        {isAdding ? 'Đang thêm...' : null}
                                         <MaterialCommunityIcon name="cart" size={18} />
                                         Thêm vào giỏ hàng
                                     </button>
@@ -352,9 +383,15 @@ function BookDetail({
                     <div className="detail-price-box">
                         <div className="detail-price-line">
                             <span className="detail-price">{formatCurrency(finalPrice)}</span>
-                            {discount > 0 ? <span className="detail-discount-label">-{discount}%</span> : null}
+                            {flashSaleActive ? <span className="detail-discount-label">Flash Sale · giảm {effectiveDiscount}%</span> : (effectiveDiscount > 0 ? <span className="detail-discount-label">-{effectiveDiscount}%</span> : null)}
                         </div>
-                        {discount > 0 ? <span className="detail-old-price">Giá bìa: {formatCurrency(originalPrice)}</span> : null}
+                        {effectiveDiscount > 0 ? <span className="detail-old-price">Giá trước giảm: {formatCurrency(originalPrice)}</span> : null}
+                        {flashSaleActive && book.flash_sale_ends_at ? (
+                            <span className="detail-sale-time" role="timer" aria-label={`Flash Sale còn ${saleCountdown}`}>
+                                <span className="detail-sale-time-label">Kết thúc sau</span>
+                                <time className="detail-sale-countdown">{saleCountdown}</time>
+                            </span>
+                        ) : null}
                     </div>
 
                     <BookShippingInfo currentUser={currentUser} />

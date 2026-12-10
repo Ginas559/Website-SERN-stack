@@ -33,6 +33,28 @@ afterEach(() => {
 })
 
 describe('Checkout shipping promotions', () => {
+  it('shows the Flash Sale label, reduced unit price and crossed-out base price', async () => {
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    shippingService.getProvinces.mockResolvedValue({ data: [] })
+    render(<CheckoutPage checkoutItems={[{
+      id: 41,
+      title: 'Đắc Nhân Tâm',
+      price: 86000,
+      discount: 0,
+      effectiveDiscount: 22,
+      flashSaleDiscount: 22,
+      flashSaleActive: true,
+      unitPrice: 67080,
+      quantity: 1,
+    }]} />)
+
+    expect(await screen.findByText('Flash Sale −22%')).toBeInTheDocument()
+    expect(screen.getByText('67.080 đ × 1')).toBeInTheDocument()
+    expect(screen.getByText('Giá gốc 86.000 đ')).toBeInTheDocument()
+    expect(document.querySelector('.checkout-item-price')?.textContent).toBe('67.080 đ')
+    expect(document.querySelector('.checkout-calc-val')?.textContent).toBe('67.080 đ')
+  })
+
   it('applies one product voucher and one shipping voucher using the current quote', async () => {
     const user = userEvent.setup()
     localStorage.setItem('savedShippingLocation', JSON.stringify({

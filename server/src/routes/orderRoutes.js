@@ -81,6 +81,25 @@ router.post(
             .isArray()
             .withMessage("selectedBookIds phải là một danh sách mảng.")
             .bail(),
+        body("items")
+            .isArray({ min: 1 })
+            .withMessage("Cần có giá xác nhận cho từng sản phẩm.")
+            .bail(),
+        body("items.*.bookId")
+            .isInt({ min: 1 })
+            .withMessage("Mã sách xác nhận không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("items.*.quantity")
+            .isInt({ min: 1 })
+            .withMessage("Số lượng xác nhận không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("items.*.expectedUnitPrice")
+            .isInt({ min: 0 })
+            .withMessage("Giá xác nhận không hợp lệ.")
+            .bail()
+            .toInt(),
         body("productCouponCode")
             .optional()
             .isString()

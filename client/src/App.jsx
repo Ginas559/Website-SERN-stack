@@ -223,22 +223,38 @@ function App() {
     navigateTo({ tab: 'books', bookId: Number(id) }, { viewOptions: options })
   }, [navigateTo])
 
-  const handleBuyNow = useCallback(async (book, quantity) => {
+  const handleAddBookToCart = useCallback(async (book, quantity) => {
     if (!book || !quantity) return
     if (user) {
       await dispatch(addToCart({ bookId: book.id, quantity })).unwrap()
-      navigateTo({ tab: 'cart' })
       return
     }
-
     const current = JSON.parse(localStorage.getItem('guestCart') || '[]')
     const existing = current.find((item) => (item.bookId || item.id) === book.id)
-    if (existing) existing.quantity = Math.min(Number(book.quantity) || existing.quantity + quantity, existing.quantity + quantity)
-    else current.push({ id: book.id, bookId: book.id, title: book.title, author: book.author, price: book.price, discount: book.discount || 0, quantity, stock: book.quantity, image: book.image })
+    const guestPricing = {
+      price: book.price,
+      discount: book.discount || 0,
+      effectiveDiscount: book.effectiveDiscount ?? book.discount ?? 0,
+      flashSaleDiscount: book.flash_sale_discount,
+      flashSaleActive: Boolean(book.flashSaleActive),
+      flashSaleEndsAt: book.flash_sale_ends_at,
+      unitPrice: book.effectivePrice ?? book.price,
+    }
+    if (existing) {
+      existing.quantity = Math.min(Number(book.quantity) || existing.quantity + quantity, existing.quantity + quantity)
+      Object.assign(existing, guestPricing)
+    } else {
+      current.push({ id: book.id, bookId: book.id, title: book.title, author: book.author, ...guestPricing, quantity, stock: book.quantity, image: book.image })
+    }
     localStorage.setItem('guestCart', JSON.stringify(current))
     window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'))
+  }, [dispatch, user])
+
+  const handleBuyNow = useCallback(async (book, quantity) => {
+    if (!book || !quantity) return
+    await handleAddBookToCart(book, quantity)
     navigateTo({ tab: 'cart' })
-  }, [dispatch, navigateTo, user])
+  }, [handleAddBookToCart, navigateTo])
 
   const update = (event) => {
     const { name } = event.target
@@ -327,6 +343,25 @@ function App() {
   useEffect(() => {
     loadBooks()
   }, [loadBooks])
+
+  useEffect(() => {
+    if (activeTab !== 'books') return undefined
+    const refreshFlashSalePrices = () => {
+      if (document.visibilityState !== 'visible') return
+      if (selectedBookId) {
+        dispatch(fetchBookById(selectedBookId))
+        return
+      }
+      const query = booksQueryKey ? JSON.parse(booksQueryKey) : null
+      if (query) dispatch(fetchBooks(query))
+    }
+    const interval = window.setInterval(refreshFlashSalePrices, 15000)
+    document.addEventListener('visibilitychange', refreshFlashSalePrices)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refreshFlashSalePrices)
+    }
+  }, [activeTab, selectedBookId, booksQueryKey, dispatch])
 
   useEffect(() => {
     if (activeTab === 'books' && !selectedBookId && publicFetchStatus === 'idle') {
@@ -705,6 +740,7 @@ function App() {
               book={selectedBook}
               onBack={() => navigateTo({ tab: 'books', bookId: null })}
               onSelectBook={handleSelectBook}
+              onAddToCart={handleAddBookToCart}
               onBuyNow={handleBuyNow}
               currentUser={user}
               onRequireLogin={() => { navigateTo({ tab: 'account' }); setMode('login'); }}

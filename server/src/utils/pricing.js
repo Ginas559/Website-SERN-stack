@@ -12,22 +12,51 @@ function calculateDiscountedUnitPrice(price, discount = 0) {
     return Math.round(rawPrice * (1 - rate / 100));
 }
 
-function calculateShippingFee(subtotal, rule = SHIPPING_RULE) {
-    const safeSubtotal = Math.max(0, Number(subtotal) || 0);
-    if (safeSubtotal === 0 || safeSubtotal >= rule.freeThreshold) {
-        return 0;
-    }
-    return rule.standardFee;
+function isFlashSaleActive(book, now = new Date()) {
+    const startsAt = book.flash_sale_starts_at ? new Date(book.flash_sale_starts_at) : null;
+    const endsAt = book.flash_sale_ends_at ? new Date(book.flash_sale_ends_at) : null;
+    const saleRate = Number(book.flash_sale_discount);
+    return Number.isFinite(saleRate)
+        && saleRate >= 1
+        && saleRate <= 100
+        && startsAt
+        && endsAt
+        && startsAt <= now
+        && now < endsAt
+        && !book.flash_sale_is_deleted;
 }
 
-function calculateSelectedItemsTotals(items = []) {
+function getEffectiveDiscount(book, now = new Date()) {
+    if (isFlashSaleActive(book, now)) return Number(book.flash_sale_discount);
+    return Math.max(0, Math.min(100, Number(book.discount) || 0));
+}
+
+function calculateEffectiveUnitPrice(book, now = new Date()) {
+    return calculateDiscountedUnitPrice(book.price, getEffectiveDiscount(book, now));
+}
+
+function calculateEffectiveDiscount(book, now = new Date()) {
+    return getEffectiveDiscount(book, now);
+}
+
+function applyEffectivePricing(book, now = new Date()) {
+    const discount = getEffectiveDiscount(book, now);
+    return {
+        ...book,
+        effectiveDiscount: discount,
+        effectivePrice: calculateDiscountedUnitPrice(book.price, discount),
+        flashSaleActive: isFlashSaleActive(book, now),
+    };
+}
+
+function calculateSelectedItemsTotals(items = [], now = new Date()) {
     let subtotal = 0;
     let totalQuantity = 0;
     const lineItems = [];
 
     for (const item of items) {
         const qty = Math.max(1, Number(item.quantity) || 1);
-        const unitPrice = calculateDiscountedUnitPrice(item.price, item.discount);
+        const unitPrice = calculateEffectiveUnitPrice(item, now);
         const lineTotal = unitPrice * qty;
 
         subtotal += lineTotal;
@@ -41,6 +70,15 @@ function calculateSelectedItemsTotals(items = []) {
     }
 
     return { subtotal, totalQuantity, lineItems };
+}
+
+
+function calculateShippingFee(subtotal, rule = SHIPPING_RULE) {
+    const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+    if (safeSubtotal === 0 || safeSubtotal >= rule.freeThreshold) {
+        return 0;
+    }
+    return rule.standardFee;
 }
 
 function getPromotionScope(discount) {
@@ -79,6 +117,11 @@ module.exports = {
     SHIPPING_RULE,
     SUPPORTED_PAYMENT_METHODS,
     calculateDiscountedUnitPrice,
+    calculateEffectiveUnitPrice,
+    calculateEffectiveDiscount,
+    getEffectiveDiscount,
+    isFlashSaleActive,
+    applyEffectivePricing,
     calculateShippingFee,
     calculateSelectedItemsTotals,
     getPromotionScope,
