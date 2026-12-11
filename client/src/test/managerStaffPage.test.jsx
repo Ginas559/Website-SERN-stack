@@ -13,6 +13,7 @@ afterEach(() => {
 })
 
 const staffResponse = {
+  branch: { id: 4, name: 'Chi nhánh Củ Chi', code: 'CN02' },
   users: [
     {
       id: 'employee-1',
@@ -209,5 +210,17 @@ describe('ManagerStaffPage', () => {
     })
     expect(screen.queryByText('Old Result')).not.toBeInTheDocument()
     expect(screen.getByText('Latest Result')).toBeInTheDocument()
+  })
+
+  it('names the manager branch from the response and falls back when it is missing', async () => {
+    render(<ManagerStaffPage />)
+    expect(await screen.findByText(/thuộc phạm vi Chi nhánh Củ Chi \(CN02\)\./)).toBeInTheDocument()
+
+    cleanup()
+    const withoutBranch = { ...staffResponse }
+    delete withoutBranch.branch
+    userService.getManagerStaff.mockResolvedValue(withoutBranch)
+    render(<ManagerStaffPage />)
+    expect(await screen.findByText(/thuộc phạm vi chi nhánh của bạn\./)).toBeInTheDocument()
   })
 })

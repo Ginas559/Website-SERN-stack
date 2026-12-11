@@ -54,7 +54,7 @@ function getNiceScaleMax(rawMax, isCurrency) {
   return isCurrency ? result : Math.max(4, result)
 }
 
-function AdminAnalyticsCharts({ revenueChart, loading }) {
+function AdminAnalyticsCharts({ revenueChart, loading, branchScoped = false }) {
   const [revenueMode, setRevenueMode] = useState('total')
   const [hoverRevIdx, setHoverRevIdx] = useState(null)
   const [hoverOrderIdx, setHoverOrderIdx] = useState(null)
@@ -160,7 +160,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
             <span>Biến Động Doanh Thu Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
           </h3>
             <p className="chart-panel-subtitle">
-              Tổng doanh thu kỳ: <strong style={{ color: '#0088a9' }}>{formatVND(periodSummary.totalRevenue)}</strong> (đã bù ngày trống liên tục)
+              Tổng doanh thu kỳ: <strong style={{ color: '#0088a9' }}>{formatVND(periodSummary.totalRevenue)}</strong> (đã bù ngày trống liên tục){branchScoped ? ' · theo chi nhánh' : ' · toàn hệ thống'}
             </p>
           </div>
 
@@ -658,7 +658,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
             <div className="chart-panel-title-group">
               <h3 className="chart-panel-title">
             <UsersIcon size={18} style={{ marginRight: '8px', color: '#0088a9' }} />
-            <span>Độc Giả Mới Đăng Ký Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
+            <span>Độc Giả Mới Toàn Hệ Thống Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
           </h3>
               <p className="chart-panel-subtitle">
                 Tổng trong kỳ: <strong style={{ color: '#c084fc' }}>{periodSummary.totalNewUsers || 0} tài khoản</strong>

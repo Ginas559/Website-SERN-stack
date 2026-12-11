@@ -2,6 +2,7 @@ const branchModel = require("../models/branchModel");
 const branchInventoryModel = require("../models/branchInventoryModel");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const orderModel = require("../models/orderModel");
+const auditLogService = require("./auditLogService");
 const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
@@ -9,6 +10,20 @@ const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
 
 const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
 const PHONE_REGEX = /^0[35789]\d{8}$/;
+
+function branchAuditSnapshot(branch) {
+    if (!branch) return null;
+    return {
+        id: branch.id,
+        code: branch.code,
+        name: branch.name,
+        districtId: branch.district_id ?? branch.districtId ?? null,
+        wardCode: branch.ward_code ?? branch.wardCode ?? null,
+        isActive: branch.is_active ?? branch.isActive ?? null,
+        isDefault: branch.is_default ?? branch.isDefault ?? null,
+        isDelete: branch.isDelete ?? null,
+    };
+}
 
 function normalizeOptionalString(value) {
     if (value === undefined) return undefined;
@@ -93,7 +108,25 @@ async function getPublicBranchById(id) {
 }
 
 async function adminGetAllBranches() {
-    return branchModel.findAll({ activeOnly: false });
+    const [branches, roster] = await Promise.all([
+        branchModel.findAll({ activeOnly: false }),
+        branchModel.findStaffRoster()
+    ]);
+    const rosterById = new Map(roster.map((row) => [Number(row.branchId), row]));
+
+    return branches.map((branch) => {
+        const row = rosterById.get(Number(branch.id)) || {};
+        return {
+            ...branch,
+            staff: {
+                verifiedManagers: Number(row.verifiedManagers) || 0,
+                pendingManagers: Number(row.pendingManagers) || 0,
+                employees: Number(row.employees) || 0,
+                shippers: Number(row.shippers) || 0,
+                managerName: row.managerName ? String(row.managerName) : null
+            }
+        };
+    });
 }
 
 async function adminGetBranchById(id) {
@@ -104,7 +137,7 @@ async function adminGetBranchById(id) {
     return branch;
 }
 
-async function adminCreateBranch(payload = {}) {
+async function adminCreateBranch(payload = {}, auditRequest = null) {
     const code = normalizeBranchCode(payload.code);
     const name = normalizeRequiredString(payload.name, "Tên chi nhánh");
     const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
@@ -127,7 +160,7 @@ async function adminCreateBranch(payload = {}) {
         throw new AppError("Mã chi nhánh đã tồn tại.", 409);
     }
 
-    return branchModel.create({
+    const created = await branchModel.create({
         code,
         name,
         address,
@@ -143,9 +176,20 @@ async function adminCreateBranch(payload = {}) {
         ghnShopId: normalizeOptionalString(payload.ghnShopId) ?? null,
         isActive: false
     });
+
+    if (auditRequest && created) {
+        await auditLogService.recordBestEffort(auditRequest, {
+            action: "CREATE_BRANCH",
+            entityType: "BRANCH",
+            entityId: created.id,
+            afterData: branchAuditSnapshot(created)
+        });
+    }
+
+    return created;
 }
 
-async function adminUpdateBranch(id, payload = {}) {
+async function adminUpdateBranch(id, payload = {}, auditRequest = null) {
     const existing = await branchModel.findById(id, { includeDeleted: false });
     if (!existing) {
         throw new AppError("Không tìm thấy chi nhánh.", 404);
@@ -269,6 +313,19 @@ async function adminUpdateBranch(id, payload = {}) {
         if (fields.isActive !== undefined && Boolean(fields.isActive) !== Boolean(lockedBranch.is_active)) {
             await branchInventoryModel.syncBooksTotalQuantityForBranch(id, transaction);
         }
+        if (auditRequest) {
+            const activeChanged = fields.isActive !== undefined
+                && Boolean(fields.isActive) !== Boolean(lockedBranch.is_active);
+            await auditLogService.record(auditRequest, {
+                action: activeChanged
+                    ? (fields.isActive ? "ACTIVATE_BRANCH" : "DEACTIVATE_BRANCH")
+                    : "UPDATE_BRANCH",
+                entityType: "BRANCH",
+                entityId: id,
+                beforeData: branchAuditSnapshot(lockedBranch),
+                afterData: branchAuditSnapshot(updated)
+            }, transaction);
+        }
         await transaction.commit();
         return updated;
     } catch (error) {
@@ -277,7 +334,7 @@ async function adminUpdateBranch(id, payload = {}) {
     }
 }
 
-async function adminDeleteBranch(id) {
+async function adminDeleteBranch(id, auditRequest = null) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
@@ -313,6 +370,16 @@ async function adminDeleteBranch(id) {
         const deleted = await branchModel.softDelete(id, transaction);
         if (!deleted) {
             throw new AppError("Chi nhánh đã thay đổi, vui lòng tải lại.", 409);
+        }
+
+        if (auditRequest) {
+            await auditLogService.record(auditRequest, {
+                action: "ARCHIVE_BRANCH",
+                entityType: "BRANCH",
+                entityId: id,
+                beforeData: branchAuditSnapshot(branch),
+                afterData: branchAuditSnapshot(deleted)
+            }, transaction);
         }
 
         await transaction.commit();

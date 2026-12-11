@@ -112,4 +112,46 @@ describe("Unit: SQL Server BIT flags in order assignment guards", () => {
         );
         assert.equal(branchLookedUp, false);
     });
+
+    it("returns branch identity and pickup address on shipper assignments", async () => {
+        stubs.stub(orderAssignmentModel, "findUserForAssignment", async () => ({
+            id: SHIPPER_ID,
+            role: "Shipper",
+            branch_id: 9,
+            isDelete: false,
+            isVerified: true
+        }));
+        stubs.stub(orderAssignmentModel, "findBranchForUpdate", async () => ({ id: 9, isDelete: false, is_active: true }));
+        stubs.stub(orderAssignmentModel, "findForShipper", async () => ({
+            assignments: [{
+                id: "assignment-1",
+                order_id: ORDER_ID,
+                shipper_id: SHIPPER_ID,
+                assigned_by: ADMIN_ID,
+                status: "ASSIGNED",
+                isActive: true,
+                orderStatus: 1,
+                total: 45000,
+                total_quantity: 1,
+                payment_method: "COD",
+                branchCode: "HCM-09",
+                branchName: "Chi nhánh 9",
+                branchAddress: "9 Nguyễn Huệ",
+                branchPhone: "0900000009",
+                orderBranchId: 9,
+                ghn_info: JSON.stringify({ receiverName: "Người nhận", address: "Địa chỉ giao" })
+            }],
+            total: 1,
+            page: 1,
+            limit: 20,
+            totalPages: 1
+        }));
+
+        const result = await orderAssignmentService.getAssignmentsForShipper({ shipperId: SHIPPER_ID });
+        assert.equal(result.assignments[0].order.branchId, 9);
+        assert.equal(result.assignments[0].order.branchName, "Chi nhánh 9");
+        assert.equal(result.assignments[0].order.branchCode, "HCM-09");
+        assert.equal(result.assignments[0].order.branchAddress, "9 Nguyễn Huệ");
+        assert.equal(result.assignments[0].order.shippingInfo.address, "Địa chỉ giao");
+    });
 });

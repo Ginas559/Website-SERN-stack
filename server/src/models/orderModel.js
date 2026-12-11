@@ -4,6 +4,7 @@ const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 
 const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
+const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone";
 const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
 
 function handleOrderWriteError(error) {
@@ -77,7 +78,7 @@ async function create(orderData, transaction = null) {
             .input("ghn_fee", sql.Int, Math.max(0, Number(orderData.ghnFee) || 0))
             .query(`INSERT INTO dbo.orders (id, user_id, branch_id, inventory_branch_id, total, total_quantity, status, pay_url, discount, shipping_discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
                     OUTPUT ${insertedOrderColumns}
-                    VALUES (@id, @user_id, @branch_id, @inventory_branch_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, GETDATE(), GETDATE())`);
+                    VALUES (@id, @user_id, @branch_id, @inventory_branch_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, SYSUTCDATETIME(), SYSUTCDATETIME())`);
 
         return result.recordset[0];
     } catch (error) {
@@ -124,11 +125,13 @@ async function findById(id, { includeItems = true, employeeId = null } = {}) {
         )` : "";
     if (employeeId) request.input("employeeId", sql.Char(36), employeeId);
     const result = await request.query(`SELECT ${qualifiedOrderColumns},
+                       ${currentBranchColumns},
                        currentAssignment.status AS assignment_status,
                        currentAssignment.note AS assignment_note,
                        currentAssignment.completion_note AS assignment_completion_note,
                        assignmentShipper.full_name AS assignment_shipper_name
                 FROM dbo.orders
+                LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
                 OUTER APPLY (
                     SELECT TOP 1 oa.status, oa.note, oa.completion_note, oa.shipper_id
                     FROM dbo.order_assignments oa
@@ -179,12 +182,14 @@ async function findByUserId(userId, { page = 1, limit = 10, status = null } = {}
     if (status !== null && status !== undefined && status !== "") listReq.input("status", sql.Int, Number(status));
 
     const listRes = await listReq.query(`SELECT ${qualifiedOrderColumns},
+                                               ${currentBranchColumns},
                                                currentAssignment.id AS assignment_id,
              currentAssignment.status AS assignment_status,
              currentAssignment.isActive AS assignment_is_active,
              currentAssignment.note AS assignment_note,
              currentAssignment.completion_note AS assignment_completion_note
                                          FROM dbo.orders
+                                         LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
                                          OUTER APPLY (
                                               SELECT TOP 1 oa.id, oa.status, oa.isActive, oa.note, oa.completion_note
                                              FROM dbo.order_assignments oa
@@ -277,12 +282,14 @@ async function findForEmployee(employeeId, branchId, { page = 1, limit = 10, sta
     const countResult = await countRequest.query(`SELECT COUNT(*) AS total FROM dbo.orders ${whereSql}`);
     const total = countResult.recordset[0].total;
     const listResult = await listRequest.query(`SELECT ${qualifiedOrderColumns},
+            ${currentBranchColumns},
             currentAssignment.id AS assignment_id,
             currentAssignment.status AS assignment_status,
             currentAssignment.isActive AS assignment_is_active,
             currentAssignment.note AS assignment_note,
             currentAssignment.completion_note AS assignment_completion_note
         FROM dbo.orders
+        LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
         OUTER APPLY (
             SELECT TOP 1 oa.id, oa.status, oa.isActive, oa.note, oa.completion_note
             FROM dbo.order_assignments oa
@@ -333,7 +340,8 @@ async function updatePaymentSuccess(id, { ghnResponse = null, ghnInfo = null } =
         }
         mergedGhnInfo = {
             ...(currentInfo || {}),
-            ...ghnInfo
+            ...ghnInfo,
+            branchSnapshot: currentInfo?.branchSnapshot || ghnInfo.branchSnapshot
         };
     }
 
@@ -476,6 +484,10 @@ async function findAllForAdmin({
             o.user_id,
             o.branch_id,
             o.inventory_branch_id,
+            orderBranch.name AS current_branch_name,
+            orderBranch.code AS current_branch_code,
+            orderBranch.address AS current_branch_address,
+            orderBranch.phone AS current_branch_phone,
             o.total,
             o.total_quantity,
             o.status,
@@ -504,6 +516,7 @@ async function findAllForAdmin({
             assignmentShipper.email AS assignment_shipper_email
         FROM dbo.orders o
         LEFT JOIN dbo.Users u ON o.user_id = u.id
+        LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = o.branch_id
         OUTER APPLY (
              SELECT TOP 1 oa.id, oa.shipper_id, oa.status, oa.isActive, oa.rejectionReason, oa.cancellationReason, oa.note, oa.completion_note
             FROM dbo.order_assignments oa

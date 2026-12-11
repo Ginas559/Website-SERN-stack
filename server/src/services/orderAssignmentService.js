@@ -97,6 +97,11 @@ async function getAssignmentsForShipper({ shipperId, status = null, search = nul
                 total: assignment.total,
                 totalQuantity: assignment.total_quantity,
                 paymentMethod: assignment.payment_method,
+                branchId: assignment.orderBranchId,
+                branchCode: assignment.branchCode,
+                branchName: assignment.branchName,
+                branchAddress: assignment.branchAddress,
+                branchPhone: assignment.branchPhone,
                 shippingInfo: buildShippingInfo(assignment.ghn_info)
             }
         }))

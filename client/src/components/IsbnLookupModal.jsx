@@ -214,7 +214,7 @@ function IsbnLookupModal({ isOpen, onClose, onSelectBook, adminMode = false }) {
                 <strong className="isbn-lookup-price">{formatCurrency(book.price)}</strong>
               </div>
               <div className="isbn-lookup-detail-item">
-                <span>Tồn kho</span>
+                <span>Tổng tồn kho</span>
                 <strong className={Number(book.quantity) > 0 ? 'isbn-lookup-stock-available' : 'isbn-lookup-stock-empty'}>
                   {Number(book.quantity) || 0} cuốn
                 </strong>

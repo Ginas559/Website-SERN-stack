@@ -937,9 +937,14 @@ function CheckoutPage({
                                     >
                                         <option value="">{isLoadingBranches ? 'Đang tải chi nhánh...' : '-- Chọn chi nhánh --'}</option>
                                         {branches.map((branch) => (
-                                            <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+                                            <option key={branch.id} value={branch.id}>
+                                                {branch.name} ({branch.code}){branch.address ? ` — ${branch.address}` : ''}
+                                            </option>
                                         ))}
                                     </select>
+                                    <p className="checkout-branch-stock-note">
+                                        Tồn kho của từng sản phẩm được máy chủ xác minh khi đặt hàng; chọn chi nhánh chưa đảm bảo sản phẩm còn hàng.
+                                    </p>
                                     {branchLoadError && <p className="checkout-field-error" role="alert">{branchLoadError}</p>}
                                 </div>
                             </div>

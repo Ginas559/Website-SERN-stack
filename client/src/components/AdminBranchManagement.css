@@ -1,0 +1,276 @@
+.admin-branch-management {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-branch-management .admin-table {
+  min-width: 850px;
+}
+
+.admin-branch-management .branch-inventory-table {
+  min-width: 900px;
+}
+
+.admin-branch-management .branch-toolbar,
+.admin-branch-management .branch-inventory-toolbar {
+  align-items: center;
+  background: #ffffff;
+  min-height: 72px;
+}
+
+.branch-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.branch-section-title svg {
+  flex: 0 0 auto;
+  color: #0088a9;
+}
+
+.branch-scope-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.admin-form-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.branch-scope-note svg {
+  flex: 0 0 auto;
+  color: #0088a9;
+}
+
+.admin-text-sub {
+  color: #64748b;
+  font-size: 0.76rem;
+  margin-top: 2px;
+}
+
+.branch-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.branch-status.active {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.branch-status.inactive {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.branch-staff-manager {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.branch-staff-manager.ready {
+  color: #0f172a;
+}
+
+.branch-staff-manager.missing {
+  color: #b45309;
+}
+
+.branch-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.branch-row-actions .admin-btn-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 31px;
+  padding: 5px 9px;
+}
+
+.branch-inventory-action {
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.branch-activation-action {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.branch-manager-action {
+  border: 1px solid #99f6e4;
+  border-radius: 6px;
+  background: #ecfeff;
+  color: #0e7490;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.branch-delete-action {
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.branch-row-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.branch-error-banner {
+  margin: 12px 18px;
+  padding: 11px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.branch-inline-retry {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #007390;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.branch-inventory-panel {
+  min-width: 0;
+}
+
+.branch-inventory-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 18px;
+  padding: 11px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.branch-inventory-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #b45309;
+}
+
+.branch-inventory-warning .admin-btn-action {
+  margin-left: auto;
+  min-height: 31px;
+  white-space: nowrap;
+}
+
+.branch-quantity-save {
+  min-width: 112px;
+  min-height: 32px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.branch-inventory-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.branch-inventory-filters .admin-search-input {
+  flex: 1 1 300px;
+}
+
+.branch-low-stock-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.branch-low-stock-filter input {
+  accent-color: #0088a9;
+}
+
+.branch-quantity-input {
+  width: 100px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #0f172a;
+  font: inherit;
+}
+
+.branch-quantity-input:focus {
+  border-color: #0088a9;
+  outline: 2px solid rgba(0, 136, 169, 0.15);
+}
+
+.branch-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .admin-branch-management .branch-toolbar,
+  .admin-branch-management .branch-inventory-toolbar {
+    align-items: flex-start;
+  }
+
+  .branch-row-actions {
+    min-width: 190px;
+  }
+
+  .branch-inventory-filters .admin-search-input {
+    min-width: 0;
+    width: 100%;
+  }
+}

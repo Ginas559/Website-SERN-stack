@@ -51,6 +51,12 @@ function stubValidGhnOrderFlow({ transactionState, failOnStockDeduction = false,
     stubs.stub(branchModel, "findById", async () => ({ id: 1, is_active: true, isDelete: false }));
     stubs.stub(branchModel, "findByIdForUpdate", async () => ({
         id: 1,
+        code: "CN01",
+        name: "Chi nhánh chính",
+        address: "1 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh",
+        phone: "0900000000",
+        district_name: "TP. Thủ Đức",
+        province_name: "TP. Hồ Chí Minh",
         is_active: !branchInactiveAfterPreflight,
         isDelete: false
     }));
@@ -130,6 +136,15 @@ describe("Integration: compensate GHN shipment when order persistence fails", ()
         await orderService.createOrderFromCart("user-1", orderPayload);
 
         assert.equal(createdOrderData.ghnInfo.branchInventoryDeducted, true);
+        assert.deepEqual(createdOrderData.ghnInfo.branchSnapshot, {
+            id: 1,
+            code: "CN01",
+            name: "Chi nhánh chính",
+            address: "1 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh",
+            phone: "0900000000",
+            districtName: "TP. Thủ Đức",
+            provinceName: "TP. Hồ Chí Minh"
+        });
         assert.deepEqual(stockCalls, [
             { type: "preflight", branchId: 1, bookIds: [1] },
             { type: "deduct", branchId: 1, bookId: 1, quantity: 1 }
@@ -243,6 +258,53 @@ describe("Integration: branch inventory cancellation", () => {
 
         assert.deepEqual(restoreCalls, [{ branchId: 9, bookId: 2, quantity: 3 }]);
         assert.equal(transactionState.began, true);
+        assert.equal(transactionState.committed, true);
+        assert.equal(transactionState.rolledBack, false);
+    });
+
+    it("restores branch stock to inventory_branch_id when it differs from the processing branch", async () => {
+        const transactionState = { began: false, committed: false, rolledBack: false };
+        const restoreCalls = [];
+        class FakeTransaction {
+            async begin() { transactionState.began = true; }
+            async commit() { transactionState.committed = true; }
+            async rollback() { transactionState.rolledBack = true; }
+        }
+        class FakeRequest {
+            input() { return this; }
+            async query() { return { recordset: [] }; }
+        }
+        const order = {
+            id: "order-cancel-inventory-branch",
+            user_id: "user-1",
+            branch_id: 9,
+            inventory_branch_id: 12,
+            status: 0,
+            payment_method: "COD",
+            items: [{ book_id: 2, quantity: 1 }],
+            ghn_info: "{}",
+            ghn_code: null,
+            discount: null,
+            shipping_discount: null
+        };
+        stubs.stub(sql, "Transaction", FakeTransaction);
+        stubs.stub(sql, "Request", FakeRequest);
+        stubs.stub(sql, "connect", async () => ({}));
+        stubs.stub(orderModel, "findById", async () => order);
+        stubs.stub(branchInventoryModel, "lockBranchForStockRestore", async (transaction, branchId) => {
+            assert.ok(transaction instanceof FakeTransaction);
+            assert.equal(branchId, 12);
+        });
+        stubs.stub(orderAssignmentModel, "cancelActiveByOrderId", async () => ({ blocked: false }));
+        stubs.stub(orderModel, "updateStatus", async () => ({ ...order, status: 4 }));
+        stubs.stub(branchInventoryModel, "restoreStock", async (transaction, branchId, bookId, quantity) => {
+            assert.ok(transaction instanceof FakeTransaction);
+            restoreCalls.push({ branchId, bookId, quantity });
+        });
+
+        await orderService.cancelOrder(order.id, "user-1");
+
+        assert.deepEqual(restoreCalls, [{ branchId: 12, bookId: 2, quantity: 1 }]);
         assert.equal(transactionState.committed, true);
         assert.equal(transactionState.rolledBack, false);
     });

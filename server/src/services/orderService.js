@@ -302,6 +302,12 @@ async function createOrderFromCart(userId, orderPayload = {}) {
     }
 
     const ghnInfo = {
+        branchSnapshot: {
+            id: branchSnapshot.id,
+            code: branchSnapshot.code,
+            name: branchSnapshot.name,
+            address: branchSnapshot.address
+        },
         receiverName,
         phone,
         address,
@@ -363,7 +369,18 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             ghnResponse,
             discount: appliedProductDiscountId || null,
             shippingDiscount: appliedShippingDiscountId || null,
-            ghnInfo
+            ghnInfo: {
+                ...ghnInfo,
+                branchSnapshot: {
+                    id: lockedBranch.id,
+                    code: lockedBranch.code,
+                    name: lockedBranch.name,
+                    address: lockedBranch.address,
+                    phone: lockedBranch.phone,
+                    districtName: lockedBranch.district_name,
+                    provinceName: lockedBranch.province_name
+                }
+            }
         }, transaction);
 
         const createdDetails = await orderItemModel.createMany(createdOrder.id, orderItems, transaction);
@@ -415,7 +432,18 @@ async function createOrderFromCart(userId, orderPayload = {}) {
 
         return {
             ...createdOrder,
-            ghn_info: ghnInfo,
+            ghn_info: {
+                ...ghnInfo,
+                branchSnapshot: {
+                    id: branchSnapshot.id,
+                    code: branchSnapshot.code,
+                    name: branchSnapshot.name,
+                    address: branchSnapshot.address,
+                    phone: branchSnapshot.phone,
+                    districtName: branchSnapshot.district_name,
+                    provinceName: branchSnapshot.province_name
+                }
+            },
             items: createdDetails
         };
     } catch (error) {
@@ -503,8 +531,9 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
             originalGhnInfo = {};
         }
     }
-    const branchInventoryDeducted = order.inventory_branch_id !== null
-        && order.inventory_branch_id !== undefined
+    const inventoryBranchId = order.inventory_branch_id ?? order.branch_id;
+    const branchInventoryDeducted = (order.inventory_branch_id !== null
+        && order.inventory_branch_id !== undefined)
         || originalGhnInfo?.branchInventoryDeducted === true;
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -516,7 +545,7 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
             orderItems.map((item) => item.book_id)
         );
         if (branchInventoryDeducted) {
-            await branchInventoryModel.lockBranchForStockRestore(transaction, order.branch_id);
+            await branchInventoryModel.lockBranchForStockRestore(transaction, inventoryBranchId);
         }
         const expectedCancelStatus = currentStatus !== null && currentStatus !== undefined ? Number(currentStatus) : order.status;
         const assignmentCancelResult = await orderAssignmentModel.cancelActiveByOrderId(
@@ -550,7 +579,7 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
 
         for (const item of orderItems) {
             if (committedBranchInventoryDeducted) {
-                await branchInventoryModel.restoreStock(transaction, order.branch_id, item.book_id, item.quantity);
+                await branchInventoryModel.restoreStock(transaction, inventoryBranchId, item.book_id, item.quantity);
             } else {
                 await bookModel.restoreStock(item.book_id, item.quantity, transaction);
             }
@@ -726,12 +755,30 @@ function parseOrderJsonFields(order) {
     }
 
     const info = ghnInfo || {};
+    const branchSnapshot = info.branchSnapshot && typeof info.branchSnapshot === "object" ? info.branchSnapshot : null;
+    const hasHistoricalBranchSnapshot = Boolean(
+        branchSnapshot
+        && Number(branchSnapshot.id) === Number(order.branch_id)
+        && (branchSnapshot.name || branchSnapshot.code || branchSnapshot.address)
+    );
+    const branchInfo = order.branch_id === null || order.branch_id === undefined
+        ? null
+        : {
+            id: Number(order.branch_id),
+            code: (hasHistoricalBranchSnapshot && branchSnapshot.code) || order.current_branch_code || null,
+            name: (hasHistoricalBranchSnapshot && branchSnapshot.name) || order.current_branch_name || null,
+            address: (hasHistoricalBranchSnapshot && branchSnapshot.address) || order.current_branch_address || null,
+            phone: (hasHistoricalBranchSnapshot && branchSnapshot.phone) || order.current_branch_phone || null,
+            provenance: hasHistoricalBranchSnapshot ? "HISTORICAL" : "CURRENT"
+        };
     const recipientName = order.recipientName || order.recipient_name || order.receiverName || order.fullName || order.customerName || info.receiverName || info.recipientName || info.fullName || null;
     const recipientPhone = order.recipientPhone || order.recipient_phone || order.phoneNumber || order.phone || info.phone || info.phoneNumber || info.recipientPhone || null;
     const shippingAddress = order.shippingAddress || order.shipping_address || order.address || info.address || info.shippingAddress || null;
 
     return {
         ...order,
+        branchInfo,
+        branch_info: branchInfo,
         ghn_info: ghnInfo || null,
         ghn_response: ghnResponse || null,
         recipientName,

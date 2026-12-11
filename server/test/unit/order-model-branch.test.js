@@ -32,6 +32,7 @@ describe("Unit: order branch persistence", () => {
         assert.equal(captured.inputs.get("branch_id"), 23);
         assert.match(captured.query, /INSERT INTO dbo\.orders\s*\([^)]*branch_id/);
         assert.match(captured.query, /VALUES\s*\([^)]*@branch_id/);
+        assert.match(captured.query, /SYSUTCDATETIME\(\), SYSUTCDATETIME\(\)\)/);
         assert.equal(created.branch_id, 23);
     });
 

@@ -29,6 +29,7 @@ import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
 import AdminOverviewDashboard from './AdminOverviewDashboard'
 import AdminAuditLogTable from './AdminAuditLogTable'
+import AdminBranchManagement from './AdminBranchManagement'
 import {
   BarChartIcon,
   BookIcon,
@@ -106,6 +107,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userRoleFilter, setUserRoleFilter] = useState('all')
   const [userBranchFilter, setUserBranchFilter] = useState('all')
   const [adminBranches, setAdminBranches] = useState([])
+  const [adminBranchesLoading, setAdminBranchesLoading] = useState(true)
+  const [adminBranchesLoadError, setAdminBranchesLoadError] = useState('')
   const [staffManageTarget, setStaffManageTarget] = useState(null)
   const [userVipFilter, setUserVipFilter] = useState('all')
   const [usersLoading, setUsersLoading] = useState(true)
@@ -115,6 +118,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userDetailModalOpen, setUserDetailModalOpen] = useState(false)
   const [userDetailTarget, setUserDetailTarget] = useState(null)
   const [staffAccountModalOpen, setStaffAccountModalOpen] = useState(false)
+  const [staffAccountContext, setStaffAccountContext] = useState(null)
 
   const [adminReviews, setAdminReviews] = useState([])
   const [reviewTotal, setReviewTotal] = useState(0)
@@ -161,14 +165,38 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     }
   }, [])
 
+  const loadAdminBranches = useCallback(async () => {
+    setAdminBranchesLoading(true)
+    setAdminBranchesLoadError('')
+    try {
+      const response = await branchService.getAdminBranches()
+      setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+      setAdminBranchesLoadError('')
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Không thể tải danh sách chi nhánh.'
+      setAdminBranchesLoadError(message)
+      showToast(message, 'error')
+    } finally {
+      setAdminBranchesLoading(false)
+    }
+  }, [showToast])
+
   useEffect(() => {
     let isCurrent = true
     branchService.getAdminBranches()
       .then((response) => {
-        if (isCurrent) setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+        if (!isCurrent) return
+        setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+        setAdminBranchesLoadError('')
       })
       .catch((error) => {
-        if (isCurrent) showToast(error.message || 'Không thể tải danh sách chi nhánh.', 'error')
+        if (!isCurrent) return
+        const message = error.response?.data?.message || error.message || 'Không thể tải danh sách chi nhánh.'
+        setAdminBranchesLoadError(message)
+        showToast(message, 'error')
+      })
+      .finally(() => {
+        if (isCurrent) setAdminBranchesLoading(false)
       })
     return () => { isCurrent = false }
   }, [showToast])
@@ -792,6 +820,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         return { title: 'Khuyến mãi', stats: [{ label: 'Mã khuyến mãi', value: promoTotal }] }
       case 'users':
         return { title: 'Người dùng', stats: [{ label: 'Người dùng', value: userTotal }] }
+      case 'branches':
+        return { title: 'Chi nhánh & tồn kho', stats: [{ label: 'Chi nhánh', value: adminBranches.length }] }
       case 'reviews':
         return { title: 'Đánh giá & bình luận', stats: [{ label: 'Đánh giá & bình luận', value: reviewTotal }] }
       case 'audit-logs':
@@ -799,7 +829,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       default:
         return { title: 'Tổng quan', stats: [] }
     }
-  }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, reviewTotal])
+  }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, adminBranches.length, reviewTotal])
 
   return (
     <div className="admin-container">
@@ -876,6 +906,15 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         </button>
         <button
           type="button"
+          className={`admin-nav-tab ${adminTab === 'branches' ? 'active' : ''}`}
+          title="Quản lý Chi nhánh và Tồn kho"
+          onClick={() => handleSelectAdminTab('branches')}
+        >
+          <PackageIcon size={16} />
+          <span>Chi nhánh &amp; tồn kho</span>
+        </button>
+        <button
+          type="button"
           className={`admin-nav-tab ${adminTab === 'reviews' ? 'active' : ''}`}
           title="Quản lý Đánh giá & Bình luận"
           onClick={() => handleSelectAdminTab('reviews')}
@@ -915,6 +954,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         <AdminOverviewDashboard
           onNavigateTab={handleSelectAdminTab}
           refreshKey={adminDataVersion}
+          branches={adminBranches}
         />
       ) : adminTab === 'audit-logs' ? (
         <AdminAuditLogTable />
@@ -1019,6 +1059,34 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             onToggleStatus={handleTogglePromotionStatus}
           />
         </>
+      ) : adminTab === 'branches' ? (
+        <AdminBranchManagement
+          branches={adminBranches}
+          loading={adminBranchesLoading}
+          loadError={adminBranchesLoadError}
+          onRetryLoad={loadAdminBranches}
+          onCreate={async (payload) => {
+            await branchService.createAdminBranch(payload)
+            await loadAdminBranches()
+            showToast('Tạo chi nhánh thành công. Chi nhánh mới chưa được kích hoạt.')
+          }}
+          onUpdate={async (branchId, payload) => {
+            await branchService.updateAdminBranch(branchId, payload)
+            await loadAdminBranches()
+            showToast(payload.isActive === undefined ? 'Cập nhật chi nhánh thành công.' : payload.isActive ? 'Đã gửi yêu cầu kích hoạt chi nhánh.' : 'Đã ngừng hoạt động chi nhánh.')
+          }}
+          onDelete={async (branchId) => {
+            await branchService.deleteAdminBranch(branchId)
+            await loadAdminBranches()
+            showToast('Xóa chi nhánh thành công.')
+          }}
+          onError={(message) => showToast(message, 'error')}
+          onNotice={(message) => showToast(message)}
+          onCreateManager={(branch) => {
+            setStaffAccountContext({ branchId: branch.id, branchName: branch.name })
+            setStaffAccountModalOpen(true)
+          }}
+        />
       ) : adminTab === 'users' ? (
         <AdminUserTable
           users={adminUsers}
@@ -1039,7 +1107,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onBranchFilterChange={handleUserBranchChange}
           onResetFilters={handleResetUserFilters}
           onPageChange={handleUserPageChange}
-          onOpenStaffCreate={() => setStaffAccountModalOpen(true)}
+          onOpenStaffCreate={() => {
+            setStaffAccountContext(null)
+            setStaffAccountModalOpen(true)
+          }}
           onViewDetail={(user) => {
             setUserDetailTarget(user)
             setUserDetailModalOpen(true)
@@ -1117,11 +1188,22 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         }}
       />
 
-      {adminTab === 'users' && staffAccountModalOpen && (
+      {(adminTab === 'users' || adminTab === 'branches') && staffAccountModalOpen && (
         <AdminStaffAccountModal
           isOpen
-          onClose={() => setStaffAccountModalOpen(false)}
-          onSubmit={handleCreateStaffAccount}
+          onClose={() => {
+            setStaffAccountModalOpen(false)
+            setStaffAccountContext(null)
+          }}
+          onSubmit={async (formData) => {
+            await handleCreateStaffAccount(formData)
+            if (staffAccountContext) await loadAdminBranches()
+          }}
+          initialRole={staffAccountContext ? 'Manager' : undefined}
+          initialBranchId={staffAccountContext?.branchId}
+          notice={staffAccountContext
+            ? `Chi nhánh “${staffAccountContext.branchName}” chưa có Manager đã xác minh OTP nên chưa kích hoạt được. Tạo tài khoản ở đây, sau đó nhân viên nhập OTP rồi quay lại mục Chi nhánh để kích hoạt.`
+            : undefined}
         />
       )}
 

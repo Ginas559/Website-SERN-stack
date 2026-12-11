@@ -443,6 +443,7 @@ export default function ShipperAssignments() {
                 <span className={`shipper-status status-${assignment.status.toLowerCase()}`}><MaterialCommunityIcon name={statusIcons[assignment.status]} size={16} />{statusLabels[assignment.status] || assignment.status}</span>
               </div>
               <div className="shipper-card-grid">
+                <div className="shipper-info-address shipper-info address"><span><MaterialCommunityIcon name="store-marker-outline" size={16} />Chi nhánh lấy hàng</span><strong>{order.branchName || 'Chi nhánh'}{order.branchCode ? ` (${order.branchCode})` : ''}<br />{order.branchAddress || 'Chưa có địa chỉ chi nhánh trong đơn cũ'}</strong></div>
                 <div className="shipper-info receiver"><span><MaterialCommunityIcon name={infoIcons.receiver} size={16} />Người nhận</span><strong>{shippingInfo.receiverName || '—'}</strong></div>
                 <div className="shipper-info phone"><span><MaterialCommunityIcon name={infoIcons.phone} size={16} />Số điện thoại</span><strong>{shippingInfo.phone || '—'}</strong></div>
                 <div className="shipper-info-address shipper-info address"><span><MaterialCommunityIcon name={infoIcons.address} size={16} />Địa chỉ giao hàng</span><strong>{shippingInfo.address || '—'}</strong></div>

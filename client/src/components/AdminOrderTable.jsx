@@ -211,8 +211,8 @@ function AdminOrderTable({
             onChange={(e) => onStatusFilterChange(e.target.value)}
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="0">Chờ xác nhận (0)</option>
-            <option value="1">Đã xác nhận / sẵn sàng giao (1)</option>
+            <option value="0">Chờ xác nhận</option>
+            <option value="1">Đã xác nhận / sẵn sàng giao</option>
             <option value="2">Đang giao hàng (2)</option>
             <option value="3">Hoàn thành (3)</option>
             <option value="4">Đã hủy (4)</option>
@@ -354,6 +354,11 @@ function AdminOrderTable({
                       </div>
                       <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
                         {order.customer_phone || order.customer_email || '---'}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                        {order.current_branch_name
+                          ? `${order.current_branch_name}${order.current_branch_code ? ` · ${order.current_branch_code}` : ''}`
+                          : 'Chưa gán chi nhánh'}
                       </div>
                     </td>
                     <td style={{ fontSize: '0.85rem', color: '#64748b' }}>
@@ -514,6 +519,15 @@ function AdminOrderTable({
                     <span className="label">Địa chỉ giao hàng:</span>
                     <span className="value">
                       {detailModalOrder.shippingAddress || detailModalOrder.shipping_address || detailModalOrder.address || '---'}
+                    </span>
+                  </div>
+                  <div className="admin-user-detail-field" style={{ gridColumn: 'span 2' }}>
+                    <span className="label">Chi nhánh xử lý / nơi lấy hàng:</span>
+                    <span className="value">
+                      {detailModalOrder.branchInfo?.name || 'Chi nhánh'}
+                      {detailModalOrder.branchInfo?.code ? ` (${detailModalOrder.branchInfo.code})` : ''}
+                      {' — '}{detailModalOrder.branchInfo?.address || 'Chưa có ảnh chụp địa chỉ chi nhánh trong đơn cũ'}
+                      {detailModalOrder.branchInfo?.provenance === 'CURRENT' ? ' · địa chỉ hiện tại' : ''}
                     </span>
                   </div>
                   <div className="admin-user-detail-field">

@@ -229,12 +229,30 @@ async function softDelete(id, transaction = null) {
     return result.recordset[0] || null;
 }
 
+async function findStaffRoster() {
+    const pool = await connectDB();
+    const result = await pool.request().query(`
+        SELECT b.id AS branchId,
+               COUNT(CASE WHEN u.role = 'Manager' AND u.isVerified = 1 AND u.isDelete = 0 THEN 1 END) AS verifiedManagers,
+               COUNT(CASE WHEN u.role = 'Manager' AND u.isVerified = 0 AND u.isDelete = 0 THEN 1 END) AS pendingManagers,
+               COUNT(CASE WHEN u.role = 'Employee' AND u.isDelete = 0 THEN 1 END) AS employees,
+               COUNT(CASE WHEN u.role = 'Shipper' AND u.isDelete = 0 THEN 1 END) AS shippers,
+               MAX(CASE WHEN u.role = 'Manager' AND u.isVerified = 1 AND u.isDelete = 0 THEN u.full_name END) AS managerName
+        FROM dbo.branches AS b
+        LEFT JOIN dbo.Users AS u ON u.branch_id = b.id
+        WHERE b.isDelete = 0
+        GROUP BY b.id
+    `);
+    return result.recordset;
+}
+
 module.exports = {
     findAll,
     findById,
     findByIdForUpdate,
     findInternalStaffForUpdate,
     countVerifiedManagers,
+    findStaffRoster,
     findByCode,
     findDefault,
     create,

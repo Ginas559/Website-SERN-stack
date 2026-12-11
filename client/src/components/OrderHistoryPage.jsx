@@ -738,7 +738,7 @@ function OrderHistoryPage({
                       <div className="tracker-expanded-details">
                         <div className="tracker-detail-row">
                            <span className="detail-label"><MaterialCommunityIcon name="store-marker-outline" size={15} /> Kho xuất phát:</span>
-                          <span className="detail-value">BookStore HCMUTE — Số 1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP.HCM</span>
+                          <span className="detail-value">{order.branchInfo?.name || 'Chi nhánh'}{order.branchInfo?.code ? ` (${order.branchInfo.code})` : ''} — {order.branchInfo?.address || 'Chưa có ảnh chụp địa chỉ chi nhánh trong đơn cũ'}{order.branchInfo?.provenance === 'CURRENT' ? ' · địa chỉ hiện tại' : ''}</span>
                         </div>
                         <div className="tracker-detail-row">
                            <span className="detail-label"><MaterialCommunityIcon name="map-marker" size={15} /> Địa chỉ nhận hàng:</span>

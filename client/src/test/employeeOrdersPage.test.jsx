@@ -42,7 +42,8 @@ describe('EmployeeOrdersPage', () => {
     const user = userEvent.setup()
     const order = {
       id: 'order-1', status: 0, total: 25000, payment_method: 'COD',
-      recipientName: 'Customer', shippingAddress: 'Branch delivery address',
+      branchInfo: { id: 8, code: 'HCM-08', name: 'Chi nhánh 8', address: '8 Lê Lợi', provenance: 'HISTORICAL' },
+      recipientName: 'Customer', shippingAddress: 'Customer delivery address',
       items: [{ order_id: 'order-1', book_id: 7, book_title: 'Book', quantity: 1, total: 25000 }],
     }
     orderService.getEmployeeOrders.mockResolvedValue({ data: { orders: [order], totalPages: 1 } })
@@ -52,7 +53,8 @@ describe('EmployeeOrdersPage', () => {
     render(<EmployeeOrdersPage />)
     expect(await screen.findByText('order-1')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Chi tiết' }))
-    expect(await screen.findByText('Branch delivery address')).toBeInTheDocument()
+    expect(await screen.findByText('Customer delivery address')).toBeInTheDocument()
+    expect(screen.getByText(/Chi nhánh 8 \(HCM-08\).*8 Lê Lợi/)).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Cập nhật trạng thái'), '1')
     await user.click(screen.getByRole('button', { name: 'Cập nhật' }))
 

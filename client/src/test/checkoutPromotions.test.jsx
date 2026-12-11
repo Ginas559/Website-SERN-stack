@@ -91,9 +91,20 @@ describe('Checkout shipping promotions', () => {
     expect(discountService.validatePromotion).not.toHaveBeenCalled()
   })
 
+  it('shows a branch loading error when the public branch request fails', async () => {
+    branchService.getPublicBranches.mockRejectedValueOnce(new Error('network error'))
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    shippingService.getProvinces.mockResolvedValue({ data: [] })
+
+    render(<CheckoutPage checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách chi nhánh. Vui lòng thử tải lại trang.')
+    expect(screen.getByLabelText('Chi nhánh *')).toBeDisabled()
+  })
+
   it('requires an explicit branch choice and submits the selected branchId', async () => {
     const user = userEvent.setup()
-    const branch = { id: 17, name: 'Chi nhánh thử', code: 'CN17', is_active: 1, isDelete: 0, is_default: 1 }
+    const branch = { id: 17, name: 'Chi nhánh thử', code: 'CN17', address: '17 Nguyễn Huệ', is_active: 1, isDelete: 0, is_default: 1 }
     localStorage.setItem('accessToken', 'test-token')
     localStorage.setItem('savedShippingLocation', JSON.stringify({
       address: '1 Vo Van Ngan, Thu Duc, Ho Chi Minh',
@@ -117,6 +128,8 @@ describe('Checkout shipping promotions', () => {
 
     const branchSelect = await screen.findByLabelText('Chi nhánh *')
     expect(branchSelect).toHaveValue('')
+    expect(within(branchSelect).getByRole('option', { name: 'Chi nhánh thử (CN17) — 17 Nguyễn Huệ' })).toBeInTheDocument()
+    expect(screen.getByText('Tồn kho của từng sản phẩm được máy chủ xác minh khi đặt hàng; chọn chi nhánh chưa đảm bảo sản phẩm còn hàng.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeEnabled())
 
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))

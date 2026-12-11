@@ -10,6 +10,7 @@
 .employee-orders-table th, .employee-orders-table td { padding: 14px 16px; border-bottom: 1px solid #edf2f7; text-align: left; font-size: 13px; }
 .employee-orders-table th { background: #f8fafc; color: #475569; font-weight: 700; }
 .employee-order-id { max-width: 190px; overflow-wrap: anywhere; font-family: monospace; color: #334155; }
+.employee-order-branch { margin-top: 4px; color: #64748b; font-size: 11px; }
 .employee-order-status { display: inline-block; padding: 5px 9px; border-radius: 999px; background: #e2e8f0; font-size: 12px; font-weight: 700; }
 .employee-order-status.status-0 { background: #fef3c7; color: #92400e; }
 .employee-order-status.status-1 { background: #dbeafe; color: #1d4ed8; }

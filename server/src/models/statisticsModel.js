@@ -261,11 +261,14 @@ async function getUsersTimeSeries({ startDate, endDate, groupBy = "day" }) {
     return res.recordset;
 }
 
-async function getTopSellingBooks({ limit = 5 }) {
+async function getTopSellingBooks({ limit = 5, branchId = null }) {
     const pool = await connectDB();
     const safeLimit = Math.max(1, Math.min(50, Number(limit) || 5));
 
     const req = pool.request().input("limit", sql.Int, safeLimit);
+    const branchFilter = branchId ? "AND o.branch_id = @branchId" : "";
+    const currentStock = branchId ? "COALESCE(bi.quantity, 0)" : "b.quantity";
+    if (branchId) req.input("branchId", sql.Int, branchId);
     const query = `
         SELECT TOP (@limit)
             b.id,
@@ -274,14 +277,15 @@ async function getTopSellingBooks({ limit = 5 }) {
             b.price,
             b.discount,
             b.image,
-            b.quantity AS currentStock,
+            ${currentStock} AS currentStock,
             COALESCE(SUM(od.quantity), 0) AS totalSold,
             COALESCE(SUM(od.total), 0) AS totalRevenue
         FROM dbo.order_details od
         JOIN dbo.orders o ON od.order_id = o.id
         JOIN dbo.books b ON od.book_id = b.id
-        WHERE o.status = 3 AND b.isDelete = 0
-        GROUP BY b.id, b.title, b.author, b.price, b.discount, b.image, b.quantity
+        ${branchId ? "LEFT JOIN dbo.branch_inventory bi ON bi.book_id = b.id AND bi.branch_id = @branchId" : ""}
+        WHERE o.status = 3 AND b.isDelete = 0 ${branchFilter}
+        GROUP BY b.id, b.title, b.author, b.price, b.discount, b.image, ${currentStock}
         ORDER BY totalSold DESC, totalRevenue DESC
     `;
 
@@ -289,8 +293,10 @@ async function getTopSellingBooks({ limit = 5 }) {
     return res.recordset;
 }
 
-async function getCategoryDistribution() {
+async function getCategoryDistribution({ branchId = null } = {}) {
     const pool = await connectDB();
+    const request = pool.request();
+    if (branchId) request.input("branchId", sql.Int, branchId);
     const query = `
         SELECT 
             c.id,
@@ -303,20 +309,23 @@ async function getCategoryDistribution() {
         LEFT JOIN dbo.books b ON bc.book_id = b.id AND b.isDelete = 0
         LEFT JOIN dbo.order_details od ON b.id = od.book_id
         LEFT JOIN dbo.orders o ON od.order_id = o.id
+            ${branchId ? "AND o.branch_id = @branchId" : ""}
         WHERE c.isDelete = 0
         GROUP BY c.id, c.name
         ORDER BY bookCount DESC, totalSold DESC, c.id ASC
     `;
 
-    const res = await pool.request().query(query);
+    const res = await request.query(query);
     return res.recordset;
 }
 
-async function getPromotionAnalytics({ startDate = null, endDate = null } = {}) {
+async function getPromotionAnalytics({ startDate = null, endDate = null, branchId = null } = {}) {
     const pool = await connectDB();
     const adoptionReq = pool.request();
+    if (branchId) adoptionReq.input("branchId", sql.Int, branchId);
 
     let whereClause = "WHERE status = 3";
+    if (branchId) whereClause += " AND branch_id = @branchId";
     if (startDate && endDate) {
         whereClause += " AND completedAt >= @startDate AND completedAt <= @endDate";
         adoptionReq.input("startDate", sql.DateTime, new Date(startDate));
@@ -389,11 +398,13 @@ async function getTopRatedBooks({ limit = 5 } = {}) {
     return res.recordset;
 }
 
-async function getRecentOrders({ limit = 5 }) {
+async function getRecentOrders({ limit = 5, branchId = null }) {
     const pool = await connectDB();
     const safeLimit = Math.max(1, Math.min(20, Number(limit) || 5));
 
     const req = pool.request().input("limit", sql.Int, safeLimit);
+    const branchFilter = branchId ? "WHERE o.branch_id = @branchId" : "";
+    if (branchId) req.input("branchId", sql.Int, branchId);
     const query = `
         SELECT TOP (@limit)
             o.id,
@@ -403,9 +414,14 @@ async function getRecentOrders({ limit = 5 }) {
             o.payment_method,
             o.createdAt,
             u.full_name AS customerName,
-            u.email AS customerEmail
+            u.email AS customerEmail,
+            b.name AS branchName,
+            b.code AS branchCode,
+            b.address AS branchAddress
         FROM dbo.orders o
         LEFT JOIN dbo.Users u ON o.user_id = u.id
+        LEFT JOIN dbo.branches b ON b.id = o.branch_id
+        ${branchFilter}
         ORDER BY o.createdAt DESC
     `;
 

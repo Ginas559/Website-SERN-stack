@@ -4,9 +4,11 @@ const { TERMINAL_ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentSt
 async function findOrderForAssignment(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
-        .query(`SELECT TOP 1 id, status, ghn_info, branch_id
-                FROM dbo.orders WITH (UPDLOCK, HOLDLOCK)
-                WHERE id = @orderId`);
+        .query(`SELECT TOP 1 orders.id, orders.status, orders.ghn_info, orders.branch_id,
+                       branch.code AS branchCode, branch.name AS branchName, branch.address AS branchAddress, branch.phone AS branchPhone
+                FROM dbo.orders AS orders WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN dbo.branches AS branch ON branch.id = orders.branch_id
+                WHERE orders.id = @orderId`);
     return result.recordset[0] || null;
 }
 
@@ -32,7 +34,11 @@ async function findOrderSnapshot(orderId, transaction = null) {
     const executor = transaction || await connectDB();
     const result = await new sql.Request(executor)
         .input("orderId", sql.Char(36), orderId)
-        .query("SELECT TOP 1 id, status, ghn_info, branch_id FROM dbo.orders WHERE id = @orderId");
+        .query(`SELECT TOP 1 orders.id, orders.status, orders.ghn_info, orders.branch_id,
+                       branch.code AS branchCode, branch.name AS branchName, branch.address AS branchAddress, branch.phone AS branchPhone
+                FROM dbo.orders AS orders
+                LEFT JOIN dbo.branches AS branch ON branch.id = orders.branch_id
+                WHERE orders.id = @orderId`);
     return result.recordset[0] || null;
 }
 
@@ -188,9 +194,11 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
                        o.status AS orderStatus, o.total, o.total_quantity, o.payment_method,
-                       o.ghn_info
+                       o.branch_id AS orderBranchId, branch.code AS branchCode, branch.name AS branchName,
+                       branch.address AS branchAddress, branch.phone AS branchPhone, o.ghn_info
                 FROM dbo.order_assignments oa
                 INNER JOIN dbo.orders o ON o.id = oa.order_id
+                LEFT JOIN dbo.branches branch ON branch.id = o.branch_id
                 WHERE ${whereSql}
                 ORDER BY oa.assignedAt DESC, oa.id DESC
                 OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
@@ -210,9 +218,11 @@ async function findAssignmentWithOrderForUpdate(assignmentId, transaction) {
         .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, oa.assigned_by, oa.status, oa.isActive,
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
-                       o.status AS orderStatus, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId
+                       o.status AS orderStatus, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId,
+                       branch.code AS branchCode, branch.name AS branchName, branch.address AS branchAddress, branch.phone AS branchPhone
                 FROM dbo.order_assignments oa WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.orders o WITH (UPDLOCK, HOLDLOCK) ON o.id = oa.order_id
+                LEFT JOIN dbo.branches branch ON branch.id = o.branch_id
                 WHERE oa.id = @assignmentId`);
     return result.recordset[0] || null;
 }

@@ -12,8 +12,13 @@ const initialFormData = {
   branchId: '',
 }
 
-function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
-  const [formData, setFormData] = useState(initialFormData)
+function AdminStaffAccountModal({ isOpen, onClose, onSubmit, initialRole, initialBranchId, notice }) {
+  const blankForm = {
+    ...initialFormData,
+    role: initialRole || initialFormData.role,
+    branchId: initialBranchId ? String(initialBranchId) : '',
+  }
+  const [formData, setFormData] = useState(blankForm)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [branchState, setBranchState] = useState({
@@ -82,7 +87,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
 
   const handleClose = () => {
     if (submitLockRef.current) return
-    setFormData(initialFormData)
+    setFormData(blankForm)
     setError('')
     setBranchState({ branches: [], loading: true, error: '' })
     onClose()
@@ -150,7 +155,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
         address: cleanAddress,
         branchId,
       })
-      setFormData(initialFormData)
+      setFormData(blankForm)
       setBranchState({ branches: [], loading: true, error: '' })
       onClose()
     } catch (submitError) {
@@ -188,6 +193,7 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit }) {
           <p className="admin-block-warning-text">
             Tài khoản sẽ chờ xác minh email. Mã OTP được gửi đến email của nhân viên.
           </p>
+          {notice && <p className="admin-block-warning-text">{notice}</p>}
           {error && <div className="admin-modal-error-banner" role="alert">{error}</div>}
           {branchesError && (
             <div className="admin-modal-error-banner" role="alert">

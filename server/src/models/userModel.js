@@ -771,7 +771,7 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
         .input("offset", sql.BigInt, offset)
         .input("limit", sql.Int, safeLimit)
         .query(`WITH ManagerScope AS (
-                    SELECT manager.branch_id
+                    SELECT manager.branch_id, branch.name AS branchName, branch.code AS branchCode
                     FROM dbo.Users AS manager
                     INNER JOIN dbo.branches AS branch
                         ON branch.id = manager.branch_id
@@ -808,6 +808,8 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                     OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
                 )
                 SELECT scope.branch_id AS managerBranchId,
+                       scope.branchName AS managerBranchName,
+                       scope.branchCode AS managerBranchCode,
                        total.total,
                        staff.id, staff.username, staff.full_name, staff.email,
                        staff.phone_number, staff.role, staff.isVerified,
@@ -824,12 +826,17 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
         return null;
     }
 
-    const { managerBranchId, total } = result.recordset[0];
+    const { managerBranchId, managerBranchName, managerBranchCode, total } = result.recordset[0];
     if (managerBranchId === null || managerBranchId === undefined) {
         return null;
     }
 
     return {
+        branch: {
+            id: managerBranchId,
+            name: managerBranchName || null,
+            code: managerBranchCode || null
+        },
         users: result.recordset
             .filter((user) => user.id !== null)
             .map((user) => ({

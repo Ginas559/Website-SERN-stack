@@ -162,9 +162,9 @@ function AdminBookTable({
                 className={`admin-th-sortable ${sortBy === 'quantity' ? 'sorted' : ''}`}
                 style={{ width: '105px' }}
                 onClick={() => handleSort('quantity')}
-                title="Nhấn để sắp xếp theo Tồn kho"
+                title="Nhấn để sắp xếp theo Tổng tồn kho đang hoạt động"
               >
-                Tồn kho {renderSortIndicator('quantity')}
+                Tổng tồn {renderSortIndicator('quantity')}
               </th>
               <th
                 className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}

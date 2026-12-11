@@ -139,7 +139,7 @@ export default function EmployeeOrdersPage() {
                 <tr key={order.id}>
                   <td className="employee-order-id">{order.id}</td>
                   <td>{formatDate(order.createdAt)}</td>
-                  <td>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</td>
+                  <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
                   <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
                   <td>{formatMoney(order.total)}</td>
                   <td><button type="button" className="employee-order-open" onClick={() => openOrder(order.id)}>Chi tiết</button></td>
@@ -162,6 +162,7 @@ export default function EmployeeOrdersPage() {
         </div>
         {detailLoading ? <p>Đang tải chi tiết...</p> : selectedOrder && <>
           <p><strong>Mã:</strong> {selectedOrder.id}</p>
+          <p><strong>Chi nhánh xử lý:</strong> {selectedOrder.branchInfo?.name || selectedOrder.current_branch_name || 'Chi nhánh'}{selectedOrder.branchInfo?.code || selectedOrder.current_branch_code ? ` (${selectedOrder.branchInfo?.code || selectedOrder.current_branch_code})` : ''} · {selectedOrder.branchInfo?.address || selectedOrder.current_branch_address || 'Địa chỉ chi nhánh chưa có trong đơn cũ'}</p>
           <p><strong>Người nhận:</strong> {selectedOrder.recipientName || selectedOrder.receiverName || '—'} · {selectedOrder.recipientPhone || selectedOrder.phone || '—'}</p>
           <p><strong>Địa chỉ:</strong> {selectedOrder.shippingAddress || selectedOrder.address || '—'}</p>
           <p><strong>Thanh toán:</strong> {selectedOrder.payment_method || '—'} · <strong>Tổng:</strong> {formatMoney(selectedOrder.total)}</p>

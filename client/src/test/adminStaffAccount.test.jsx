@@ -36,6 +36,48 @@ async function fillStaffForm(user, role = 'Employee', branchId = '1') {
 }
 
 describe('AdminStaffAccountModal', () => {
+  it('prefills the Manager role and the branch it was opened from', async () => {
+    const user = userEvent.setup()
+    branchService.getAdminBranches.mockResolvedValue({
+      status: 'success',
+      data: [
+        { id: 1, name: 'Chi nhánh Chính', is_active: 1 },
+        { id: 3, name: 'Chi nhánh Quận 7', is_active: 0 },
+      ],
+    })
+    const onSubmit = vi.fn().mockResolvedValue({ status: 'pending_verification' })
+    render(
+      <AdminStaffAccountModal
+        isOpen
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        initialRole="Manager"
+        initialBranchId={3}
+        notice="Chi nhánh “Chi nhánh Quận 7” chưa có Manager đã xác minh OTP."
+      />
+    )
+
+    expect(screen.getByLabelText('Vai trò *')).toHaveValue('Manager')
+    expect(await screen.findByRole('option', { name: 'Chi nhánh Quận 7 (chưa hoạt động)' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Chi nhánh *')).toHaveValue('3')
+    expect(screen.getByText('Chi nhánh “Chi nhánh Quận 7” chưa có Manager đã xác minh OTP.')).toBeInTheDocument()
+    expect(screen.getByText(/Tài khoản sẽ chờ xác minh email/)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Họ và tên *'), 'Manager Mới')
+    await user.type(screen.getByLabelText('Email *'), 'manager@example.com')
+    await user.type(screen.getByLabelText('Số điện thoại *'), '0900000001')
+    await user.type(screen.getByLabelText('CCCD *'), '012345678902')
+    await user.type(screen.getByLabelText('Địa chỉ *'), 'Quận 7')
+    await user.type(screen.getByLabelText('Mật khẩu *'), 'Password123')
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      role: 'Manager',
+      branchId: 3,
+      email: 'manager@example.com',
+    })))
+  })
+
   it('submits the selected staff role and clears the password after success', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockResolvedValue({

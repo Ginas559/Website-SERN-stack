@@ -86,3 +86,25 @@ describe('Admin order detail voucher breakdown', () => {
     expect(within(breakdown).getByText('-50.000 đ')).toBeInTheDocument()
   })
 })
+
+describe('Admin order list branch attribution', () => {
+  it('shows the handling branch under the customer name', () => {
+    renderOrderDetail({ ...orderBase, current_branch_name: 'Chi nhánh Củ Chi', current_branch_code: 'CN02' })
+
+    expect(screen.getByText('Chi nhánh Củ Chi · CN02')).toBeInTheDocument()
+  })
+
+  it('labels orders without a branch instead of leaving the cell blank', () => {
+    renderOrderDetail({ ...orderBase, current_branch_name: null, current_branch_code: null })
+
+    expect(screen.getByText('Chưa gán chi nhánh')).toBeInTheDocument()
+  })
+
+  it('does not present hardcoded counts as status totals', () => {
+    renderOrderDetail(orderBase)
+
+    const statusSelect = screen.getByRole('option', { name: 'Chờ xác nhận' })
+    expect(statusSelect).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Đã xác nhận \/ sẵn sàng giao \(1\)/ })).not.toBeInTheDocument()
+  })
+})
