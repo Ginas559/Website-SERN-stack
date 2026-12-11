@@ -11,6 +11,7 @@ export default function Header({
   hasAdminRole = false,
   isShipper = false,
   isManager = false,
+  isEmployee = false,
   onQuickSearch = null
 }) {
   const [searchValue, setSearchValue] = useState('')
@@ -124,7 +125,7 @@ export default function Header({
               <span className="pill-badge wishlist-badge">{wishlistBadgeCount}</span>
             </button>
 
-            {user && (
+            {user && !isEmployee && (
               <button
                 type="button"
                 className={`lumina-nav-pill-btn orders-pill ${activeTab === 'orders' ? 'active' : ''}`}
@@ -133,6 +134,18 @@ export default function Header({
               >
                 <PackageIcon className="pill-icon" size={16} />
                 <span className="pill-label">Đơn mua</span>
+              </button>
+            )}
+
+            {isEmployee && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn shipper-pill ${activeTab === 'employee-orders' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'employee-orders' })}
+                title="Quản lý đơn hàng chi nhánh"
+              >
+                <PackageIcon className="pill-icon" size={16} />
+                <span className="pill-label">Đơn chi nhánh</span>
               </button>
             )}
 

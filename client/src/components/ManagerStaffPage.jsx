@@ -103,6 +103,9 @@ function ManagerStaffPage() {
   }
 
   const pageCount = Math.max(1, result.totalPages)
+  const branchLabel = result.branch?.name
+    ? `${result.branch.name}${result.branch.code ? ` (${result.branch.code})` : ''}`
+    : 'chi nhánh của bạn'
 
   return (
     <section className="manager-staff-page" aria-labelledby="manager-staff-title">
@@ -110,7 +113,7 @@ function ManagerStaffPage() {
         <div>
           <p className="manager-staff-eyebrow">QUẢN LÝ NHÂN SỰ</p>
           <h1 id="manager-staff-title">Danh sách nhân viên</h1>
-          <p>Danh sách Employee và Shipper thuộc phạm vi chi nhánh của bạn.</p>
+          <p>Danh sách Employee và Shipper thuộc phạm vi {branchLabel}.</p>
         </div>
         <div className="manager-staff-total" aria-live="polite">
           Tổng số: <strong>{result.total}</strong>
