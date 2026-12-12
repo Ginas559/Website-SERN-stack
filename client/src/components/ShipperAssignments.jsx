@@ -133,6 +133,9 @@ export default function ShipperAssignments() {
     }
   })()
 
+  const billingDistanceKm = Number(mapTarget?.distanceKm)
+  const hasBillingDistance = Number.isFinite(billingDistanceKm) && billingDistanceKm >= 0
+
   const loadAssignments = useCallback(async () => {
     const requestId = requestSequence.current + 1
     requestSequence.current = requestId
@@ -456,14 +459,14 @@ export default function ShipperAssignments() {
               {assignment.cancellationReason && <p className="shipper-card-note"><b>Lý do hủy:</b> {assignment.cancellationReason}</p>}
               {assignment.status === 'ASSIGNED' && assignment.isActive && (
                 <div className="shipper-card-actions">
-                  <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName })}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
+                  <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName, distanceKm: shippingInfo.distanceKm ?? null, distanceApproximate: Boolean(shippingInfo.isDistanceApproximate) })}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
                    <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => requestAcceptConfirmation(assignment)}><MaterialCommunityIcon name="check-circle-outline" size={17} />{isBusy ? 'Đang xử lý...' : 'Nhận đơn'}</button>
                    <button type="button" className="shipper-action secondary" disabled={isBusy} onClick={() => { setMapTarget(null); setRejectTarget(assignment); setActionError('') }}>Từ chối</button>
                 </div>
               )}
               {assignment.status === 'ACCEPTED' && assignment.isActive && (
                 <div className="shipper-card-actions">
-                  <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName })}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
+                  <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName, distanceKm: shippingInfo.distanceKm ?? null, distanceApproximate: Boolean(shippingInfo.isDistanceApproximate) })}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
                    <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
                 </div>
               )}
@@ -479,11 +482,11 @@ export default function ShipperAssignments() {
                   </div>
                   <div className="shipper-map-route-summary">
                     <div className="shipper-route-stat origin"><MaterialCommunityIcon name="store-marker-outline" size={20} /><span><small>Xuất phát</small><strong>BookStore HCMUTE</strong></span></div>
-                    {routeSummary && <>
-                      <div className="shipper-route-stat"><MaterialCommunityIcon name="map-marker-distance" size={20} /><span><small>Khoảng cách</small><strong>{routeSummary.distance} km</strong></span></div>
-                      <div className="shipper-route-stat time"><MaterialCommunityIcon name="clock-outline" size={20} /><span><small>Thời gian dự kiến</small><strong>{routeSummary.duration} phút</strong></span></div>
-                      {routeSummary.sameAsShop && <span className="shipper-route-badge">Cùng địa chỉ với Shop</span>}
-                      {routeSummary.approximate && <span className="shipper-route-badge approximate">Vị trí gần đúng</span>}
+                    {(routeSummary || hasBillingDistance) && <>
+                      <div className="shipper-route-stat"><MaterialCommunityIcon name="map-marker-distance" size={20} /><span><small>{hasBillingDistance ? 'Khoảng cách tính phí' : 'Khoảng cách'}</small><strong>{hasBillingDistance ? billingDistanceKm.toFixed(1) : routeSummary.distance} km</strong></span></div>
+                      {routeSummary && <div className="shipper-route-stat time"><MaterialCommunityIcon name="clock-outline" size={20} /><span><small>Thời gian dự kiến</small><strong>{routeSummary.duration} phút</strong></span></div>}
+                      {routeSummary?.sameAsShop && <span className="shipper-route-badge">Cùng địa chỉ với Shop</span>}
+                      {(routeSummary?.approximate || mapTarget.distanceApproximate) && <span className="shipper-route-badge approximate">Vị trí gần đúng</span>}
                     </>}
                   </div>
                    {mapTarget.address ? <div ref={mapContainerRef} className="shipper-map-frame" aria-label="Bản đồ tuyến đường giao hàng" /> : <div className="shipper-map-empty">Đơn hàng chưa có địa chỉ để hiển thị bản đồ.</div>}

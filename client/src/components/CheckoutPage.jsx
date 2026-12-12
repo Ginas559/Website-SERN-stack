@@ -235,7 +235,8 @@ function CheckoutPage({
     }, [selectedCount]);
 
     const shippingRule = useShippingRule();
-    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const quoteAddress = activeAddress.trim();
+    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
     const previousShippingQuoteKeyRef = useRef(shippingQuoteKey);
 
     useEffect(() => {
@@ -271,7 +272,8 @@ function CheckoutPage({
                     toDistrictId: Number(selectedDistrictId),
                     toWardCode: String(selectedWardCode),
                     orderTotal: subtotal,
-                    weightInGrams: estimatedWeightGrams
+                    weightInGrams: estimatedWeightGrams,
+                    address: quoteAddress
                 });
             })
             .then((res) => {
@@ -291,7 +293,7 @@ function CheckoutPage({
         return () => {
             isCurrent = false;
         };
-    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey]);
+    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey]);
 
     const isNonHcmAddress = useMemo(() => {
         if (selectedProvinceId) {
@@ -323,6 +325,22 @@ function CheckoutPage({
         ?? (isNonHcmAddress ? 38000 : calculateShippingFee(subtotal, shippingRule));
     const customerShippingFee = Math.max(0, currentShippingFee - appliedShippingDiscount);
     const finalTotal = Math.max(0, subtotal - appliedDiscount + customerShippingFee);
+
+    const internalQuote = currentShippingDetail?.deliveryType === 'INTERNAL' ? currentShippingDetail : null;
+    const quotedDistanceKm = Number(internalQuote?.distanceKm);
+    const distanceFeeNote = (() => {
+        if (!internalQuote) return '';
+        if (internalQuote.isFreeShipping) return `Miễn phí vì đơn đã đạt ${formatCurrency(internalQuote.freeThreshold)}.`;
+        if (!Number.isFinite(quotedDistanceKm)) return 'Chưa xác định được quãng đường nên đang áp dụng phí tiêu chuẩn.';
+        const perKmFee = Number(internalQuote.perKmFee) || 0;
+        const minFee = Number(internalQuote.minFee) || 0;
+        const maxFee = Number(internalQuote.maxFee) || 0;
+        const rawFee = Math.round((quotedDistanceKm * perKmFee) / 1000) * 1000;
+        const formula = `${quotedDistanceKm.toFixed(1)} km × ${formatCurrency(perKmFee)}/km = ${formatCurrency(rawFee)}`;
+        if (rawFee < minFee) return `${formula}, thu mức tối thiểu ${formatCurrency(minFee)}.`;
+        if (rawFee > maxFee) return `${formula}, thu mức tối đa ${formatCurrency(maxFee)}.`;
+        return `${formula}.`;
+    })();
 
     const handleApplyCoupon = useCallback(async (e, overrideCode, targetScope = 'ORDER') => {
         if (e && e.preventDefault) e.preventDefault();
@@ -1074,6 +1092,12 @@ function CheckoutPage({
                                                     : formatCurrency(currentShippingFee)}
                                     </span>
                                 </div>
+                                {distanceFeeNote && (
+                                    <p className="checkout-calc-hint">
+                                        {distanceFeeNote}
+                                        {internalQuote?.isDistanceApproximate && <span className="checkout-calc-hint-badge">Vị trí gần đúng</span>}
+                                    </p>
+                                )}
                                 {appliedDiscount > 0 && (
                                     <div className="checkout-calc-row discount-row">
                                         <span>Voucher tiền hàng ({appliedCoupon?.discount?.code || couponInput}):</span>
