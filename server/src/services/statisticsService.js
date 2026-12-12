@@ -140,11 +140,11 @@ function resolveDateRange(timeRange, customStart, customEnd) {
     return { start, end };
 }
 
-async function getOverview() {
-    return await statisticsModel.getOverviewMetrics();
+async function getOverview({ branchId = null } = {}) {
+    return await statisticsModel.getOverviewMetrics({ branchId });
 }
 
-async function getRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null }) {
+async function getRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
     if (groupBy !== null && groupBy !== undefined && groupBy !== "" && !VALID_GROUP_BY.has(groupBy)) {
         throw new AppError("Tham số groupBy phải là day hoặc month.", 400);
     }
@@ -155,8 +155,8 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
         : "day";
 
     const [rawPlacementData, rawCompletionData, rawUserData] = await Promise.all([
-        statisticsModel.getRevenueAndOrdersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
-        statisticsModel.getCompletedRevenueTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
+        statisticsModel.getRevenueAndOrdersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy, branchId }),
+        statisticsModel.getCompletedRevenueTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy, branchId }),
         statisticsModel.getUsersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy })
     ]);
 
@@ -219,13 +219,13 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
     };
 }
 
-async function getTopBooks({ limit = 5 }) {
+async function getTopBooks({ limit = 5, branchId = null }) {
     const parsedLimit = parsePositiveIntLimit(limit, 50, 5, "số sách");
-    return await statisticsModel.getTopSellingBooks({ limit: parsedLimit });
+    return await statisticsModel.getTopSellingBooks({ limit: parsedLimit, branchId });
 }
 
-async function getCategoryDistribution() {
-    const rawCategories = await statisticsModel.getCategoryDistribution();
+async function getCategoryDistribution({ branchId = null } = {}) {
+    const rawCategories = await statisticsModel.getCategoryDistribution({ branchId });
     const totalBooksAll = rawCategories.reduce((acc, cur) => acc + cur.bookCount, 0);
     const totalRevenueAll = rawCategories.reduce((acc, cur) => acc + cur.totalRevenue, 0);
 
@@ -236,7 +236,7 @@ async function getCategoryDistribution() {
     }));
 }
 
-async function getPromotionAnalytics({ timeRange = null, startDate = null, endDate = null } = {}) {
+async function getPromotionAnalytics({ timeRange = null, startDate = null, endDate = null, branchId = null } = {}) {
     let rangeBounds = { start: null, end: null };
     if (timeRange || startDate || endDate) {
         rangeBounds = resolveDateRange(timeRange || "7days", startDate, endDate);
@@ -244,7 +244,8 @@ async function getPromotionAnalytics({ timeRange = null, startDate = null, endDa
 
     const { promotions, adoption } = await statisticsModel.getPromotionAnalytics({
         startDate: rangeBounds.start,
-        endDate: rangeBounds.end
+        endDate: rangeBounds.end,
+        branchId
     });
 
     const now = new Date();
@@ -318,14 +319,14 @@ async function getReviewAnalytics({ limit = 5, preloadedReviews = null } = {}) {
     };
 }
 
-async function getDashboardSummary({ timeRange = "7days", startDate = null, endDate = null, groupBy = null }) {
+async function getDashboardSummary({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
     const [overview, revenueChart, topBooks, categories, recentOrders, promotionAnalytics] = await Promise.all([
-        getOverview(),
-        getRevenueChart({ timeRange, startDate, endDate, groupBy }),
-        getTopBooks({ limit: 5 }),
-        getCategoryDistribution(),
-        statisticsModel.getRecentOrders({ limit: 5 }),
-        getPromotionAnalytics({ timeRange, startDate, endDate })
+        getOverview({ branchId }),
+        getRevenueChart({ timeRange, startDate, endDate, groupBy, branchId }),
+        getTopBooks({ limit: 5, branchId }),
+        getCategoryDistribution({ branchId }),
+        statisticsModel.getRecentOrders({ limit: 5, branchId }),
+        getPromotionAnalytics({ timeRange, startDate, endDate, branchId })
     ]);
 
     const reviewAnalytics = await getReviewAnalytics({ limit: 5, preloadedReviews: overview.reviews });

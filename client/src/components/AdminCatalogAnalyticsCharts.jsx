@@ -51,9 +51,9 @@ function AdminCatalogAnalyticsCharts({
   reviewAnalytics = null,
   reviewsOverview = {},
   promotionAnalytics = null,
-  promotionsOverview = {},
   loading = false,
-  onNavigateTab
+  onNavigateTab,
+  branchScoped = false
 }) {
   const [catMetric, setCatMetric] = useState('revenue')
   const [bookMetric, setBookMetric] = useState('sold')
@@ -216,7 +216,7 @@ function AdminCatalogAnalyticsCharts({
             <span>Cơ Cấu Thể Loại Sách</span>
           </h3>
             <p className="catalog-chart-sub">
-              Phân bổ thực tế theo {catMetric === 'revenue' ? 'doanh thu đã chốt' : 'số lượng đầu sách'}
+              Phân bổ thực tế theo {catMetric === 'revenue' ? 'doanh thu đã chốt' : 'số lượng đầu sách'}{branchScoped ? ' · doanh thu/lượt bán theo chi nhánh; số đầu sách toàn danh mục' : ''}
             </p>
           </div>
           <div className="catalog-chart-actions">
@@ -340,7 +340,7 @@ function AdminCatalogAnalyticsCharts({
             <span>Top Sách Bán Chạy &amp; Kho Hàng</span>
           </h3>
             <p className="catalog-chart-sub">
-              Biểu đồ cột ngang xếp hạng bán chạy & đồng hồ sức khỏe tồn kho
+              {branchScoped ? 'Sách bán chạy và tồn kho theo chi nhánh đã chọn' : 'Biểu đồ cột ngang xếp hạng bán chạy & đồng hồ sức khỏe tồn kho toàn hệ thống'}
             </p>
           </div>
           <div className="catalog-chart-actions">
@@ -546,7 +546,7 @@ function AdminCatalogAnalyticsCharts({
           <div className="catalog-chart-title-wrap">
             <h3 className="catalog-chart-title"><MaterialCommunityIcon name="star" size={17} /> Phân Bố Đánh Giá &amp; Thảo Luận</h3>
             <p className="catalog-chart-sub">
-              Vòng điểm chất lượng, tỷ trọng tương tác & phổ 1★ → 5★ ({resolvedTotalPosts} bài)
+              Toàn hệ thống · vòng điểm chất lượng, tỷ trọng tương tác & phổ 1★ → 5★ ({resolvedTotalPosts} bài)
             </p>
           </div>
           {onNavigateTab ? (
@@ -697,7 +697,7 @@ function AdminCatalogAnalyticsCharts({
             <span>Hiệu Quả Khuyến Mãi &amp; Voucher</span>
           </h3>
             <p className="catalog-chart-sub">
-              Đang chạy {promotionsOverview.active || 0}/{promotionsOverview.total || 0} mã · Tổng {promotionsOverview.totalUsed || 0} lượt áp dụng
+              Danh sách mã và đếm lượt toàn hệ thống · tỷ lệ/doanh thu áp mã{branchScoped ? ' theo đơn chi nhánh' : ' theo đơn toàn shop'}
             </p>
           </div>
           {onNavigateTab ? (

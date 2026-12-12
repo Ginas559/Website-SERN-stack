@@ -43,7 +43,12 @@ const chartQueryValidators = [
         .bail()
 ];
 
-router.get("/overview", controller.getOverview);
+router.get(
+    "/overview",
+    [query("branchId").optional().isInt({ min: 1 }).withMessage("Mã chi nhánh không hợp lệ.").toInt()],
+    validate,
+    controller.getOverview
+);
 
 router.get("/revenue-orders", chartQueryValidators, validate, controller.getRevenueChart);
 
@@ -79,7 +84,15 @@ router.get(
     controller.getReviewAnalytics
 );
 
-router.get("/summary", chartQueryValidators, validate, controller.getDashboardSummary);
+router.get(
+    "/summary",
+    [
+        ...chartQueryValidators,
+        query("branchId").optional().isInt({ min: 1, max: 2147483647 }).withMessage("Mã chi nhánh không hợp lệ.").toInt()
+    ],
+    validate,
+    controller.getDashboardSummary
+);
 
 module.exports = router;
 
