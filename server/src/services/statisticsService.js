@@ -154,64 +154,41 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
         ? "month"
         : "day";
 
-    const [rawOrderData, rawUserData] = await Promise.all([
-        statisticsModel.getRevenueAndOrdersTimeSeries({
-            startDate: start,
-            endDate: end,
-            groupBy: resolvedGroupBy
-        }),
-        statisticsModel.getUsersTimeSeries({
-            startDate: start,
-            endDate: end,
-            groupBy: resolvedGroupBy
-        })
+    const [rawPlacementData, rawCompletionData, rawUserData] = await Promise.all([
+        statisticsModel.getRevenueAndOrdersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
+        statisticsModel.getCompletedRevenueTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy }),
+        statisticsModel.getUsersTimeSeries({ startDate: start, endDate: end, groupBy: resolvedGroupBy })
     ]);
 
-    const orderMap = new Map();
-    for (const row of rawOrderData) {
-        orderMap.set(row.date, row);
-    }
-
+    const placementMap = new Map();
+    for (const row of rawPlacementData) placementMap.set(row.date, row);
+    const completionMap = new Map();
+    for (const row of rawCompletionData) completionMap.set(row.date, row);
     const userMap = new Map();
-    for (const row of rawUserData) {
-        userMap.set(row.date, row.newUsersCount || 0);
-    }
+    for (const row of rawUserData) userMap.set(row.date, row.newUsersCount || 0);
 
     const allPeriods = resolvedGroupBy === "month"
         ? generateMonthList(start, end)
         : generateDateList(start, end);
 
     const continuousData = allPeriods.map((periodStr) => {
-        const foundOrder = orderMap.get(periodStr);
+        const p = placementMap.get(periodStr) || {};
+        const c = completionMap.get(periodStr) || {};
         const foundUsers = userMap.get(periodStr) || 0;
-        if (foundOrder) {
-            return {
-                date: periodStr,
-                ordersCount: foundOrder.ordersCount || 0,
-                pendingOrdersCount: foundOrder.pendingOrdersCount || 0,
-                shippingOrdersCount: foundOrder.shippingOrdersCount || 0,
-                completedOrdersCount: foundOrder.completedOrdersCount || 0,
-                cancelledOrdersCount: foundOrder.cancelledOrdersCount || 0,
-                revenue: foundOrder.revenue || 0,
-                pendingRevenue: foundOrder.pendingRevenue || 0,
-                shippingRevenue: foundOrder.shippingRevenue || 0,
-                vnpayRevenue: foundOrder.vnpayRevenue || 0,
-                codRevenue: foundOrder.codRevenue || 0,
-                newUsersCount: foundUsers
-            };
-        }
         return {
             date: periodStr,
-            ordersCount: 0,
-            pendingOrdersCount: 0,
-            shippingOrdersCount: 0,
-            completedOrdersCount: 0,
-            cancelledOrdersCount: 0,
-            revenue: 0,
-            pendingRevenue: 0,
-            shippingRevenue: 0,
-            vnpayRevenue: 0,
-            codRevenue: 0,
+            ordersCount: p.ordersCount || 0,
+            pendingOrdersCount: p.pendingOrdersCount || 0,
+            shippingOrdersCount: p.shippingOrdersCount || 0,
+            placedCompletedOrdersCount: p.placedCompletedOrdersCount || 0,
+            cancelledOrdersCount: p.cancelledOrdersCount || 0,
+            placedRevenue: p.placedRevenue || 0,
+            pendingRevenue: p.pendingRevenue || 0,
+            shippingRevenue: p.shippingRevenue || 0,
+            completedOrdersCount: c.completedOrdersCount || 0,
+            revenue: c.revenue || 0,
+            vnpayRevenue: c.vnpayRevenue || 0,
+            codRevenue: c.codRevenue || 0,
             newUsersCount: foundUsers
         };
     });
@@ -219,10 +196,9 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
     const totalPeriodRevenue = continuousData.reduce((acc, cur) => acc + cur.revenue, 0);
     const totalPeriodPendingRevenue = continuousData.reduce((acc, cur) => acc + cur.pendingRevenue, 0);
     const totalPeriodShippingRevenue = continuousData.reduce((acc, cur) => acc + cur.shippingRevenue, 0);
-    const totalPeriodReconciledRevenue = continuousData.reduce((acc, cur) => acc + cur.vnpayRevenue, 0);
-    const totalPeriodUnreconciledRevenue = continuousData.reduce((acc, cur) => acc + cur.codRevenue, 0);
     const totalPeriodOrders = continuousData.reduce((acc, cur) => acc + cur.ordersCount, 0);
     const totalPeriodCompleted = continuousData.reduce((acc, cur) => acc + cur.completedOrdersCount, 0);
+    const totalPeriodPlacedCompleted = continuousData.reduce((acc, cur) => acc + cur.placedCompletedOrdersCount, 0);
     const totalPeriodNewUsers = continuousData.reduce((acc, cur) => acc + cur.newUsersCount, 0);
 
     return {
@@ -234,10 +210,9 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
             totalRevenue: totalPeriodRevenue,
             pendingRevenue: totalPeriodPendingRevenue,
             shippingRevenue: totalPeriodShippingRevenue,
-            reconciledRevenue: totalPeriodReconciledRevenue,
-            unreconciledRevenue: totalPeriodUnreconciledRevenue,
             totalOrders: totalPeriodOrders,
             completedOrders: totalPeriodCompleted,
+            placedCompletedOrders: totalPeriodPlacedCompleted,
             totalNewUsers: totalPeriodNewUsers
         },
         chartData: continuousData

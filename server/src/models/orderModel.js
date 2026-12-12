@@ -3,8 +3,8 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 
-const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt";
-const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt";
+const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
+const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
 
 function handleOrderWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -181,7 +181,9 @@ async function updateStatus(id, nextStatus, expectedCurrentStatus = null, transa
 
     const pool = await connectDB();
     const executor = transaction || pool;
-    let query = `UPDATE dbo.orders SET status = @nextStatus, updatedAt = GETDATE()
+    let query = `UPDATE dbo.orders SET status = @nextStatus,
+                     completedAt = CASE WHEN @nextStatus = 3 THEN COALESCE(completedAt, GETDATE()) ELSE completedAt END,
+                     updatedAt = GETDATE()
                  OUTPUT ${insertedOrderColumns} WHERE id = @id`;
 
     const req = new sql.Request(executor)

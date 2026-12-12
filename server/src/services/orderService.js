@@ -185,7 +185,8 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             toWardCode: orderPayload.toWardCode,
             provinceId: orderPayload.provinceId,
             weightInGrams: estimatedWeightGrams,
-            orderTotal: subtotal
+            orderTotal: subtotal,
+            address
         });
     } else {
         throw new AppError("Vui lòng chọn Tỉnh/Thành, Quận/Huyện và Phường/Xã từ danh sách GHN.", 400);
@@ -332,6 +333,10 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         deliveryType: shippingCalculation.deliveryType,
         deliveryProvider: shippingCalculation.deliveryProvider,
         estimatedDelivery: shippingCalculation.estimatedDelivery,
+        distanceKm: shippingCalculation.distanceKm ?? null,
+        distanceDurationMin: shippingCalculation.distanceDurationMin ?? null,
+        distanceSource: shippingCalculation.distanceSource || null,
+        isDistanceApproximate: Boolean(shippingCalculation.isDistanceApproximate),
         provinceId: orderPayload.provinceId || null,
         districtId: orderPayload.toDistrictId || null,
         wardCode: orderPayload.toWardCode || null,
@@ -1124,7 +1129,7 @@ async function syncGhnDelivered(ghnCode) {
     await updateReq
         .input("id", sql.Char(36), order.id)
         .input("ghn_info", sql.NVarChar(sql.MAX), JSON.stringify(ghnInfoObj))
-        .query("UPDATE dbo.orders SET status = 3, ghn_info = @ghn_info, updatedAt = GETDATE() WHERE id = @id AND status < 3");
+        .query("UPDATE dbo.orders SET status = 3, completedAt = COALESCE(completedAt, GETDATE()), ghn_info = @ghn_info, updatedAt = GETDATE() WHERE id = @id AND status < 3");
     return order;
 }
 
