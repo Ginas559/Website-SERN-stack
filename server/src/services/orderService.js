@@ -145,7 +145,8 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             toWardCode: orderPayload.toWardCode,
             provinceId: orderPayload.provinceId,
             weightInGrams: estimatedWeightGrams,
-            orderTotal: subtotal
+            orderTotal: subtotal,
+            address
         });
     } else {
         throw new AppError("Vui lòng chọn Tỉnh/Thành, Quận/Huyện và Phường/Xã từ danh sách GHN.", 400);
@@ -292,6 +293,10 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         deliveryType: shippingCalculation.deliveryType,
         deliveryProvider: shippingCalculation.deliveryProvider,
         estimatedDelivery: shippingCalculation.estimatedDelivery,
+        distanceKm: shippingCalculation.distanceKm ?? null,
+        distanceDurationMin: shippingCalculation.distanceDurationMin ?? null,
+        distanceSource: shippingCalculation.distanceSource || null,
+        isDistanceApproximate: Boolean(shippingCalculation.isDistanceApproximate),
         provinceId: orderPayload.provinceId || null,
         districtId: orderPayload.toDistrictId || null,
         wardCode: orderPayload.toWardCode || null,

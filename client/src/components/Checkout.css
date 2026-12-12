@@ -407,6 +407,27 @@
     color: #0f172a;
 }
 
+.checkout-calc-hint {
+    margin: -6px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #64748b;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.checkout-calc-hint-badge {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #475569;
+}
+
 .checkout-calc-row.discount-row {
     color: #059669;
 }
