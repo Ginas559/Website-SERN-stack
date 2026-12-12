@@ -1,6 +1,8 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
 import { getPaymentMethodLabel } from '../utils/pricing'
+import orderService from '../services/orderService'
+import GhnShipmentDetails from './GhnShipmentDetails'
 
 const orderStatusLabels = {
   0: { label: 'Chờ xác nhận', color: '#b45309', bg: '#fef3c7' },
@@ -89,6 +91,45 @@ function AdminOrderTable({
   const [assignmentNote, setAssignmentNote] = useState('')
   const [assignmentError, setAssignmentError] = useState('')
   const [isAssigning, setIsAssigning] = useState(false)
+  const [ghnTracking, setGhnTracking] = useState(null)
+  const [ghnTrackingLoading, setGhnTrackingLoading] = useState(false)
+  const [ghnTrackingError, setGhnTrackingError] = useState('')
+  const ghnTrackingRequestId = useRef(0)
+
+  const requestAdminGhnTracking = async (order) => {
+    const requestId = ++ghnTrackingRequestId.current
+    setGhnTracking(null)
+    setGhnTrackingError('')
+    if (!order?.id || !order?.ghn_code || String(order.ghn_code).startsWith('GHN_')) {
+      setGhnTrackingLoading(false)
+      return
+    }
+
+    setGhnTrackingLoading(true)
+    try {
+      const response = await orderService.getAdminGhnTrackingDetails(order.id)
+      if (requestId === ghnTrackingRequestId.current) setGhnTracking(response?.data || response)
+    } catch (error) {
+      if (requestId === ghnTrackingRequestId.current) {
+        setGhnTrackingError(error.message || 'Không thể tải thông tin vận đơn GHN.')
+      }
+    } finally {
+      if (requestId === ghnTrackingRequestId.current) setGhnTrackingLoading(false)
+    }
+  }
+
+  const handleOpenDetailModal = (order) => {
+    setDetailModalOrder(order)
+    void requestAdminGhnTracking(order)
+  }
+
+  const handleCloseDetailModal = () => {
+    ghnTrackingRequestId.current += 1
+    setDetailModalOrder(null)
+    setGhnTracking(null)
+    setGhnTrackingLoading(false)
+    setGhnTrackingError('')
+  }
 
   const renderSortIndicator = (field) => {
     if (sortBy === field) {
@@ -315,7 +356,7 @@ function AdminOrderTable({
               orders.map((order) => {
                 const statusMeta = orderStatusLabels[order.status] || { label: 'Không xác định', color: '#fff', bg: '#333' }
                 return (
-                  <tr key={order.id} className="admin-order-clickable-row" onClick={() => setDetailModalOrder(order)} title="Bấm để xem chi tiết đơn hàng">
+                  <tr key={order.id} className="admin-order-clickable-row" onClick={() => handleOpenDetailModal(order)} title="Bấm để xem chi tiết đơn hàng">
                     <td>
                       <div className="admin-order-id-cell">
                         <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#0088a9' }} title={`Mã đầy đủ: #${order.id}`}>
@@ -474,7 +515,7 @@ function AdminOrderTable({
                 <button
                   type="button"
                   className="admin-modal-close"
-                  onClick={() => setDetailModalOrder(null)}
+                  onClick={handleCloseDetailModal}
                 >
                   &times;
                 </button>
@@ -582,6 +623,15 @@ function AdminOrderTable({
                       </div>
                     )}
                   </div>
+                  {detailModalOrder.ghn_code && !String(detailModalOrder.ghn_code).startsWith('GHN_') && (
+                    <GhnShipmentDetails
+                      data={ghnTracking}
+                      loading={ghnTrackingLoading}
+                      error={ghnTrackingError}
+                      onRefresh={() => requestAdminGhnTracking(detailModalOrder)}
+                      variant="admin"
+                    />
+                  )}
                 </section>
 
                 {items.length > 0 && (
@@ -656,7 +706,7 @@ function AdminOrderTable({
                 <button
                   type="button"
                   className="admin-btn-secondary"
-                  onClick={() => setDetailModalOrder(null)}
+                  onClick={handleCloseDetailModal}
                 >
                   Đóng
                 </button>

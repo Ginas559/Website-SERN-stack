@@ -144,6 +144,19 @@ router.post(
 );
 
 router.get(
+    "/admin/:id/ghn-tracking",
+    restrictTo("Admin"),
+    [
+        param("id")
+            .isUUID()
+            .withMessage("Mã đơn hàng không hợp lệ (phải là UUID).")
+            .bail()
+    ],
+    validate,
+    controller.getGhnTrackingDetails
+);
+
+router.get(
     "/admin",
     restrictTo("Admin"),
     [
@@ -228,6 +241,18 @@ router.post(
     ],
     validate,
     controller.assignOrderToShipper
+);
+
+router.get(
+    "/:id/ghn-tracking",
+    [
+        param("id")
+            .isUUID()
+            .withMessage("Mã đơn hàng không hợp lệ (phải là UUID).")
+            .bail()
+    ],
+    validate,
+    controller.getGhnTrackingDetails
 );
 
 router.get(
