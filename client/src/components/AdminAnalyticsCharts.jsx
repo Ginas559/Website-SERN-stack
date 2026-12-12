@@ -185,35 +185,19 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
                 className={`chart-mode-btn ${revenueMode === 'cashflow' ? 'active' : ''}`}
                 onClick={() => setRevenueMode('cashflow')}
               >
-                Dòng tiền trạng thái
+                Trạng thái đơn hàng
               </button>
             </div>
           </div>
         </div>
 
         <div className="cashflow-summary-grid">
-          <div className="cashflow-box reconciled">
-            <span className="cashflow-box-label">Đã đối soát (VNPAY)</span>
-            <span className="cashflow-box-value" style={{ color: '#10b981' }}>
-              {formatVND(periodSummary.reconciledRevenue)}
-            </span>
-            <span className="cashflow-box-hint">Đã về tài khoản hệ thống</span>
-          </div>
-
-          <div className="cashflow-box unreconciled">
-            <span className="cashflow-box-label">Chờ đối soát (COD)</span>
-            <span className="cashflow-box-value" style={{ color: '#f59e0b' }}>
-              {formatVND(periodSummary.unreconciledRevenue)}
-            </span>
-            <span className="cashflow-box-hint">Đơn hoàn thành chờ thu hộ về</span>
-          </div>
-
           <div className="cashflow-box shipping">
-            <span className="cashflow-box-label">Đang vận chuyển</span>
+            <span className="cashflow-box-label">Đơn đang xử lý / giao</span>
             <span className="cashflow-box-value" style={{ color: '#60a5fa' }}>
               {formatVND(periodSummary.shippingRevenue)}
             </span>
-            <span className="cashflow-box-hint">Nguồn tiền đơn đang giao</span>
+            <span className="cashflow-box-hint">Giá trị đơn chưa hoàn thành</span>
           </div>
 
           <div className="cashflow-box pending">
@@ -221,7 +205,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
             <span className="cashflow-box-value" style={{ color: '#c084fc' }}>
               {formatVND(periodSummary.pendingRevenue)}
             </span>
-            <span className="cashflow-box-hint">Khách mới đặt, tiền chưa về</span>
+            <span className="cashflow-box-hint">Khách mới đặt, chưa thu tiền</span>
           </div>
         </div>
 
@@ -238,10 +222,10 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
           ) : revenueMode === 'split' ? (
             <>
               <span className="chart-legend-item">
-                <span className="legend-dot amber" /> COD (Chờ đối soát)
+                <span className="legend-dot amber" /> COD (đã hoàn thành)
               </span>
               <span className="chart-legend-item">
-                <span className="legend-dot emerald" /> VNPAY (Đã đối soát về tài khoản)
+                <span className="legend-dot emerald" /> VNPAY (đã hoàn thành)
               </span>
             </>
           ) : (
@@ -270,23 +254,23 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
                 </span>
               </div>
               <div className="chart-tooltip-row">
-                <span>• Đã đối soát (VNPAY):</span>
+                <span>• VNPAY (đã hoàn thành):</span>
                 <span className="chart-tooltip-val" style={{ color: '#10b981' }}>
                   {formatVND(activeRevItem.vnpayRevenue)}
                 </span>
               </div>
               <div className="chart-tooltip-row">
-                <span>• Chờ đối soát (COD):</span>
+                <span>• COD (đã hoàn thành):</span>
                 <span className="chart-tooltip-val">{formatVND(activeRevItem.codRevenue)}</span>
               </div>
               <div className="chart-tooltip-row">
-                <span>Đang vận chuyển:</span>
+                <span>Đang xử lý / giao:</span>
                 <span className="chart-tooltip-val" style={{ color: '#60a5fa' }}>
                   {formatVND(activeRevItem.shippingRevenue)}
                 </span>
               </div>
               <div className="chart-tooltip-row">
-                <span>Đơn mới chưa về:</span>
+                <span>Đơn chờ duyệt:</span>
                 <span className="chart-tooltip-val" style={{ color: '#c084fc' }}>
                   {formatVND(activeRevItem.pendingRevenue)}
                 </span>
@@ -526,7 +510,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
             <span>Lượng Đơn Hàng Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
           </h3>
               <p className="chart-panel-subtitle">
-                Tổng trong kỳ: <strong style={{ color: '#0f172a' }}>{periodSummary.totalOrders || 0} đơn</strong> ({periodSummary.completedOrders || 0} hoàn thành)
+                Tổng trong kỳ: <strong style={{ color: '#0f172a' }}>{periodSummary.totalOrders || 0} đơn</strong> ({periodSummary.placedCompletedOrders || 0} hoàn thành)
               </p>
             </div>
             <span className="chart-period-badge">{periodSummary.totalOrders || 0} đơn</span>
@@ -549,13 +533,13 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
                 <div className="chart-tooltip-row">
                   <span>Hoàn thành:</span>
                   <span className="chart-tooltip-val" style={{ color: '#10b981' }}>
-                    {activeOrderItem.completedOrdersCount || 0} đơn ({formatCompactVND(activeOrderItem.revenue)})
+                    {activeOrderItem.placedCompletedOrdersCount || 0} đơn ({formatCompactVND(activeOrderItem.placedRevenue)})
                   </span>
                 </div>
                 <div className="chart-tooltip-row">
                   <span>Đang xử lý/giao:</span>
                   <span className="chart-tooltip-val" style={{ color: '#3b82f6' }}>
-                    {Math.max(0, (activeOrderItem.ordersCount || 0) - (activeOrderItem.completedOrdersCount || 0) - (activeOrderItem.cancelledOrdersCount || 0))} đơn ({formatCompactVND((Number(activeOrderItem.shippingRevenue) || 0) + (Number(activeOrderItem.pendingRevenue) || 0))})
+                    {Math.max(0, (activeOrderItem.ordersCount || 0) - (activeOrderItem.placedCompletedOrdersCount || 0) - (activeOrderItem.cancelledOrdersCount || 0))} đơn ({formatCompactVND((Number(activeOrderItem.shippingRevenue) || 0) + (Number(activeOrderItem.pendingRevenue) || 0))})
                   </span>
                 </div>
                 <div className="chart-tooltip-row">
@@ -597,7 +581,7 @@ function AdminAnalyticsCharts({ revenueChart, loading }) {
                 })}
 
                 {chartData.map((d, i) => {
-                  const completed = d.completedOrdersCount || 0
+                  const completed = d.placedCompletedOrdersCount || 0
                   const cancelled = d.cancelledOrdersCount || 0
                   const processing = Math.max(0, (d.ordersCount || 0) - completed - cancelled)
 

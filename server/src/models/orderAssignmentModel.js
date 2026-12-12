@@ -137,7 +137,7 @@ async function updateOrderToDelivered(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
         .query(`UPDATE dbo.orders
-                SET status = 3, updatedAt = GETDATE()
+                SET status = 3, completedAt = COALESCE(completedAt, GETDATE()), updatedAt = GETDATE()
                 OUTPUT INSERTED.id, INSERTED.status
                 WHERE id = @orderId AND status = 2`);
     return result.recordset[0] || null;

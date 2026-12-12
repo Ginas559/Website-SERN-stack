@@ -727,20 +727,32 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [showToast])
 
   const activeCategories = useMemo(() => categories.filter((c) => !c.isDelete), [categories])
-  const dashboardStats = adminTab === 'overview'
-    ? [
-        { label: 'Tổng số thể loại', value: categories.length },
-        { label: 'Thể loại đang hoạt động', value: activeCategories.length, success: true }
-      ]
-    : [
-        { label: 'Tổng số ấn phẩm', value: bookTotal },
-        { label: 'Tổng số thể loại', value: categories.length },
-        { label: 'Thể loại đang hoạt động', value: activeCategories.length, success: true },
-        { label: 'Tổng số đơn hàng', value: orderTotal },
-        { label: 'Mã khuyến mãi', value: promoTotal },
-        { label: 'Người dùng hệ thống', value: userTotal },
-        { label: 'Đánh giá & Bình luận', value: reviewTotal }
-      ]
+  const tabHeader = useMemo(() => {
+    switch (adminTab) {
+      case 'books':
+        return { title: 'Ấn phẩm sách', stats: [{ label: 'Ấn phẩm', value: bookTotal }] }
+      case 'categories':
+        return {
+          title: 'Thể loại sách',
+          stats: [
+            { label: 'Thể loại', value: categories.length },
+            { label: 'Đang hoạt động', value: activeCategories.length, success: true }
+          ]
+        }
+      case 'orders':
+        return { title: 'Đơn hàng', stats: [{ label: 'Đơn hàng', value: orderTotal }] }
+      case 'promotions':
+        return { title: 'Khuyến mãi', stats: [{ label: 'Mã khuyến mãi', value: promoTotal }] }
+      case 'users':
+        return { title: 'Người dùng', stats: [{ label: 'Người dùng', value: userTotal }] }
+      case 'reviews':
+        return { title: 'Đánh giá & bình luận', stats: [{ label: 'Đánh giá & bình luận', value: reviewTotal }] }
+      case 'audit-logs':
+        return { title: 'Nhật ký quản trị', stats: [] }
+      default:
+        return { title: 'Tổng quan', stats: [] }
+    }
+  }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, reviewTotal])
 
   return (
     <div className="admin-container">
@@ -838,24 +850,17 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
 
         <main className="admin-main-content">
           <div className="admin-header">
-            <div>
-              <span className="admin-eyebrow">HỆ THỐNG QUẢN TRỊ NỘI BỘ</span>
-              <h1 className="admin-title">Bảng điều khiển Quản trị viên</h1>
-              <p className="admin-subtitle">
-                Quản lý kho ấn phẩm, danh mục thể loại, đơn hàng, chương trình khuyến mãi và người dùng toàn hệ thống BookWeb.
-              </p>
-            </div>
-          </div>
-
-          <div className="admin-stats-grid">
-            {dashboardStats.map((stat) => (
-              <div className="admin-stat-card" key={stat.label}>
-                <div className="admin-stat-label">{stat.label}</div>
-                <div className={stat.success ? 'admin-stat-value success' : 'admin-stat-value'}>
-                  {stat.value}
-                </div>
+            <h1 className="admin-title">{tabHeader.title}</h1>
+            {tabHeader.stats.length > 0 && (
+              <div className="admin-stat-chips">
+                {tabHeader.stats.map((stat) => (
+                  <span className="admin-stat-chip" key={stat.label}>
+                    {stat.label}
+                    <strong className={stat.success ? 'is-success' : undefined}>{stat.value}</strong>
+                  </span>
+                ))}
               </div>
-            ))}
+            )}
           </div>
 
           <section className="admin-management-content">

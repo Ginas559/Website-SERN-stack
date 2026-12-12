@@ -1084,7 +1084,7 @@ async function syncGhnDelivered(ghnCode) {
     await updateReq
         .input("id", sql.Char(36), order.id)
         .input("ghn_info", sql.NVarChar(sql.MAX), JSON.stringify(ghnInfoObj))
-        .query("UPDATE dbo.orders SET status = 3, ghn_info = @ghn_info, updatedAt = GETDATE() WHERE id = @id AND status < 3");
+        .query("UPDATE dbo.orders SET status = 3, completedAt = COALESCE(completedAt, GETDATE()), ghn_info = @ghn_info, updatedAt = GETDATE() WHERE id = @id AND status < 3");
     return order;
 }
 
