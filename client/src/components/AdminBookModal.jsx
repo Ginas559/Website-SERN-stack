@@ -129,7 +129,7 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
         price: priceNum,
         purchase_price: purchaseNum,
         discount: discountNum,
-        quantity: quantityNum,
+        ...(mode !== 'edit' ? { quantity: quantityNum } : {}),
         publication_date: formData.publication_date || null,
         image: formData.image.trim() || null,
         description: formData.description.trim() || null,
@@ -235,15 +235,30 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
               />
             </div>
             <div className="admin-form-group">
-              <label>Tồn kho</label>
-              <input
-                type="number"
-                name="quantity"
-                value={formData.quantity}
-                onChange={handleChange}
-                placeholder="VD: 100"
-                min="0"
-              />
+              {mode === 'edit' ? (
+                <>
+                  <label>Tổng tồn kho (đang hoạt động)</label>
+                  <input
+                    type="number"
+                    name="quantity"
+                    value={formData.quantity}
+                    readOnly
+                    title="Điều chỉnh tồn kho theo chi nhánh ở mục Chi nhánh → Kho hàng"
+                  />
+                </>
+              ) : (
+                <>
+                  <label>Tồn kho tại chi nhánh mặc định</label>
+                  <input
+                    type="number"
+                    name="quantity"
+                    value={formData.quantity}
+                    onChange={handleChange}
+                    placeholder="VD: 100"
+                    min="0"
+                  />
+                </>
+              )}
             </div>
           </div>
           <div className="admin-form-row">
