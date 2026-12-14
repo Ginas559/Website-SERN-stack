@@ -107,6 +107,7 @@ function BookDetail({
 
     const stockCount = Number(book.quantity) || 0;
     const inStock = stockCount > 0;
+    const branchStocks = Array.isArray(book.branchStocks) ? book.branchStocks : [];
 
     const handleAdd = () => {
         if (!inStock) return;
@@ -239,7 +240,6 @@ function BookDetail({
                     <div className="detail-gallery-buy-panel">
                         <div className="detail-buy-heading">
                             <span>Số lượng</span>
-                            {inStock ? <span className="detail-stock-note">Còn {stockCount} cuốn</span> : null}
                         </div>
                         {inStock ? (
                             <>
@@ -399,6 +399,34 @@ function BookDetail({
                     </section>
                 </section>
             </div>
+
+            <section className="detail-description-card detail-branch-stock-card" aria-label="Tồn kho theo chi nhánh">
+                <div className="detail-section-heading">
+                    <span className="detail-section-kicker">TỒN KHO TẠI TP. HỒ CHÍ MINH</span>
+                    <h2 className="detail-publication-title">Tình trạng tại các chi nhánh</h2>
+                </div>
+                {branchStocks.length > 0 ? (
+                    <div className="detail-branch-stock-list">
+                        {branchStocks.map((branch) => {
+                            const quantityAtBranch = Math.max(0, Number(branch.quantity) || 0);
+                            return (
+                                <div className="detail-branch-stock-item" key={branch.branch_id}>
+                                    <div className="detail-branch-stock-meta">
+                                        <strong>{branch.branch_name}</strong>
+                                        <span>Mã chi nhánh: {branch.branch_code}</span>
+                                        <span>{branch.branch_address || 'Chưa có địa chỉ chi nhánh'}</span>
+                                    </div>
+                                    <span className={quantityAtBranch > 0 ? 'detail-stock-note' : 'detail-badge-out'}>
+                                        {quantityAtBranch > 0 ? `Còn ${quantityAtBranch} cuốn` : 'Tạm hết hàng'}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <p className="detail-branch-stock-empty">Hiện chưa có thông tin tồn kho tại các chi nhánh đang hoạt động.</p>
+                )}
+            </section>
 
             <section className="detail-description-card" aria-label="Mô tả sản phẩm">
                 <div className="detail-section-heading">

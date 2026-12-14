@@ -63,6 +63,9 @@ function AdminOrderTable({
   statusFilter = 'all',
   paymentMethodFilter = 'all',
   deliveryTypeFilter = 'all',
+  branchFilter = 'all',
+  branches = [],
+  onBranchFilterChange,
   sortBy = 'createdAt',
   sortOrder = 'DESC',
   onSearchChange,
@@ -208,8 +211,8 @@ function AdminOrderTable({
             onChange={(e) => onStatusFilterChange(e.target.value)}
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="0">Chờ xác nhận (0)</option>
-            <option value="1">Đã xác nhận / sẵn sàng giao (1)</option>
+            <option value="0">Chờ xác nhận</option>
+            <option value="1">Đã xác nhận / sẵn sàng giao</option>
             <option value="2">Đang giao hàng (2)</option>
             <option value="3">Hoàn thành (3)</option>
             <option value="4">Đã hủy (4)</option>
@@ -223,6 +226,17 @@ function AdminOrderTable({
             <option value="all">Tất cả tuyến giao</option>
             <option value="INTERNAL">Nội thành · Shipper nội bộ</option>
             <option value="GHN">Ngoại thành · GHN</option>
+          </select>
+          <select
+            className="admin-filter-select"
+            value={branchFilter}
+            onChange={(e) => onBranchFilterChange?.(e.target.value)}
+            title="Lọc theo chi nhánh xử lý đơn"
+          >
+            <option value="all">Tất cả chi nhánh</option>
+            {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
+              <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+            ))}
           </select>
           <select
             className="admin-filter-select"
@@ -340,6 +354,11 @@ function AdminOrderTable({
                       </div>
                       <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
                         {order.customer_phone || order.customer_email || '---'}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                        {order.current_branch_name
+                          ? `${order.current_branch_name}${order.current_branch_code ? ` · ${order.current_branch_code}` : ''}`
+                          : 'Chưa gán chi nhánh'}
                       </div>
                     </td>
                     <td style={{ fontSize: '0.85rem', color: '#64748b' }}>
@@ -500,6 +519,15 @@ function AdminOrderTable({
                     <span className="label">Địa chỉ giao hàng:</span>
                     <span className="value">
                       {detailModalOrder.shippingAddress || detailModalOrder.shipping_address || detailModalOrder.address || '---'}
+                    </span>
+                  </div>
+                  <div className="admin-user-detail-field" style={{ gridColumn: 'span 2' }}>
+                    <span className="label">Chi nhánh xử lý / nơi lấy hàng:</span>
+                    <span className="value">
+                      {detailModalOrder.branchInfo?.name || 'Chi nhánh'}
+                      {detailModalOrder.branchInfo?.code ? ` (${detailModalOrder.branchInfo.code})` : ''}
+                      {' — '}{detailModalOrder.branchInfo?.address || 'Chưa có ảnh chụp địa chỉ chi nhánh trong đơn cũ'}
+                      {detailModalOrder.branchInfo?.provenance === 'CURRENT' ? ' · địa chỉ hiện tại' : ''}
                     </span>
                   </div>
                   <div className="admin-user-detail-field">

@@ -59,16 +59,30 @@ function getStatusBadge(status) {
   }
 }
 
-function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
+function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }) {
+  const [branchId, setBranchId] = useState('all')
   const [timeRange, setTimeRange] = useState('7days')
   const [groupBy, setGroupBy] = useState('day')
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
+  const selectedBranchQuery = branchId === 'all' ? {} : { branchId: Number(branchId) }
   const [queryParams, setQueryParams] = useState({ timeRange: '7days', groupBy: 'day' })
   const [loading, setLoading] = useState(true)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [dashboardData, setDashboardData] = useState(null)
   const [errorMsg, setErrorMsg] = useState(null)
+
+  const handleBranchChange = (nextBranchId) => {
+    setErrorMsg(null)
+    setBranchId(nextBranchId)
+    setLoading(true)
+    const currentParams = { ...queryParams }
+    delete currentParams.branchId
+    setQueryParams({
+      ...currentParams,
+      ...(nextBranchId === 'all' ? {} : { branchId: Number(nextBranchId) })
+    })
+  }
 
   const handleTimeRangeChange = (val) => {
     setErrorMsg(null)
@@ -79,7 +93,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
     const nextGroupBy = val === '6months' || val === '12months' ? 'month' : 'day'
     setGroupBy(nextGroupBy)
     setLoading(true)
-    setQueryParams({ timeRange: val, groupBy: nextGroupBy })
+    setQueryParams({ timeRange: val, groupBy: nextGroupBy, ...(branchId === 'all' ? {} : { branchId: Number(branchId) }) })
   }
 
   const handleGroupByChange = (nextGroupBy) => {
@@ -95,11 +109,11 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
         return
       }
       setLoading(true)
-      setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy })
+      setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy, ...(branchId === 'all' ? {} : { branchId: Number(branchId) }) })
       return
     }
     setLoading(true)
-    setQueryParams({ timeRange, groupBy: nextGroupBy })
+    setQueryParams({ timeRange, groupBy: nextGroupBy, ...selectedBranchQuery })
   }
 
   const handleApplyCustomRange = () => {
@@ -122,7 +136,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
     const nextGroupBy = diffDays > 60 ? 'month' : groupBy
     setGroupBy(nextGroupBy)
     setLoading(true)
-    setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy })
+    setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy, ...selectedBranchQuery })
   }
 
   const handleRefresh = () => {
@@ -211,12 +225,25 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
             <BarChartIcon size={20} style={{ marginRight: '8px', color: '#0088a9' }} />
             <span>Tổng Quan Chỉ Số Vận Hành</span>
           </h2>
-          <p>Số liệu thống kê thực tế theo chu kỳ kinh doanh của BookWeb</p>
+          <p>{branchId === 'all' ? 'Số liệu vận hành toàn hệ thống theo chu kỳ kinh doanh' : 'Số liệu vận hành theo chi nhánh · Một số chỉ số toàn hệ thống'}</p>
         </div>
 
         <div className="overview-controls">
           <select
             className="overview-range-select"
+            aria-label="Lọc tổng quan theo chi nhánh"
+            value={branchId}
+            onChange={(event) => handleBranchChange(event.target.value)}
+          >
+            <option value="all">Toàn hệ thống</option>
+            {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
+              <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+            ))}
+          </select>
+
+          <select
+            className="overview-range-select"
+            aria-label="Chọn khoảng thời gian tổng quan"
             value={timeRange}
             onChange={(e) => handleTimeRangeChange(e.target.value)}
           >
@@ -231,6 +258,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
 
           <select
             className="overview-range-select"
+            aria-label="Nhóm biểu đồ theo"
             value={groupBy}
             onChange={(e) => handleGroupByChange(e.target.value)}
           >
@@ -282,6 +310,10 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
         </div>
       ) : null}
 
+      {branchId !== 'all' && (
+        <p className="overview-global-data-note">Độc giả mới và đánh giá là toàn hệ thống; tỷ lệ/doanh thu đơn có mã theo branch, còn danh sách voucher và bộ đếm lượt dùng là toàn hệ thống. Số ấn phẩm kinh doanh đếm theo danh mục toàn hệ thống, chỉ tồn kho và số hết hàng theo chi nhánh đang lọc.</p>
+      )}
+
       <div className="overview-kpi-grid">
         <div className="kpi-card revenue">
           <div className="kpi-top">
@@ -315,7 +347,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
 
         <div className="kpi-card users">
           <div className="kpi-top">
-            <span className="kpi-label">Độc Giả Hệ Thống</span>
+            <span className="kpi-label">Độc Giả Hệ Thống · Toàn hệ thống</span>
             <div className="kpi-icon-badge">
               <UsersIcon size={20} />
             </div>
@@ -330,7 +362,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
 
         <div className="kpi-card inventory">
           <div className="kpi-top">
-            <span className="kpi-label">Ấn Phẩm Kinh Doanh</span>
+            <span className="kpi-label">{branchId !== 'all' ? 'Ấn Phẩm Kinh Doanh · Danh mục toàn hệ thống' : 'Ấn Phẩm Kinh Doanh'}</span>
             <div className="kpi-icon-badge">
               <BookIcon size={20} />
             </div>
@@ -344,9 +376,10 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
         </div>
       </div>
 
-      <AdminAnalyticsCharts revenueChart={dashboardData?.revenueChart} loading={loading} />
+      <AdminAnalyticsCharts revenueChart={dashboardData?.revenueChart} loading={loading} branchScoped={branchId !== 'all'} />
 
       <AdminCatalogAnalyticsCharts
+        branchScoped={branchId !== 'all'}
         categories={dashboardData?.categories}
         topBooks={topBooks}
         booksOverview={books}
@@ -633,7 +666,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0 }) {
                   <div key={ord.id} className="recent-order-item">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <span className="recent-order-code">{shortId}</span>
-                      <span className="recent-order-cust">{ord.customerName || ord.customerEmail || 'Khách vãng lai'}</span>
+                      <span className="recent-order-cust">{ord.customerName || ord.customerEmail || 'Khách vãng lai'}{ord.branchName ? ` · ${ord.branchName} (${ord.branchCode})` : ''}</span>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>

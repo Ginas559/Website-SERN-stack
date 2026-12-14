@@ -8,6 +8,27 @@ afterEach(() => {
   cleanup()
 })
 
+describe('Employee order navigation', () => {
+  it('allows only Employees to open branch order management', () => {
+    expect(sanitizeRoute({ tab: 'employee-orders' }, { isEmployee: true, hasUser: true })).toEqual({
+      tab: 'employee-orders', bookId: null, adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'employee-orders' }, { hasUser: true })).toEqual({
+      tab: 'account', bookId: null, adminTab: 'overview',
+    })
+  })
+
+  it('shows the employee order navigation only for Employees', async () => {
+    const user = userEvent.setup()
+    const navigateTo = vi.fn()
+    const { rerender } = render(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />)
+    expect(screen.queryByRole('button', { name: 'Đơn chi nhánh' })).not.toBeInTheDocument()
+    rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Employee' }} isEmployee />)
+    await user.click(screen.getByRole('button', { name: 'Đơn chi nhánh' }))
+    expect(navigateTo).toHaveBeenCalledWith({ tab: 'employee-orders' })
+  })
+})
+
 describe('Manager staff navigation', () => {
   it('allows the Manager route and redirects other roles away from it', () => {
     const managerRoute = { tab: 'manager-staff' }

@@ -29,7 +29,7 @@ async function protect(req, res, next) {
     if (!currentUser) {
         return next(new AppError("Tài khoản không tồn tại.", 401));
     }
-    if (currentUser.isDelete === 1) {
+    if (Number(currentUser.isDelete) === 1) {
         const reason = currentUser.blockReason ? ` ${currentUser.blockReason}.` : "";
         return next(new AppError(`Tài khoản của bạn đã bị khóa.${reason}`, 403));
     }
@@ -51,7 +51,7 @@ async function optionalAuth(req, res, next) {
     try {
         const tokenUser = verifyAccessToken(header.slice(7));
         const currentUser = await userModel.findStatusById(tokenUser.id);
-        if (!currentUser || currentUser.isDelete === 1 || Number(currentUser.isVerified) !== 1) {
+        if (!currentUser || Number(currentUser.isDelete) === 1 || Number(currentUser.isVerified) !== 1) {
             req.user = null;
             return next();
         }
