@@ -58,6 +58,20 @@ describe("Integration: orderService.createOrderFromCart", () => {
     });
 
     it("stores the original price and Flash Sale discount on order line snapshots", async () => {
+        stubs.stub(branchModel, "findById", async () => ({ id: 1, is_active: true, isDelete: false }));
+        stubs.stub(branchModel, "findByIdForUpdate", async () => ({
+            id: 1,
+            code: "CN01",
+            name: "Test branch",
+            address: "Test address",
+            phone: null,
+            district_name: "Test district",
+            province_name: "Test province",
+            is_active: true,
+            isDelete: false,
+        }));
+        stubs.stub(branchInventoryModel, "getStockByBranchMap", async () => new Map([[41, 10]]));
+        stubs.stub(branchInventoryModel, "deductStock", async () => 9);
         const saleNow = Date.now();
         stubs.stub(cartModel, "findByUserId", async () => ({ id: "c-1" }));
         stubs.stub(cartModel, "getCartDetails", async () => [{
@@ -106,6 +120,8 @@ describe("Integration: orderService.createOrderFromCart", () => {
     });
 
     it("blocks order creation when a Flash Sale expires after checkout began", async () => {
+        stubs.stub(branchModel, "findById", async () => ({ id: 1, is_active: true, isDelete: false }));
+        stubs.stub(branchInventoryModel, "getStockByBranchMap", async () => new Map([[41, 10]]));
         stubs.stub(cartModel, "findByUserId", async () => ({ id: "c-1" }));
         stubs.stub(cartModel, "getCartDetails", async () => [
             { book_id: 41, title: "Đắc Nhân Tâm", price: 86000, discount: 0, stock_quantity: 10, quantity: 1, book_is_deleted: 0,
