@@ -214,15 +214,18 @@ async function assertInsertSchema(transaction) {
     const checkConstraintResult = await new sql.Request(transaction).query(`
         SELECT requiredCheck.constraintName
         FROM (VALUES
-            (N'CK_users_role', N'Admin'),
-            (N'CK_users_cccd_format', N'cccd IS NULL')
+            (N'CK_users_role', N'[role]=''Admin'''),
+            (N'CK_users_cccd_format', N'[cccd] IS NULL')
         ) AS requiredCheck(constraintName, requiredDefinition)
         LEFT JOIN sys.check_constraints AS checkConstraint
             ON checkConstraint.parent_object_id = OBJECT_ID(N'dbo.Users')
            AND checkConstraint.name = requiredCheck.constraintName
            AND checkConstraint.is_disabled = 0
            AND checkConstraint.is_not_trusted = 0
-           AND UPPER(checkConstraint.definition) LIKE N'%' + UPPER(requiredCheck.requiredDefinition) + N'%'
+           AND CHARINDEX(
+               UPPER(requiredCheck.requiredDefinition),
+               UPPER(checkConstraint.definition)
+           ) > 0
         WHERE checkConstraint.object_id IS NULL;
     `);
     if (checkConstraintResult.recordset.length > 0) {
