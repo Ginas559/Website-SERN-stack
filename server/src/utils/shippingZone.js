@@ -37,14 +37,10 @@ function isInternalCityHcm(districtId) {
   return INTERNAL_CITY_DISTRICT_IDS.has(Number(districtId));
 }
 
-function resolveShippingZone({ provinceId, districtId } = {}) {
-  if (!isHoChiMinh(provinceId)) {
-    return DELIVERY_ZONE.OUTSIDE_HCM;
-  }
-
-  return isInternalCityHcm(districtId)
+function resolveShippingZone({ provinceId } = {}) {
+  return isHoChiMinh(provinceId)
     ? DELIVERY_ZONE.INTERNAL_CITY
-    : DELIVERY_ZONE.HCM_SUBURBAN;
+    : DELIVERY_ZONE.OUTSIDE_HCM;
 }
 
 module.exports = {

@@ -78,8 +78,10 @@ describe("Unit: pricing utils", () => {
         assert.equal(isInternalCityHcm(1442), true);
         assert.equal(isInternalCityHcm(9999), false);
 
-        assert.equal(resolveShippingZone({ provinceId: 202, districtId: 1451 }), DELIVERY_ZONE.INTERNAL_CITY);
-        assert.equal(resolveShippingZone({ provinceId: 202, districtId: 9999 }), DELIVERY_ZONE.HCM_SUBURBAN);
+        for (const districtId of [1451, 1464, 1465, 1466, 1467]) {
+            assert.equal(resolveShippingZone({ provinceId: 202, districtId }), DELIVERY_ZONE.INTERNAL_CITY);
+        }
+        assert.equal(resolveShippingZone({ provinceId: 202 }), DELIVERY_ZONE.INTERNAL_CITY);
         assert.equal(resolveShippingZone({ provinceId: 201, districtId: 1451 }), DELIVERY_ZONE.OUTSIDE_HCM);
         assert.equal(resolveShippingZone(), DELIVERY_ZONE.OUTSIDE_HCM);
     });
