@@ -1,8 +1,8 @@
 # Bộ Test Case & Ma Trận Truy Vết Acceptance Criteria (Traceability Matrix)
 
-> Các Acceptance Criteria (AC) được trích xuất trực tiếp từ mã nguồn và các nhánh tính năng Jira (`KAN-79` đến `KAN-131`) của dự án.
-> - **Tổng số Test Case**: 77 (72 Automated + 5 Manual E2E Exploratory)
-> - **Tỉ lệ tự động hóa**: `72 / 77 = 93.51%`
+> Các Acceptance Criteria (AC) được trích xuất trực tiếp từ mã nguồn và các nhánh tính năng Jira (`KAN-79` đến `KAN-176`) của dự án trên nhánh `dev` sau khi merge đầy đủ.
+> - **Tổng số Test Case tự động thực thi**: **283** (182 Backend + 101 Frontend) + **5** Manual E2E Exploratory = **288**
+> - **Tỉ lệ tự động hóa**: `283 / 288 = 98.26%`
 
 ---
 
@@ -39,6 +39,12 @@
 | `TC-AUDIT-UNIT-01` | AC-AUDIT-01 (Snapshot security) | Negative + Boundary | Sanitize snapshot chứa password/token/OTP và giới hạn 20.000 ký tự | Redact trường nhạy cảm; payload quá lớn bị từ chối | Automated (Pass) |
 | `TC-AUDIT-UNIT-02` | AC-AUDIT-02 (No-op/date validation) | Negative | No-op update và date range đảo | Không ghi no-op; date range trả lỗi validation | Automated (Pass) |
 | `TC-AUDIT-UNIT-03` | AC-AUDIT-07 (Request context) | Positive | Trích xuất actor, IP và user-agent từ request | Context audit đầy đủ và an toàn | Automated (Pass) |
+| `TC-UNIT-BRANCH-01..25` | KAN-151..166 (Multi-branch) | Positive + Negative + Boundary | Khóa tồn kho chi nhánh (`branch-inventory-lock`), kiểm tra xóa chi nhánh (`branch-service-delete`), danh sách nhân sự (`branch-staff-roster`), audit chi nhánh (`branch-audit-log`), validate đơn theo chi nhánh (`order-branch-validation`, `order-model-branch`) | Đảm bảo invariant đa chi nhánh và transaction rollback | Automated (Pass) |
+| `TC-UNIT-STAFF-01..15` | KAN-154..167 (Manager & Employee) | Positive + Negative | Phạm vi chi nhánh theo DB (`user-model-manager-staff`, `user-service-manager-staff`, `user-model-staff-scope`, `user-model-pending`), xử lý đơn nhân viên (`employee-order-service`) và cờ bit phân công (`order-assignment-bit-flags`, `order-assignment-terminal-status`) | Cô lập nhân sự & đơn hàng đúng chi nhánh, xử lý BIT SQL Server | Automated (Pass) |
+| `TC-UNIT-SHIPKM-01..06` | PR #136, KAN-176 (Ship nội thành km) | Positive + Negative + Boundary | Tính phí 5.000đ/km, sàn 15.000đ, trần 40.000đ, Haversine, fallback quận/phường HCM (`shipping-distance.test.js`) | Phí hợp lệ trong `[15000..40000]`, không âm, phân loại toàn TP.HCM nội thành | Automated (Pass) |
+| `TC-UNIT-FS-01..04` | KAN-174 (Flash Sale Service & Model) | Positive + Negative + Boundary | Validate tên, `%` `[1..100]`, `bookIds` không trùng, khung giờ `endsAt > startsAt`, sách tồn tại, trùng lịch overlap và `changeStatus` (`flash-sale-service.test.js`, `flash-sale-model.test.js`) | Chặn dữ liệu sai (`400`/`404`/`409`), tạo/cập nhật đúng | Automated (Pass) |
+| `TC-UNIT-POL-01..03` | Store Policy Service | Positive + Negative + Boundary | Cache TTL 30s, fallback khi DB lỗi, `maxFee >= minFee`, validate số nguyên và xóa cache sau update (`store-policy-service.test.js`) | Trả policy chuẩn hoặc fallback, chặn biên âm/vượt trần | Automated (Pass) |
+| `TC-UNIT-BOOT-01..03` | KAN-170 (Bootstrap Initial Admin) | Positive + Negative + Boundary | Chuẩn hóa env `BOOTSTRAP_ADMIN_*`, kiểm tra đủ 4 biến DB, idempotent skip khi đã có 1 Admin verified và rollback khi bất thường (`bootstrap-admin.test.js`) | Không tạo trùng Admin, chặn env yếu/sai | Automated (Pass) |
 
 
 ---
@@ -55,6 +61,10 @@
 | `TC-INT-ORD-02` | AC-ORD-02 (KAN-99 Tồn kho đơn) | Negative | Chặn giỏ không tồn tại, giỏ rỗng, hoặc đặt vượt tồn kho sách | Ném `AppError 400/404` | Automated (Pass) |
 | `TC-INT-ORD-03` | AC-ORD-03 (KAN-130 Đồng bộ phí GHN) | Boundary + Negative | Phát hiện sai lệch `expectedShippingFee` so với phí GHN tính toán | Ném `AppError 409` yêu cầu kiểm tra lại | Automated (Pass) |
 | `TC-AUDIT-INT-01` | AC-AUDIT-03 (Transaction integrity) | Negative | Insert audit thất bại trong luồng transaction-aware | Business mutation rollback | Automated (Pass) |
+| `TC-INT-GHN-01..10` | PR #118, KAN-164..165 (GHN Rollback & Concurrency) | Positive + Negative + Boundary | Chống tạo trùng đơn GHN đồng thời (`ghn-concurrent-create`), hủy vận đơn bù trừ khi SQL rollback và hoàn tồn kho đúng chi nhánh khi hủy đơn (`order-ghn-rollback`) | Không rò rỉ vận đơn GHN, tồn kho chi nhánh khớp giao dịch | Automated (Pass) |
+| `TC-INT-ORD-PROMO-01` | PR #123 (Shipping + Product Vouchers) | Positive | Đặt đơn áp đồng thời mã giảm hàng và mã giảm phí ship (`order-shipping-promotion`) | Tách riêng 2 voucher, COD & phí GHN chính xác | Automated (Pass) |
+| `TC-INT-SHIPKM-01..05` | PR #136, KAN-176 (Internal Distance Quote) | Positive + Boundary | Báo giá nội thành HCM theo km (1.7km sàn, 7.2km giữa, 14.2km trần, fallback khi lỗi bản đồ, ngưỡng freeship) (`shipping-internal-distance`) | Trả phí đúng quy tắc và không chặn báo giá khi fallback | Automated (Pass) |
+| `TC-INT-XFEAT-01..03` | Cross-feature Post-Merge Checkout | Positive + Negative + Boundary | Đặt đơn kết hợp cùng lúc **Multi-branch + Flash Sale + Product Voucher + Shipping Voucher + Ship nội thành HCM**; chặn `409` khi Flash Sale hết hạn; rollback khi chi nhánh bị tắt giữa chừng (`order-cross-feature-flow`) | Snapshot giá đúng, không âm phí ship, khấu trừ đúng chi nhánh hoặc rollback sạch | Automated (Pass) |
 
 
 ---
@@ -75,6 +85,11 @@
 | `TC-AUDIT-API-01` | AC-AUDIT-04 (Admin RBAC) | Negative | Customer gọi `GET /api/admin/audit-logs` | `403 Forbidden` | Automated (Pass) |
 | `TC-AUDIT-API-02` | AC-AUDIT-05 (Filter/pagination) | Positive + Boundary | Admin lọc action/entity/date và phân trang | `200`, dữ liệu và metadata đúng | Automated (Pass) |
 | `TC-AUDIT-API-03` | AC-AUDIT-08 (Date range validation) | Negative | Admin gửi date range đảo | `400` với thông báo validation | Automated (Pass) |
+| `TC-API-STAFF-01..04` | KAN-154..163 (Admin & Manager Staff API) | Positive + Negative | Admin tạo 3 role nhân sự, chặn role trái phép/chi nhánh không hợp lệ (`admin-staff-users`); Manager xem danh sách nhân sự theo DB scope (`manager-staff-users`) | `200`/`201` khi hợp lệ; `400`/`403` khi sai quyền hoặc sai nhánh | Automated (Pass) |
+| `TC-API-EMP-01..02` | KAN-167 (Employee Orders API) | Positive + Negative | Nhân viên chỉ xem/cập nhật đơn thuộc chi nhánh từ JWT, bỏ qua `branchId` client truyền (`employee-orders`) | `200` đúng chi nhánh, không lộ đơn chi nhánh khác | Automated (Pass) |
+| `TC-API-BRANCH-01..02` | KAN-152, KAN-169 (Branches API) | Positive + Negative | Public `GET /api/branches`, Admin `POST /api/admin/branches` kiểm tra RBAC & regex mã chi nhánh (`branches-flashsales-shipping`) | `200`/`201`, chặn non-Admin `403`, payload sai `400` | Automated (Pass) |
+| `TC-API-FS-01` | KAN-174 (Flash Sales API) | Positive + Negative | `/api/admin/flash-sales` GET/POST/PATCH status kiểm tra RBAC, `%` giảm, ISO8601 và trùng lịch (`branches-flashsales-shipping`, `endpoints`) | `200`/`400`/`403`/`409` đúng hợp đồng API | Automated (Pass) |
+| `TC-API-SHIP-01`, `TC-API-POL-01` | PR #136, Store Policy API | Positive + Negative | `POST /api/shipping/calculate-fee` báo giá nội thành HCM & `GET/PUT /api/admin/store-policies/shipping` phân quyền Admin (`branches-flashsales-shipping`) | `200` khi hợp lệ, `400` khi biên âm/quá tải, `403` khi non-Admin | Automated (Pass) |
 
 
 ---
@@ -89,6 +104,11 @@
 | `TC-NFR-SEC-04` | AC-SEC-04 (VNPAY Hash Integrity) | Negative | Đảo 1 ký tự đầu của `vnp_SecureHash` | `verifyPaymentSignature` trả `false` | Automated (Pass) |
 | `TC-NFR-SEC-05` | AC-SEC-05 (Secret Hygiene) | Positive | Kiểm tra `config.js` đọc secret từ `process.env`, không hardcode | Không chứa secret tĩnh | Automated (Pass) |
 | `TC-AUDIT-NFR-01` | AC-AUDIT-06 (SQL/security) | Negative | Kiểm tra SQL parameterization và snapshot redaction | Không SQL injection; không lộ credential | Automated (Pass) |
+| `TC-NFR-SEC-06` | AC-SEC-06 (RBAC 5 vai trò) | Negative | Ma trận chặn `Customer`, `Shipper`, `Employee`, `Manager` gọi 4 route đặc quyền `Admin` (`/branches`, `/flash-sales`, `/store-policies/shipping`, `/audit-logs`) | Toàn bộ trả `403 Forbidden` | Automated (Pass) |
+| `TC-NFR-SEC-07` | AC-SEC-07 (Cross-branch IDOR) | Negative | `Manager` (`/api/users/staff?branchId=999`) và `Employee` (`/api/orders/staff?branchId=999`) truyền `branchId` giả mạo | Bỏ qua `branchId` client, chỉ truy vấn theo JWT user ID | Automated (Pass) |
+| `TC-NFR-SEC-08` | AC-SEC-08 (PR #119 VNPAY Open Redirect) | Negative | Gửi `returnUrl` domain lạ, chứa credential hoặc `javascript:` vào `generatePaymentUrl` | Ném `AppError 400` | Automated (Pass) |
+| `TC-NFR-SEC-09` | AC-SEC-09 (Checkout Price Tampering) | Negative | Gửi `POST /api/orders` với `expectedUnitPrice` âm/giả mạo | Chặn `400` trước khi chạm `orderService` | Automated (Pass) |
+| `TC-NFR-SEC-10` | AC-SEC-10 (KAN-170 Bootstrap Hygiene) | Positive | Kiểm tra tĩnh `bootstrapAdmin.js` đọc credential từ `process.env.BOOTSTRAP_ADMIN_*`, không hardcode mật khẩu | Không có secret tĩnh trong mã nguồn | Automated (Pass) |
 
 
 ---
@@ -112,6 +132,13 @@
 | `TC-AUDIT-UI-01` | AC-AUDIT-UI-01 (Admin Audit Log) | Positive | Mở tab Nhật ký quản trị và hiển thị row/snapshot | Render đúng style Admin và JSON snapshot | Automated (Pass) |
 | `TC-AUDIT-UI-02` | AC-AUDIT-UI-02 (Audit interaction) | Positive + Negative | Chọn filter, chuyển trang, empty/loading/error | Gọi API đúng query và hiển thị trạng thái | Automated (Pass) |
 | `TC-AUDIT-UI-03` | AC-AUDIT-UI-03 (Loading and empty state) | Boundary | API trả danh sách rỗng hoặc đang tải | Hiển thị đúng trạng thái, không lỗi layout | Automated (Pass) |
+| `TC-FE-BRANCH-01..24` | KAN-169, PR #133 (Admin Branches & Overview) | Positive + Negative + Boundary | CRUD chi nhánh HCM, tồn kho chi nhánh, lọc doanh thu theo chi nhánh (`adminBranches.test.jsx`) | 24/24 ca pass, giữ đúng filter và chống submit trùng | Automated (Pass) |
+| `TC-FE-STAFF-01..17` | KAN-156..167 (Admin/Manager/Employee UI) | Positive + Negative | Modal tạo nhân sự (`adminStaffAccount`, 8 ca), trang quản lý nhân sự chi nhánh (`managerStaffPage`, 7 ca), trang xử lý đơn nhân viên (`employeeOrdersPage`, 2 ca) | Phân quyền UI, chặn CCCD sai, chặn hủy đơn VNPAY đã trả | Automated (Pass) |
+| `TC-FE-FS-01..11` | KAN-174 (Flash Sale & Guest Cart UI) | Positive + Boundary | Đếm ngược `HH:MM:SS`, bảng quản trị Flash Sale (`flashSale`, 9 ca) và đồng bộ giá sale giỏ khách vãng lai (`guestCartFlashSale`, 2 ca) | Hiển thị giá sale & đồng bộ đúng từ server | Automated (Pass) |
+| `TC-FE-PROMO-01..12` | PR #123, #121, #131 (Checkout/Search/BuyNow) | Positive + Negative | Áp đồng thời 2 voucher (`checkoutPromotions`, 5 ca), cấu hình voucher ship (`adminShippingPromotion`, 1 ca), chi tiết đơn admin (`adminOrderTable`, 6 ca), tìm kiếm nhanh (`appQuickSearch`, 2 ca), mua ngay (`appBuyNow`, 3 ca), điều hướng (`navigationHistory`, 5 ca) | Toàn bộ luồng thương mại điện tử hoạt động đồng bộ | Automated (Pass) |
+| `TC-FE-POL-01..03` | Store Policy UI (`AdminShippingPolicyCard`) | Positive + Boundary | Tải chính sách ship, cảnh báo rủi ro cao khi phí `0đ` kèm modal xác nhận, lưu thay đổi hợp lệ (`adminShippingPolicyCard.test.jsx`) | Hiển thị cảnh báo đúng và gọi `updateAdminShippingPolicy` | Automated (Pass) |
+| `TC-FE-SHIPPER-01..02` | Shipper UI (`ShipperAssignments`) | Positive | Tải danh sách phân công, lọc trạng thái `Đang giao`, xác nhận nhận đơn (`shipperAssignments.test.jsx`) | Gọi đúng `getAssignments` và `acceptAssignment` | Automated (Pass) |
+| `TC-FE-ORDHIST-01` | Customer Order History Flash Sale | Positive | Hiển thị đơn VNPAY `Đã thanh toán` kèm snapshot Flash Sale và tách 2 voucher (`orderHistoryFlashSale.test.jsx`) | Hiển thị đủ thông tin giảm giá & tổng thanh toán | Automated (Pass) |
 
 
 ---

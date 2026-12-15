@@ -439,13 +439,23 @@ async function main() {
     }
 }
 
-main().catch((error) => {
-    if (error instanceof BootstrapError) {
-        console.error(`Admin bootstrap failed: ${error.message}`);
-    } else {
-        console.error(
-            `Admin bootstrap failed (${getDatabaseErrorCode(error)}). No credentials or password hashes were logged.`,
-        );
-    }
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch((error) => {
+        if (error instanceof BootstrapError) {
+            console.error(`Admin bootstrap failed: ${error.message}`);
+        } else {
+            console.error(
+                `Admin bootstrap failed (${getDatabaseErrorCode(error)}). No credentials or password hashes were logged.`,
+            );
+        }
+        process.exitCode = 1;
+    });
+}
+
+module.exports = {
+    BootstrapError,
+    getAdminConfiguration,
+    assertDatabaseConfiguration,
+    bootstrapAdmin,
+    main,
+};

@@ -4,12 +4,12 @@
 
 | Mức độ (Severity)         | Tổng số đã ghi nhận | Đã sửa & Verified | Còn tồn (Open) |
 | :--------------------------- | :----------------------: | :------------------: | :--------------: |
-| **Critical / Blocker** |            3            |          3          |   **0**   |
-| **High / Major**       |            3            |          3          |   **0**   |
+| **Critical / Blocker** |            6            |          6          |   **0**   |
+| **High / Major**       |            6            |          6          |   **0**   |
 | **Medium / Minor**     |            1            |          1          |   **0**   |
-| **Tổng cộng**        |       **7**       |     **7**     |   **0**   |
+| **Tổng cộng**        |       **13**       |     **13**     |   **0**   |
 
-> **Kết luận**: Hiện tại còn **0 defect mức Critical/Blocker** ở trạng thái Open. Toàn bộ 7 lỗi dưới đây được trích xuất trực tiếp từ các commit `fix(...)` thực tế trong lịch sử Git của dự án và đã được kiểm tra lại (`Verified`).
+> **Kết luận**: Hiện tại còn **0 defect mức Critical/Blocker** ở trạng thái Open. Toàn bộ 13 lỗi dưới đây được trích xuất trực tiếp từ các commit `fix(...)` thực tế trong lịch sử Git của dự án và đã được kiểm tra lại (`Verified`) kèm regression test tự động.
 
 ---
 
@@ -24,3 +24,9 @@
 | **DEF-05** |   **High**   | Public Book API (`KAN-81`)                                      | API sách công khai trả về dư trường dữ liệu nội bộ không cần thiết                                 | `a533bf8` — `fix(KAN-81): restrict public book response fields` | `Fixed: 2026-11-01 (a533bf8)` → `Verified: 2026-11-30` | **Verified** | `TC-API-05`, `TC-FE-UI-04`                                        |
 | **DEF-06** |   **High**   | Database SSL (`connectDB.js`)                                   | Thiếu hỗ trợ custom RDS CA bundle khi kết nối database AWS RDS                                              | `07da19b` — `fix(database): support custom RDS CA bundle`       | `Fixed: 2026-11-29 (07da19b)` → `Verified: 2026-11-30` | **Verified** | `server-lint-output.txt`                                            |
 | **DEF-07** |  **Medium**  | Client Build (`client/package.json`)                            | Thiếu khai báo dependency `lodash.debounce` gây lỗi build trên môi trường sạch                        | `f58213b` — `fix(client): add lodash.debounce dependency`       | `Fixed: 2026-11-22 (f58213b)` → `Verified: 2026-11-30` | **Verified** | `client-build-output.txt` (`vite build` pass)                     |
+| **DEF-08** | **Critical** | GHN Order Safety (`orderService.js`, `ghnService.js`)           | Tạo vận đơn GHN trùng lặp khi gọi đồng thời hoặc không hủy bù trừ vận đơn GHN khi SQL rollback        | `10be178`, `ddfed5b` (PR #118) — `fix(ghn): deduplicate & compensate` | `Fixed: 2026-12-06 (e05c018)` → `Verified: 2026-12-15` | **Verified** | `ghn-concurrent-create.test.js`, `order-ghn-rollback.test.js`     |
+| **DEF-09** | **Critical** | Payment Security (`paymentService.js`)                          | Cho phép truyền `returnUrl` tùy ý vào luồng VNPAY tiềm ẩn rủi ro Open Redirect                        | `f8d9833` (PR #119) — `fix(payment): restrict VNPAY return URL` | `Fixed: 2026-12-06 (b661a16)` → `Verified: 2026-12-15` | **Verified** | `TC-NFR-SEC-08`, `payment.test.js`                                |
+| **DEF-10** | **Critical** | Bootstrap Admin (`bootstrapAdmin.js`, `KAN-170`)                | Ràng buộc CHECK trên bảng `Users` khi khởi tạo tài khoản Admin ban đầu chưa được kiểm chứng đầy đủ    | `5ceb686` (PR #140) — `KAN-170 fix: validate Users check constraints` | `Fixed: 2026-12-13 (15545a6)` → `Verified: 2026-12-15` | **Verified** | `TC-UNIT-BOOT-01..03`, `TC-NFR-SEC-10`                            |
+| **DEF-11** |   **High**   | Cart Sync & Buy Now (`cartSlice.js`, `App.jsx`)                 | Đồng bộ giỏ hàng khách vãng lai một phần làm mất item còn lại và Buy Now chưa lưu đúng phiên đăng nhập | `18395f9` (PR #130), `96870cc` (PR #131)                        | `Fixed: 2026-12-08 (a720bc1)` → `Verified: 2026-12-15` | **Verified** | `cartSlice.test.js`, `appBuyNow.test.jsx`                         |
+| **DEF-12** |   **High**   | Admin Overview Revenue (`statisticsService.js`, `PR #133`)      | Ghi nhận doanh thu tổng quan chưa bám ngày hoàn thành đơn và hiển thị chỉ số gây hiểu nhầm theo nhánh | `6c6202a` (PR #133) — `fix(admin): attribute revenue to completion date` | `Fixed: 2026-12-11 (2e1be62)` → `Verified: 2026-12-15` | **Verified** | `adminBranches.test.jsx`, `endpoints.test.js`                     |
+| **DEF-13** |   **High**   | Shipping Zone (`shippingZone.js`, `KAN-176`)                    | Phân loại sai một số quận/huyện TP.HCM ra ngoại thành thay vì giao nội thành                          | `7ba1acc` (PR #141) — `KAN-176 fix: classify all Ho Chi Minh orders as internal` | `Fixed: 2026-12-14 (b0df1f5)` → `Verified: 2026-12-15` | **Verified** | `pricing.test.js`, `shipping-distance.test.js`, `TC-INT-XFEAT-01` |
