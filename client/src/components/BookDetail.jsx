@@ -27,7 +27,7 @@ function BookDetail({
     const isAuthenticated = Boolean(localStorage.getItem('accessToken'));
 
     const [quantity, setQuantity] = useState(1);
-    const [addedNotice, setAddedNotice] = useState(false);
+    const [addedNotice, setAddedNotice] = useState(null);
     const [isAdding, setIsAdding] = useState(false);
     const addInFlightRef = useRef(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -128,20 +128,21 @@ function BookDetail({
 
     const handleAdd = async () => {
         if (!inStock || addInFlightRef.current) return;
+        const quantityToAdd = quantity;
         addInFlightRef.current = true;
         setIsAdding(true);
         try {
             if (onAddToCart) {
-                await onAddToCart(book, quantity);
+                await onAddToCart(book, quantityToAdd);
             } else if (isAuthenticated) {
-                const result = await dispatch(addToCart({ bookId: book.id, quantity }));
+                const result = await dispatch(addToCart({ bookId: book.id, quantity: quantityToAdd }));
                 if (addToCart.rejected.match(result)) throw new Error(result.payload || 'Không thể thêm vào giỏ hàng.');
             } else {
                 try {
                 const current = JSON.parse(localStorage.getItem("guestCart") || "[]");
                 const existingIndex = current.findIndex((item) => (item.bookId || item.id) === book.id);
                 if (existingIndex >= 0) {
-                    current[existingIndex].quantity = Math.min(stockCount, current[existingIndex].quantity + quantity);
+                    current[existingIndex].quantity = Math.min(stockCount, current[existingIndex].quantity + quantityToAdd);
                 } else {
                     current.push({
                         id: book.id,
@@ -155,7 +156,7 @@ function BookDetail({
                         flashSaleActive,
                         flashSaleEndsAt: book.flash_sale_ends_at,
                         unitPrice: finalPrice,
-                        quantity,
+                        quantity: quantityToAdd,
                         stock: stockCount,
                         image: book.image
                     });
@@ -166,10 +167,10 @@ function BookDetail({
                     return;
                 }
             }
-            setAddedNotice(true);
+            setAddedNotice(quantityToAdd);
             if (addedNoticeTimerRef.current) clearTimeout(addedNoticeTimerRef.current);
             addedNoticeTimerRef.current = setTimeout(() => {
-                setAddedNotice(false);
+                setAddedNotice(null);
                 addedNoticeTimerRef.current = null;
             }, 2500);
         } finally {
@@ -331,9 +332,9 @@ function BookDetail({
                         )}
                     </div>
 
-                    {addedNotice ? (
+                    {addedNotice !== null ? (
                         <div className="detail-added-notice" role="status">
-                            <span aria-hidden="true">✓</span> Đã thêm {quantity} cuốn vào giỏ hàng thành công!
+                            <span aria-hidden="true">✓</span> Đã thêm {addedNotice} cuốn vào giỏ hàng thành công!
                         </div>
                     ) : null}
 
