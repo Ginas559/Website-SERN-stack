@@ -51,7 +51,7 @@ async function adminGetById(req, res, next) {
 
 async function adminCreate(req, res, next) {
     try {
-        const branch = await branchService.adminCreateBranch(req.body);
+        const branch = await branchService.adminCreateBranch(req.body, req);
         return res.status(201).json({
             status: "success",
             message: "Tạo chi nhánh thành công.",
@@ -64,7 +64,7 @@ async function adminCreate(req, res, next) {
 
 async function adminUpdate(req, res, next) {
     try {
-        const branch = await branchService.adminUpdateBranch(req.params.id, req.body);
+        const branch = await branchService.adminUpdateBranch(req.params.id, req.body, req);
         return res.status(200).json({
             status: "success",
             message: "Cập nhật chi nhánh thành công.",
@@ -77,7 +77,7 @@ async function adminUpdate(req, res, next) {
 
 async function adminDelete(req, res, next) {
     try {
-        const branch = await branchService.adminDeleteBranch(req.params.id);
+        const branch = await branchService.adminDeleteBranch(req.params.id, req);
         return res.status(200).json({
             status: "success",
             message: "Xóa chi nhánh thành công.",
@@ -105,12 +105,18 @@ async function adminUpdateInventoryItem(req, res, next) {
         const result = await branchInventoryService.updateBranchBookStock(
             req.params.id,
             req.params.bookId,
-            req.body.quantity
+            req.body.quantity,
+            req
         );
         return res.status(200).json({
             status: "success",
             message: "Cập nhật tồn kho chi nhánh thành công.",
-            data: result
+            data: {
+                branch_id: result.branch_id,
+                book_id: result.book_id,
+                quantity: result.quantity,
+                total_quantity: result.total_quantity
+            }
         });
     } catch (error) {
         return next(error);

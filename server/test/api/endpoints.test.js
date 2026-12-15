@@ -11,6 +11,7 @@ const userModel = require("../../src/models/userModel");
 const discountModel = require("../../src/models/discountModel");
 const auditLogModel = require("../../src/models/auditLogModel");
 const flashSaleService = require("../../src/services/flashSaleService");
+const statisticsService = require("../../src/services/statisticsService");
 const stubs = createStubManager();
 
 afterEach(() => {
@@ -122,6 +123,28 @@ describe("API: Express endpoints (supertest)", () => {
         const token = jwtUtils.generateAccessToken({ id: "u-cust", email: "c@test.com", role: "Customer" });
         stubs.stub(userModel, "findStatusById", async () => ({ id: "u-cust", role: "Customer", isDelete: 0 }));
         assert.equal((await request(app).get("/api/shipper/assignments").set("Authorization", `Bearer ${token}`)).status, 403);
+    });
+
+    it("passes the branch filter through the dashboard summary and rejects malformed branch IDs", async () => {
+        const token = jwtUtils.generateAccessToken({ id: "u-adm", email: "a@test.com", role: "Admin" });
+        stubs.stub(userModel, "findStatusById", async () => ({ id: "u-adm", role: "Admin", isDelete: 0, isVerified: 1 }));
+        let filters;
+        stubs.stub(statisticsService, "getDashboardSummary", async (value) => {
+            filters = value;
+            return { overview: {}, revenueChart: {}, topBooks: [], categories: [], recentOrders: [], promotionAnalytics: {}, reviewAnalytics: {} };
+        });
+
+        const response = await request(app)
+            .get("/api/admin/statistics/summary?timeRange=7days&groupBy=day&branchId=9")
+            .set("Authorization", `Bearer ${token}`);
+        assert.equal(response.status, 200);
+        assert.deepEqual(filters, { timeRange: "7days", groupBy: "day", startDate: undefined, endDate: undefined, branchId: 9 });
+
+        const invalid = await request(app)
+            .get("/api/admin/statistics/summary?branchId=bad")
+            .set("Authorization", `Bearer ${token}`);
+        assert.equal(invalid.status, 400);
+        assert.equal(invalid.body.message, "Dữ liệu không hợp lệ.");
     });
 
     it("TC-API-10: audit log chi cho Admin truy cap", async () => {

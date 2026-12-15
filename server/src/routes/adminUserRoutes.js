@@ -37,9 +37,15 @@ router.get(
             .toInt(),
         query("role")
             .optional()
-            .isIn(["Customer", "Admin", "Shipper", "customer", "admin", "shipper"])
+            .isIn(["Customer", "Admin", "Manager", "Employee", "Shipper", "customer", "admin", "manager", "employee", "shipper"])
             .withMessage("Vai trò người dùng không hợp lệ.")
             .bail(),
+        query("branchId")
+            .optional()
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("ID chi nhánh không hợp lệ.")
+            .bail()
+            .toInt(),
         query("isVerified")
             .optional()
             .isIn(["0", "1", 0, 1])
@@ -145,6 +151,31 @@ router.post(
     ],
     validate,
     controller.adminCreateStaff
+);
+
+router.patch(
+    "/staff/:id/branch",
+    [
+        param("id").isUUID().withMessage("ID nhân viên không hợp lệ."),
+        body("branchId").isInt({ min: 1, max: 2147483647 }).withMessage("ID chi nhánh đích không hợp lệ.").toInt(),
+        body("reason").isString().trim().isLength({ min: 1, max: 1000 }).withMessage("Lý do điều chuyển không được để trống và tối đa 1000 ký tự."),
+        body("sourceReplacementManagerId").optional({ nullable: true }).isUUID().withMessage("Manager thay thế tại chi nhánh nguồn không hợp lệ."),
+        body("destinationManagerId").optional({ nullable: true }).isUUID().withMessage("Manager thay thế tại chi nhánh đích không hợp lệ.")
+    ],
+    validate,
+    controller.adminTransferStaff
+);
+
+router.patch(
+    "/staff/:id/role",
+    [
+        param("id").isUUID().withMessage("ID nhân viên không hợp lệ."),
+        body("role").isIn(["Manager", "Employee", "Shipper"]).withMessage("Vai trò nhân viên không hợp lệ."),
+        body("replacementManagerId").optional({ nullable: true }).isUUID().withMessage("Manager thay thế không hợp lệ."),
+        body("reason").isString().trim().isLength({ min: 1, max: 1000 }).withMessage("Lý do đổi vai trò không được để trống và tối đa 1000 ký tự.")
+    ],
+    validate,
+    controller.adminChangeStaffRole
 );
 
 router.get(

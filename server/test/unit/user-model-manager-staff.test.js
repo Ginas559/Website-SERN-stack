@@ -19,6 +19,8 @@ describe("Unit: Manager staff listing model", () => {
         let rows = [
             {
                 managerBranchId: 7,
+                managerBranchName: 'Chi nhánh Test',
+                managerBranchCode: 'CNTEST',
                 total: 2,
                 id: "employee-1",
                 username: "staff_employee-1",
@@ -91,10 +93,14 @@ describe("Unit: Manager staff listing model", () => {
         assert.equal(result.page, 2);
         assert.equal(result.limit, 1);
         assert.equal(result.totalPages, 2);
+        assert.deepEqual(result.branch, { id: 7, name: 'Chi nhánh Test', code: 'CNTEST' });
+        assert.match(queryText, /scope.branchName AS managerBranchName/);
         assert.equal(Object.prototype.hasOwnProperty.call(result.users[0], "branch_id"), false);
 
         rows = [{
             managerBranchId: 7,
+            managerBranchName: 'Chi nhánh Test',
+            managerBranchCode: 'CNTEST',
             total: 0,
             id: null,
             username: null,
@@ -108,6 +114,7 @@ describe("Unit: Manager staff listing model", () => {
         }];
         const emptyResult = await userModel.findAllForManager("manager-1");
         assert.deepEqual(emptyResult, {
+            branch: { id: 7, name: 'Chi nhánh Test', code: 'CNTEST' },
             users: [],
             total: 0,
             page: 1,

@@ -14,6 +14,7 @@ import OrderHistoryPage from './components/OrderHistoryPage'
 import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
 import ManagerStaffPage from './components/ManagerStaffPage'
+import EmployeeOrdersPage from './components/EmployeeOrdersPage'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
@@ -71,6 +72,10 @@ function isUserManager(userObj) {
   return Boolean(userObj && userObj.role === 'Manager')
 }
 
+function isUserEmployee(userObj) {
+  return Boolean(userObj && userObj.role === 'Employee')
+}
+
 function getInitialRoute(storedUser) {
   if (hasInitialPaymentReturn) {
     return { tab: 'books', bookId: null, adminTab: 'overview' }
@@ -83,6 +88,7 @@ function getInitialRoute(storedUser) {
     hasAdminRole: hasAdminRole(storedUser),
     isShipper: isUserShipper(storedUser),
     isManager: isUserManager(storedUser),
+    isEmployee: isUserEmployee(storedUser),
     hasUser: Boolean(storedUser),
     hasCheckoutItems: false,
   })
@@ -139,6 +145,7 @@ function App() {
   const hasAdminRoleAccess = hasAdminRole(user)
   const isShipper = isUserShipper(user)
   const isManager = isUserManager(user)
+  const isEmployee = isUserEmployee(user)
 
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login')
   const [form, setForm] = useState(() => createEmptyAuthForm(resetToken))
@@ -212,6 +219,7 @@ function App() {
       hasAdminRole: hasAdminRole(effectiveUser),
       isShipper: isUserShipper(effectiveUser),
       isManager: isUserManager(effectiveUser),
+      isEmployee: isUserEmployee(effectiveUser),
       hasUser: Boolean(effectiveUser),
       hasCheckoutItems: allowCheckout || checkoutData.items.length > 0,
     })
@@ -402,6 +410,7 @@ function App() {
         hasAdminRole: hasAdminRole(liveUser),
         isShipper: isUserShipper(liveUser),
         isManager: isUserManager(liveUser),
+        isEmployee: isUserEmployee(liveUser),
         hasUser: Boolean(liveUser),
         hasCheckoutItems: hadCompletedCheckout ? false : checkoutData.items.length > 0,
       })
@@ -446,6 +455,7 @@ function App() {
           hasAdminRole: hasAdminRole(liveUser),
           isShipper: isUserShipper(liveUser),
           isManager: isUserManager(liveUser),
+          isEmployee: isUserEmployee(liveUser),
           hasUser: Boolean(liveUser),
           hasCheckoutItems: false,
         })
@@ -665,6 +675,7 @@ function App() {
       hasAdminRole={hasAdminRoleAccess}
       isShipper={isShipper}
       isManager={isManager}
+      isEmployee={isEmployee}
       onQuickSearch={(query) => {
         handleFilterChange({ ...filters, search: query }, { immediate: true })
         navigateTo({ tab: 'books', bookId: null })
@@ -698,6 +709,8 @@ function App() {
         <ShipperAssignments />
       ) : activeTab === 'manager-staff' && isManager ? (
         <ManagerStaffPage />
+      ) : activeTab === 'employee-orders' && isEmployee ? (
+        <EmployeeOrdersPage />
       ) : activeTab === 'checkout' ? (
         <CheckoutPage 
           checkoutItems={checkoutData.items}

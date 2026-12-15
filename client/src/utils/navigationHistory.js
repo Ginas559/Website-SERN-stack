@@ -1,5 +1,5 @@
-const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'account'])
-const VALID_ADMIN_TABS = new Set(['overview', 'books', 'categories', 'orders', 'promotions', 'users', 'reviews', 'audit-logs'])
+const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'employee-orders', 'account'])
+const VALID_ADMIN_TABS = new Set(['overview', 'books', 'categories', 'orders', 'promotions', 'users', 'branches', 'reviews', 'audit-logs'])
 const MAX_INT32 = 2147483647
 
 function parsePositiveIntId(rawValue) {
@@ -36,6 +36,7 @@ export function sanitizeRoute(route, {
   hasAdminRole = false,
   isShipper = false,
   isManager = false,
+  isEmployee = false,
   hasUser = false,
   hasCheckoutItems = false,
 } = {}) {
@@ -50,6 +51,9 @@ export function sanitizeRoute(route, {
     return { tab: hasUser ? 'account' : 'books', bookId: null, adminTab: 'overview' }
   }
   if (tab === 'manager-staff' && !isManager) {
+    return { tab: hasUser ? 'account' : 'books', bookId: null, adminTab: 'overview' }
+  }
+  if (tab === 'employee-orders' && !isEmployee) {
     return { tab: hasUser ? 'account' : 'books', bookId: null, adminTab: 'overview' }
   }
   if (tab === 'checkout' && !hasCheckoutItems) {

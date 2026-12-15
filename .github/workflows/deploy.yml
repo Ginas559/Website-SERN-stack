@@ -199,6 +199,9 @@ jobs:
           cd "$DEPLOY_DIR/server"
           npm ci --no-audit --no-fund
 
+          echo "Stage: Bootstrap initial Admin if needed"
+          npm run admin:bootstrap
+
           echo "Stage: Run database migrations"
           npm run migration:run
 

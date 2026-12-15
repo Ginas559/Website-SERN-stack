@@ -1,4 +1,6 @@
 const { sql, connectDB } = require("../config/connectDB");
+const branchModel = require("./branchModel");
+const AppError = require("../utils/AppError");
 
 async function getStockByBranch(branchId, bookId) {
     const pool = await connectDB();
@@ -35,6 +37,85 @@ async function getStockByBranchMap(branchId, bookIds = []) {
         map.set(Number(row.book_id), Number(row.quantity));
     }
     return map;
+}
+
+// Aggregate quantity sync reads every branch row, so lock books before branch inventory rows.
+async function lockBooksForStockUpdate(transaction, bookIds = []) {
+    const cleanIds = [...new Set(bookIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))].sort((a, b) => a - b);
+    for (const bookId of cleanIds) {
+        await new sql.Request(transaction)
+            .input("book_id", sql.Int, bookId)
+            .query("SELECT id FROM dbo.books WITH (UPDLOCK, HOLDLOCK) WHERE id = @book_id");
+    }
+}
+
+async function lockAllBooksForStockUpdate(transaction) {
+    await new sql.Request(transaction)
+        .query("SELECT id FROM dbo.books WITH (UPDLOCK) ORDER BY id ASC");
+}
+
+async function deductStock(transaction, branchId, bookId, quantity) {
+    await lockBooksForStockUpdate(transaction, [bookId]);
+    const result = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .input("quantity", sql.Int, quantity)
+        .query(`
+            UPDATE dbo.branch_inventory
+            SET quantity = quantity - @quantity,
+                updatedAt = SYSUTCDATETIME()
+            OUTPUT INSERTED.quantity
+            WHERE branch_id = @branch_id
+              AND book_id = @book_id
+              AND quantity >= @quantity
+        `);
+
+    if (!result.recordset[0]) {
+        throw new AppError("Tồn kho tại chi nhánh vừa thay đổi. Vui lòng kiểm tra lại số lượng và thử lại.", 409);
+    }
+
+    await syncBookTotalQuantity(transaction, bookId);
+    return Number(result.recordset[0].quantity);
+}
+
+async function lockBranchForStockRestore(transaction, branchId) {
+    const result = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .query("SELECT id FROM dbo.branches WITH (UPDLOCK, HOLDLOCK) WHERE id = @branch_id");
+    if (!result.recordset[0]) {
+        throw new AppError("Không tìm thấy chi nhánh gốc của đơn hàng để hoàn tồn kho.", 404);
+    }
+}
+
+async function restoreStock(transaction, branchId, bookId, quantity) {
+    await lockBooksForStockUpdate(transaction, [bookId]);
+    await lockBranchForStockRestore(transaction, branchId);
+
+    const inventoryResult = await new sql.Request(transaction)
+        .input("branch_id", sql.Int, branchId)
+        .input("book_id", sql.Int, bookId)
+        .query(`SELECT quantity FROM dbo.branch_inventory WITH (UPDLOCK, HOLDLOCK)
+                WHERE branch_id = @branch_id AND book_id = @book_id`);
+
+    if (inventoryResult.recordset[0]) {
+        await new sql.Request(transaction)
+            .input("branch_id", sql.Int, branchId)
+            .input("book_id", sql.Int, bookId)
+            .input("quantity", sql.Int, quantity)
+            .query(`UPDATE dbo.branch_inventory
+                    SET quantity = quantity + @quantity,
+                        updatedAt = SYSUTCDATETIME()
+                    WHERE branch_id = @branch_id AND book_id = @book_id`);
+    } else {
+        await new sql.Request(transaction)
+            .input("branch_id", sql.Int, branchId)
+            .input("book_id", sql.Int, bookId)
+            .input("quantity", sql.Int, quantity)
+            .query(`INSERT INTO dbo.branch_inventory (branch_id, book_id, quantity)
+                    VALUES (@branch_id, @book_id, @quantity)`);
+    }
+
+    await syncBookTotalQuantity(transaction, bookId);
 }
 
 async function getStockSummaryByBook(bookId) {
@@ -136,9 +217,9 @@ async function syncBookTotalQuantity(transaction, bookId) {
     return Number(result.recordset[0]?.quantity || 0);
 }
 
-async function syncBooksTotalQuantityForBranch(branchId) {
-    const pool = await connectDB();
-    await pool.request()
+async function syncBooksTotalQuantityForBranch(branchId, transaction = null) {
+    const executor = transaction || await connectDB();
+    await new sql.Request(executor)
         .input("branch_id", sql.Int, branchId)
         .query(`
             UPDATE b
@@ -160,19 +241,32 @@ async function syncBooksTotalQuantityForBranch(branchId) {
         `);
 }
 
-async function setDefaultBranchStockInTransaction(transaction, bookId, quantity, branchId = null) {
+async function lockBranchForStockUpdate(transaction, branchId = null) {
     let targetBranchId = branchId;
     if (!targetBranchId) {
         const defaultBranchResult = await new sql.Request(transaction).query(`
             SELECT TOP 1 id
-            FROM dbo.branches
+            FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
             WHERE is_default = 1 AND isDelete = 0
             ORDER BY id ASC
         `);
         targetBranchId = defaultBranchResult.recordset[0]?.id || null;
     }
-    if (!targetBranchId) {
-        return null;
+    if (!targetBranchId) return null;
+
+    const branch = await branchModel.findByIdForUpdate(targetBranchId, transaction);
+    if (!branch) {
+        throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
+    }
+    return Number(targetBranchId);
+}
+
+async function setDefaultBranchStockInTransaction(transaction, bookId, quantity, targetBranchId = null) {
+    if (!targetBranchId) return null;
+
+    const branch = await branchModel.findByIdForUpdate(targetBranchId, transaction);
+    if (!branch) {
+        throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
     }
 
     const updateResult = await new sql.Request(transaction)
@@ -205,6 +299,12 @@ async function setStock(branchId, bookId, quantity) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
     try {
+        await lockBooksForStockUpdate(transaction, [bookId]);
+        const branch = await branchModel.findByIdForUpdate(branchId, transaction);
+        if (!branch) {
+            throw new AppError("Không tìm thấy chi nhánh để cập nhật tồn kho.", 404);
+        }
+
         const updateResult = await new sql.Request(transaction)
             .input("branch_id", sql.Int, branchId)
             .input("book_id", sql.Int, bookId)
@@ -246,6 +346,13 @@ async function setStock(branchId, bookId, quantity) {
 }
 
 async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = null, initialQuantity = 0 } = {}) {
+    await new sql.Request(transaction).query(`
+        SELECT id
+        FROM dbo.branches WITH (UPDLOCK, HOLDLOCK)
+        WHERE isDelete = 0
+        ORDER BY id ASC
+    `);
+
     await new sql.Request(transaction)
         .input("book_id", sql.Int, bookId)
         .input("default_branch_id", sql.Int, defaultBranchId)
@@ -261,7 +368,7 @@ async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = n
                     THEN @initial_quantity
                     ELSE 0
                 END
-            FROM dbo.branches br
+            FROM dbo.branches AS br WITH (UPDLOCK, HOLDLOCK)
             WHERE br.isDelete = 0
               AND NOT EXISTS (
                   SELECT 1
@@ -274,11 +381,17 @@ async function seedBookAcrossBranches(transaction, bookId, { defaultBranchId = n
 module.exports = {
     getStockByBranch,
     getStockByBranchMap,
+    lockBooksForStockUpdate,
+    lockAllBooksForStockUpdate,
+    lockBranchForStockRestore,
+    deductStock,
+    restoreStock,
     getStockSummaryByBook,
     findInventoryByBranch,
     syncBookTotalQuantity,
     syncBooksTotalQuantityForBranch,
     setDefaultBranchStockInTransaction,
+    lockBranchForStockUpdate,
     setStock,
     seedBookAcrossBranches
 };

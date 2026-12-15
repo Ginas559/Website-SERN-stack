@@ -114,7 +114,7 @@ async function addItem(userId, { bookId, quantity = 1 }) {
     const targetQuantity = existing ? existing.quantity + validQuantity : validQuantity;
 
     if (targetQuantity > book.quantity) {
-        throw new AppError(`Số lượng sách yêu cầu vượt quá tồn kho (hiện còn ${book.quantity} cuốn).`, 400);
+        throw new AppError(`Số lượng sách yêu cầu vượt quá tồn kho đang hoạt động tại các chi nhánh (hiện còn ${book.quantity} cuốn).`, 400);
     }
 
     const unitPrice = calculateEffectiveUnitPrice(book);
@@ -149,7 +149,7 @@ async function updateItemQuantity(userId, bookId, quantity) {
     }
 
     if (validQuantity > book.quantity) {
-        throw new AppError(`Số lượng sách yêu cầu vượt quá tồn kho (hiện còn ${book.quantity} cuốn).`, 400);
+        throw new AppError(`Số lượng sách yêu cầu vượt quá tồn kho đang hoạt động tại các chi nhánh (hiện còn ${book.quantity} cuốn).`, 400);
     }
 
     const cart = await cartModel.getOrCreateCart(userId);
@@ -309,7 +309,7 @@ async function validateCart(userId) {
             itemValid = false;
         } else if (quantity > stockQuantity) {
             status = "EXCEED_STOCK";
-            message = `Số lượng yêu cầu (${quantity}) vượt quá tồn kho hiện tại (còn ${stockQuantity} cuốn).`;
+            message = `Số lượng yêu cầu (${quantity}) vượt quá tổng tồn kho đang hoạt động tại các chi nhánh (còn ${stockQuantity} cuốn).`;
             itemValid = false;
         }
 

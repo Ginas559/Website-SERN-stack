@@ -24,11 +24,13 @@ import AdminPromotionModal from './AdminPromotionModal'
 import AdminFlashSalePanel from './AdminFlashSalePanel'
 import AdminUserTable from './AdminUserTable'
 import AdminStaffAccountModal from './AdminStaffAccountModal'
+import AdminStaffAssignmentModal from './AdminStaffAssignmentModal'
 import AdminUserBlockModal from './AdminUserBlockModal'
 import AdminUserDetailModal from './AdminUserDetailModal'
 import AdminReviewTable from './AdminReviewTable'
 import AdminOverviewDashboard from './AdminOverviewDashboard'
 import AdminAuditLogTable from './AdminAuditLogTable'
+import AdminBranchManagement from './AdminBranchManagement'
 import {
   BarChartIcon,
   BookIcon,
@@ -42,6 +44,7 @@ import {
 import orderService from '../services/orderService'
 import discountService from '../services/discountService'
 import userService from '../services/userService'
+import branchService from '../services/branchService'
 import reviewService from '../services/reviewService'
 import './AdminDashboard.css'
 
@@ -76,6 +79,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [orderStatusFilter, setOrderStatusFilter] = useState('all')
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all')
   const [orderDeliveryTypeFilter, setOrderDeliveryTypeFilter] = useState('all')
+  const [orderBranchFilter, setOrderBranchFilter] = useState('all')
   const [orderSortBy, setOrderSortBy] = useState('createdAt')
   const [orderSortOrder, setOrderSortOrder] = useState('DESC')
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -102,6 +106,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userSearch, setUserSearch] = useState('')
   const [userStatusFilter, setUserStatusFilter] = useState('all')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
+  const [userBranchFilter, setUserBranchFilter] = useState('all')
+  const [adminBranches, setAdminBranches] = useState([])
+  const [adminBranchesLoading, setAdminBranchesLoading] = useState(true)
+  const [adminBranchesLoadError, setAdminBranchesLoadError] = useState('')
+  const [staffManageTarget, setStaffManageTarget] = useState(null)
   const [userVipFilter, setUserVipFilter] = useState('all')
   const [usersLoading, setUsersLoading] = useState(true)
   const [userRefreshTrigger, setUserRefreshTrigger] = useState(0)
@@ -110,6 +119,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   const [userDetailModalOpen, setUserDetailModalOpen] = useState(false)
   const [userDetailTarget, setUserDetailTarget] = useState(null)
   const [staffAccountModalOpen, setStaffAccountModalOpen] = useState(false)
+  const [staffAccountContext, setStaffAccountContext] = useState(null)
 
   const [adminReviews, setAdminReviews] = useState([])
   const [reviewTotal, setReviewTotal] = useState(0)
@@ -155,6 +165,42 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       clearTimeout(toastTimerRef.current)
     }
   }, [])
+
+  const loadAdminBranches = useCallback(async () => {
+    setAdminBranchesLoading(true)
+    setAdminBranchesLoadError('')
+    try {
+      const response = await branchService.getAdminBranches()
+      setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+      setAdminBranchesLoadError('')
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Không thể tải danh sách chi nhánh.'
+      setAdminBranchesLoadError(message)
+      showToast(message, 'error')
+    } finally {
+      setAdminBranchesLoading(false)
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    let isCurrent = true
+    branchService.getAdminBranches()
+      .then((response) => {
+        if (!isCurrent) return
+        setAdminBranches(Array.isArray(response?.data) ? response.data : [])
+        setAdminBranchesLoadError('')
+      })
+      .catch((error) => {
+        if (!isCurrent) return
+        const message = error.response?.data?.message || error.message || 'Không thể tải danh sách chi nhánh.'
+        setAdminBranchesLoadError(message)
+        showToast(message, 'error')
+      })
+      .finally(() => {
+        if (isCurrent) setAdminBranchesLoading(false)
+      })
+    return () => { isCurrent = false }
+  }, [showToast])
 
   const fetchBooksData = useCallback((customQuery = null) => {
     const query = customQuery || {
@@ -205,6 +251,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ...(orderStatusFilter !== 'all' ? { status: orderStatusFilter } : {}),
       ...(orderPaymentFilter !== 'all' ? { paymentMethod: orderPaymentFilter } : {}),
       ...(orderDeliveryTypeFilter !== 'all' ? { deliveryType: orderDeliveryTypeFilter } : {}),
+      ...(orderBranchFilter !== 'all' ? { branchId: orderBranchFilter } : {}),
       sortBy: orderSortBy,
       sortOrder: orderSortOrder,
     }
@@ -228,7 +275,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
+  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
 
   useEffect(() => {
     let isCurrent = true
@@ -272,7 +319,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       limit: 10,
       ...(userSearch.trim() ? { search: userSearch.trim() } : {}),
       ...(userStatusFilter !== 'all' ? { isDelete: userStatusFilter } : {}),
-      ...(userRoleFilter === 'admin' ? { role: 'Admin' } : userRoleFilter === 'customer' ? { role: 'Customer' } : userRoleFilter === 'shipper' ? { role: 'Shipper' } : {}),
+      ...(userRoleFilter === 'admin' ? { role: 'Admin' } : userRoleFilter === 'customer' ? { role: 'Customer' } : userRoleFilter === 'shipper' ? { role: 'Shipper' } : userRoleFilter === 'manager' ? { role: 'Manager' } : userRoleFilter === 'employee' ? { role: 'Employee' } : {}),
+      ...(userBranchFilter !== 'all' ? { branchId: userBranchFilter } : {}),
       ...(userVipFilter !== 'all' ? { isVip: userVipFilter } : {}),
     }
     const cacheKey = JSON.stringify({ ...queryParams, refreshTrigger: userRefreshTrigger })
@@ -295,7 +343,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userVipFilter, userRefreshTrigger, showToast])
+  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userBranchFilter, userVipFilter, userRefreshTrigger, showToast])
 
   useEffect(() => {
     let isCurrent = true
@@ -492,6 +540,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setOrderPage(1)
   }, [orderDeliveryTypeFilter, orderPage])
 
+  const handleOrderBranchChange = useCallback((val) => {
+    if (val === orderBranchFilter && orderPage === 1) return
+    setOrdersLoading(true)
+    setOrderBranchFilter(val)
+    setOrderPage(1)
+  }, [orderBranchFilter, orderPage])
+
   const handleOrderPageChange = useCallback((nextPage) => {
     if (nextPage === orderPage) return
     setOrdersLoading(true)
@@ -515,6 +570,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       orderStatusFilter !== 'all' ||
       orderPaymentFilter !== 'all' ||
       orderDeliveryTypeFilter !== 'all' ||
+      orderBranchFilter !== 'all' ||
       orderSortBy !== 'createdAt' ||
       orderSortOrder !== 'DESC' ||
       orderPage !== 1
@@ -524,10 +580,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setOrderStatusFilter('all')
     setOrderPaymentFilter('all')
     setOrderDeliveryTypeFilter('all')
+    setOrderBranchFilter('all')
     setOrderSortBy('createdAt')
     setOrderSortOrder('DESC')
     setOrderPage(1)
-  }, [orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderSortBy, orderSortOrder, orderPage])
+  }, [orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderPage])
 
   const handlePromoSearchChange = useCallback((val) => {
     if (val === promoSearch && promoPage === 1) return
@@ -609,6 +666,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setUserPage(1)
   }, [userRoleFilter, userPage])
 
+  const handleUserBranchChange = useCallback((val) => {
+    if (val === userBranchFilter && userPage === 1) return
+    setUsersLoading(true)
+    setUserBranchFilter(val)
+    setUserPage(1)
+  }, [userBranchFilter, userPage])
+
   const handleUserVipChange = useCallback((val) => {
     if (val === userVipFilter && userPage === 1) return
     setUsersLoading(true)
@@ -627,6 +691,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       userSearch !== '' ||
       userStatusFilter !== 'all' ||
       userRoleFilter !== 'all' ||
+      userBranchFilter !== 'all' ||
       userVipFilter !== 'all' ||
       userPage !== 1
     if (!hasChanges) return
@@ -634,13 +699,23 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setUserSearch('')
     setUserStatusFilter('all')
     setUserRoleFilter('all')
+    setUserBranchFilter('all')
     setUserVipFilter('all')
     setUserPage(1)
-  }, [userSearch, userStatusFilter, userRoleFilter, userVipFilter, userPage])
+  }, [userSearch, userStatusFilter, userRoleFilter, userBranchFilter, userVipFilter, userPage])
 
   const handleConfirmBlockUser = useCallback(async (userId, reason) => {
     await userService.blockUser(userId, { blockReason: reason })
     showToast('Đã khóa tài khoản người dùng thành công.')
+    setUsersLoading(true)
+    setUserRefreshTrigger((prev) => prev + 1)
+  }, [showToast])
+
+  const handleManageStaff = useCallback(async (action, user, payload) => {
+    if (action === 'transfer') await userService.transferStaffBranch(user.id, payload)
+    else await userService.changeStaffRole(user.id, payload)
+    showToast(action === 'transfer' ? 'Điều chuyển nhân viên thành công.' : 'Cập nhật vai trò nhân viên thành công.')
+    setStaffManageTarget(null)
     setUsersLoading(true)
     setUserRefreshTrigger((prev) => prev + 1)
   }, [showToast])
@@ -746,6 +821,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         return { title: 'Khuyến mãi', stats: [{ label: 'Mã khuyến mãi', value: promoTotal }] }
       case 'users':
         return { title: 'Người dùng', stats: [{ label: 'Người dùng', value: userTotal }] }
+      case 'branches':
+        return { title: 'Chi nhánh & tồn kho', stats: [{ label: 'Chi nhánh', value: adminBranches.length }] }
       case 'reviews':
         return { title: 'Đánh giá & bình luận', stats: [{ label: 'Đánh giá & bình luận', value: reviewTotal }] }
       case 'audit-logs':
@@ -753,7 +830,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       default:
         return { title: 'Tổng quan', stats: [] }
     }
-  }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, reviewTotal])
+  }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, adminBranches.length, reviewTotal])
 
   return (
     <div className="admin-container">
@@ -830,6 +907,15 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         </button>
         <button
           type="button"
+          className={`admin-nav-tab ${adminTab === 'branches' ? 'active' : ''}`}
+          title="Quản lý Chi nhánh và Tồn kho"
+          onClick={() => handleSelectAdminTab('branches')}
+        >
+          <PackageIcon size={16} />
+          <span>Chi nhánh &amp; tồn kho</span>
+        </button>
+        <button
+          type="button"
           className={`admin-nav-tab ${adminTab === 'reviews' ? 'active' : ''}`}
           title="Quản lý Đánh giá & Bình luận"
           onClick={() => handleSelectAdminTab('reviews')}
@@ -869,6 +955,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         <AdminOverviewDashboard
           onNavigateTab={handleSelectAdminTab}
           refreshKey={adminDataVersion}
+          branches={adminBranches}
         />
       ) : adminTab === 'audit-logs' ? (
         <AdminAuditLogTable />
@@ -927,6 +1014,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={orderStatusFilter}
           paymentMethodFilter={orderPaymentFilter}
           deliveryTypeFilter={orderDeliveryTypeFilter}
+          branchFilter={orderBranchFilter}
+          branches={adminBranches}
+          onBranchFilterChange={handleOrderBranchChange}
           sortBy={orderSortBy}
           sortOrder={orderSortOrder}
           onSearchChange={handleOrderSearchChange}
@@ -971,6 +1061,34 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             onToggleStatus={handleTogglePromotionStatus}
           />
         </>
+      ) : adminTab === 'branches' ? (
+        <AdminBranchManagement
+          branches={adminBranches}
+          loading={adminBranchesLoading}
+          loadError={adminBranchesLoadError}
+          onRetryLoad={loadAdminBranches}
+          onCreate={async (payload) => {
+            await branchService.createAdminBranch(payload)
+            await loadAdminBranches()
+            showToast('Tạo chi nhánh thành công. Chi nhánh mới chưa được kích hoạt.')
+          }}
+          onUpdate={async (branchId, payload) => {
+            await branchService.updateAdminBranch(branchId, payload)
+            await loadAdminBranches()
+            showToast(payload.isActive === undefined ? 'Cập nhật chi nhánh thành công.' : payload.isActive ? 'Đã gửi yêu cầu kích hoạt chi nhánh.' : 'Đã ngừng hoạt động chi nhánh.')
+          }}
+          onDelete={async (branchId) => {
+            await branchService.deleteAdminBranch(branchId)
+            await loadAdminBranches()
+            showToast('Xóa chi nhánh thành công.')
+          }}
+          onError={(message) => showToast(message, 'error')}
+          onNotice={(message) => showToast(message)}
+          onCreateManager={(branch) => {
+            setStaffAccountContext({ branchId: branch.id, branchName: branch.name })
+            setStaffAccountModalOpen(true)
+          }}
+        />
       ) : adminTab === 'users' ? (
         <AdminUserTable
           users={adminUsers}
@@ -982,13 +1100,19 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={userStatusFilter}
           roleFilter={userRoleFilter}
           vipFilter={userVipFilter}
+          branchFilter={userBranchFilter}
+          branches={adminBranches}
           onSearchChange={handleUserSearchChange}
           onStatusFilterChange={handleUserStatusChange}
           onRoleFilterChange={handleUserRoleChange}
           onVipFilterChange={handleUserVipChange}
+          onBranchFilterChange={handleUserBranchChange}
           onResetFilters={handleResetUserFilters}
           onPageChange={handleUserPageChange}
-          onOpenStaffCreate={() => setStaffAccountModalOpen(true)}
+          onOpenStaffCreate={() => {
+            setStaffAccountContext(null)
+            setStaffAccountModalOpen(true)
+          }}
           onViewDetail={(user) => {
             setUserDetailTarget(user)
             setUserDetailModalOpen(true)
@@ -997,6 +1121,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             setUserBlockTarget(user)
             setUserBlockModalOpen(true)
           }}
+          onManageStaff={(user) => setStaffManageTarget(user)}
           onRestoreUser={handleRestoreUser}
         />
       ) : (
@@ -1065,11 +1190,33 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         }}
       />
 
-      {adminTab === 'users' && staffAccountModalOpen && (
+      {(adminTab === 'users' || adminTab === 'branches') && staffAccountModalOpen && (
         <AdminStaffAccountModal
           isOpen
-          onClose={() => setStaffAccountModalOpen(false)}
-          onSubmit={handleCreateStaffAccount}
+          onClose={() => {
+            setStaffAccountModalOpen(false)
+            setStaffAccountContext(null)
+          }}
+          onSubmit={async (formData) => {
+            await handleCreateStaffAccount(formData)
+            if (staffAccountContext) await loadAdminBranches()
+          }}
+          initialRole={staffAccountContext ? 'Manager' : undefined}
+          initialBranchId={staffAccountContext?.branchId}
+          notice={staffAccountContext
+            ? `Chi nhánh “${staffAccountContext.branchName}” chưa có Manager đã xác minh OTP nên chưa kích hoạt được. Tạo tài khoản ở đây, sau đó nhân viên nhập OTP rồi quay lại mục Chi nhánh để kích hoạt.`
+            : undefined}
+        />
+      )}
+
+      {adminTab === 'users' && staffManageTarget && (
+        <AdminStaffAssignmentModal
+          key={staffManageTarget.id}
+          isOpen
+          user={staffManageTarget}
+          branches={adminBranches}
+          onClose={() => setStaffManageTarget(null)}
+          onSubmit={(action, payload) => handleManageStaff(action, staffManageTarget, payload)}
         />
       )}
     </div>
