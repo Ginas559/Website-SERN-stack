@@ -28,10 +28,11 @@ function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect
     }
 
     const price = Math.max(0, Number(item.price) || 0);
-    const discount = Math.max(0, Math.min(100, Number(item.discount) || 0));
-    const finalPrice = discount > 0
-        ? Math.round(price * (100 - discount) / 100)
-        : price;
+    const discount = Math.max(0, Math.min(100, Number(item.effectiveDiscount ?? item.discount) || 0));
+    const isFlashSale = Boolean(item.flashSaleActive);
+    const finalPrice = isFlashSale
+        ? Math.round(price * (100 - Number(item.flashSaleDiscount || discount)) / 100)
+        : (discount > 0 ? Math.round(price * (100 - discount) / 100) : price);
     const itemTotal = isOutOfStock ? 0 : finalPrice * localQuantity;
 
     const debouncedUpdate = useMemo(
@@ -119,7 +120,7 @@ function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect
                     {discount > 0 && (
                         <div className="cart-price-discount-wrap">
                             <span className="cart-price-original">{formatPrice(price)}</span>
-                            <span className="cart-discount-badge">-{discount}%</span>
+                            <span className="cart-discount-badge">{isFlashSale ? `Flash Sale · -${item.flashSaleDiscount ?? discount}%` : `-${discount}%`}</span>
                         </div>
                     )}
                 </div>

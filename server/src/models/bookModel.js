@@ -6,6 +6,18 @@ const MAX_INT32 = 2147483647;
 const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount, purchase_price";
 const publicBookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount";
 const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.isbn, INSERTED.publisher, INSERTED.publication_year, INSERTED.edition, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount, INSERTED.purchase_price";
+const effectivePriceSql = `CASE
+    WHEN sale.discount_percent IS NOT NULL THEN ROUND(b.price * (100.0 - sale.discount_percent) / 100.0, 0)
+    ELSE ROUND(b.price * (100.0 - b.discount) / 100.0, 0)
+END`;
+const activeSaleApplySql = `OUTER APPLY (
+    SELECT TOP 1 fs.discount_percent
+    FROM dbo.flash_sale_books fsb
+    INNER JOIN dbo.flash_sales fs ON fs.id = fsb.flash_sale_id
+    WHERE fsb.book_id = b.id AND fs.is_deleted = 0
+      AND fs.starts_at <= SYSUTCDATETIME() AND SYSUTCDATETIME() < fs.ends_at
+    ORDER BY fs.starts_at DESC, fs.id DESC
+) sale`;
 
 async function syncBookCategories(transaction, bookId, categoryIds) {
     if (!Array.isArray(categoryIds)) {
@@ -117,6 +129,33 @@ async function create({
     }
 }
 
+async function attachActiveFlashSales(books) {
+    if (!books.length) return books;
+    const pool = await connectDB();
+    const ids = books.map((book) => Number(book.id)).filter(Number.isInteger);
+    const request = pool.request();
+    const parameters = ids.map((id, index) => {
+        request.input(`flashBookId${index}`, sql.Int, id);
+        return `@flashBookId${index}`;
+    });
+    const result = await request.query(`
+        SELECT fsb.book_id, fs.id AS flash_sale_id, fs.name AS flash_sale_name,
+               fs.discount_percent AS flash_sale_discount,
+               CONVERT(VARCHAR(33), fs.starts_at, 126) + 'Z' AS flash_sale_starts_at,
+               CONVERT(VARCHAR(33), fs.ends_at, 126) + 'Z' AS flash_sale_ends_at,
+               fs.is_deleted AS flash_sale_is_deleted
+        FROM dbo.flash_sale_books fsb
+        INNER JOIN dbo.flash_sales fs ON fs.id = fsb.flash_sale_id
+        WHERE fsb.book_id IN (${parameters.join(", ")})
+          AND fs.is_deleted = 0
+          AND SYSUTCDATETIME() < fs.ends_at
+        ORDER BY CASE WHEN fs.starts_at <= SYSUTCDATETIME() THEN 0 ELSE 1 END,
+                 fs.starts_at DESC, fs.id DESC
+    `);
+    const salesByBookId = new Map(result.recordset.map((sale) => [Number(sale.book_id), sale]));
+    return books.map((book) => ({ ...book, ...(salesByBookId.get(Number(book.id)) || {}) }));
+}
+
 async function findByIdWithColumns(id, columns, { includeDeleted = false } = {}) {
     const pool = await connectDB();
     const condition = includeDeleted ? "WHERE id = @id" : "WHERE id = @id AND isDelete = 0";
@@ -126,6 +165,7 @@ async function findByIdWithColumns(id, columns, { includeDeleted = false } = {})
 
     const book = result.recordset[0];
     if (!book) return null;
+    const [bookWithSale] = await attachActiveFlashSales([book]);
 
     const catResult = await pool.request()
         .input("book_id", sql.Int, id)
@@ -133,8 +173,8 @@ async function findByIdWithColumns(id, columns, { includeDeleted = false } = {})
                 FROM dbo.categories c 
                 INNER JOIN dbo.book_categories bc ON c.id = bc.category_id 
                 WHERE bc.book_id = @book_id AND c.isDelete = 0`);
-    book.categories = catResult.recordset;
-    return book;
+    bookWithSale.categories = catResult.recordset;
+    return bookWithSale;
 }
 
 async function findById(id, options = {}) {
@@ -179,30 +219,30 @@ async function findAllWithColumns(columns, {
 
     if (minPrice !== null && minPrice !== undefined) {
         request.input("minPrice", sql.Int, Number(minPrice));
-        conditions.push("b.price >= @minPrice");
+        conditions.push(`${effectivePriceSql} >= @minPrice`);
     }
 
     if (maxPrice !== null && maxPrice !== undefined) {
         request.input("maxPrice", sql.Int, Number(maxPrice));
-        conditions.push("b.price <= @maxPrice");
+        conditions.push(`${effectivePriceSql} <= @maxPrice`);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     let orderBy = "b.id DESC";
     if (sort === "price_asc") {
-        orderBy = "b.price ASC, b.id DESC";
+        orderBy = `${effectivePriceSql} ASC, b.id DESC`;
     } else if (sort === "price_desc") {
-        orderBy = "b.price DESC, b.id DESC";
+        orderBy = `${effectivePriceSql} DESC, b.id DESC`;
     } else if (sort === "discount") {
-        orderBy = "b.discount DESC, b.id DESC";
+        orderBy = `CASE WHEN sale.discount_percent IS NOT NULL THEN sale.discount_percent ELSE b.discount END DESC, b.id DESC`;
     } else if (sort === "oldest") {
         orderBy = "b.publication_date ASC, b.id ASC";
     } else if (sort === "newest") {
         orderBy = "b.publication_date DESC, b.id DESC";
     }
 
-    const countQuery = `SELECT COUNT(DISTINCT b.id) AS total FROM dbo.books b ${whereClause}`;
+    const countQuery = `SELECT COUNT(DISTINCT b.id) AS total FROM dbo.books b ${activeSaleApplySql} ${whereClause}`;
     const countResult = await request.query(countQuery);
     const total = countResult.recordset[0]?.total || 0;
 
@@ -212,13 +252,14 @@ async function findAllWithColumns(columns, {
     request.input("limit", sql.Int, limit);
 
     const dataQuery = `SELECT ${columns.split(", ").map((col) => `b.${col}`).join(", ")}
-                       FROM dbo.books b 
-                       ${whereClause} 
-                       ORDER BY ${orderBy} 
+                       FROM dbo.books b
+                       ${activeSaleApplySql}
+                       ${whereClause}
+                       ORDER BY ${orderBy}
                        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`;
 
     const dataResult = await request.query(dataQuery);
-    const books = dataResult.recordset;
+    const books = await attachActiveFlashSales(dataResult.recordset);
 
     if (books.length > 0) {
         const bookIds = books.map((b) => b.id);
@@ -245,9 +286,12 @@ async function findAllWithColumns(columns, {
         }
     }
 
-    const priceRangeCondition = includeDeleted ? "" : "WHERE isDelete = 0";
     const priceRangeResult = await pool.request().query(
-        `SELECT ISNULL(MIN(price), 0) AS minPrice, ISNULL(MAX(price), 0) AS maxPrice FROM dbo.books ${priceRangeCondition}`
+        `SELECT ISNULL(MIN(${effectivePriceSql}), 0) AS minPrice,
+                ISNULL(MAX(${effectivePriceSql}), 0) AS maxPrice
+         FROM dbo.books b
+         ${activeSaleApplySql}
+         ${includeDeleted ? "" : "WHERE b.isDelete = 0"}`
     );
     const rawMaxPrice = Number(priceRangeResult.recordset[0]?.maxPrice) || 0;
     const roundedMaxPrice = rawMaxPrice > 0

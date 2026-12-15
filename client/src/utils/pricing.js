@@ -129,7 +129,9 @@ export function calculateSelectedItemsTotals(items = []) {
   let subtotal = 0
 
   items.forEach((item) => {
-    const unitPrice = calculateDiscountedUnitPrice(item.price, item.discount)
+    const unitPrice = Number.isFinite(Number(item.unitPrice))
+      ? Number(item.unitPrice)
+      : calculateDiscountedUnitPrice(item.price, item.effectiveDiscount ?? item.discount)
     const qty = Math.max(1, Number(item.quantity) || 1)
     selectedCount += qty
     subtotal += unitPrice * qty

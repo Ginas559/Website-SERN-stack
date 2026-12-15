@@ -8,6 +8,7 @@ import {
     validateCart
 } from '../store/slices/cartSlice';
 import CartTable from './CartTable';
+import bookService from '../services/bookService';
 import CartSummary from './CartSummary';
 import EmptyCart from './EmptyCart';
 import { MaterialCommunityIcon } from './common/Icons';
@@ -88,10 +89,97 @@ function CartPage({
         }
         return localGuestItems;
     }, [isAuthenticated, reduxCart.items, localGuestItems]);
+    const [guestPricing, setGuestPricing] = useState({})
+    const guestBookIdsKey = !isAuthenticated ? items.map((item) => item.bookId || item.id).sort().join(',') : ''
+    const guestItemsRef = useRef(items)
+    useEffect(() => {
+        guestItemsRef.current = items
+    }, [items])
+
+    const refreshGuestPricing = useCallback(async () => {
+        if (isAuthenticated || guestItemsRef.current.length === 0 || document.visibilityState !== 'visible') return
+        const sourceItems = guestItemsRef.current
+        const results = await Promise.all(sourceItems.map(async (item) => {
+            try {
+                return await bookService.getById(item.bookId || item.id)
+            } catch {
+                return null
+            }
+        }))
+        const nextPricing = Object.fromEntries(results.filter(Boolean).map((book) => [book.id, book]))
+        setGuestPricing((current) => ({ ...current, ...nextPricing }))
+        const refreshed = guestItemsRef.current.map((item) => {
+            const book = nextPricing[item.bookId || item.id]
+            if (!book) return item
+            return {
+                ...item,
+                price: book.price,
+                discount: book.discount,
+                effectiveDiscount: book.effectiveDiscount,
+                flashSaleDiscount: book.flash_sale_discount,
+                flashSaleActive: book.flashSaleActive,
+                unitPrice: book.effectivePrice,
+                flashSaleEndsAt: book.flash_sale_ends_at,
+                stock: Number(book.quantity) || item.stock,
+                stockQuantity: Number(book.quantity) || item.stockQuantity,
+            }
+        })
+        guestItemsRef.current = refreshed
+        setLocalGuestItems(refreshed)
+        try {
+            localStorage.setItem('guestCart', JSON.stringify(refreshed))
+        } catch {
+            return
+        }
+    }, [isAuthenticated])
+
+    useEffect(() => {
+        if (isAuthenticated || items.length === 0) return undefined
+        const initial = setTimeout(refreshGuestPricing, 0)
+        const interval = window.setInterval(refreshGuestPricing, 15000)
+        document.addEventListener('visibilitychange', refreshGuestPricing)
+        return () => {
+            clearTimeout(initial)
+            window.clearInterval(interval)
+            document.removeEventListener('visibilitychange', refreshGuestPricing)
+        }
+    }, [isAuthenticated, guestBookIdsKey, refreshGuestPricing, items.length])
+
+    const displayedItems = useMemo(() => isAuthenticated ? items : items.map((item) => {
+        const book = guestPricing[item.bookId || item.id]
+        if (!book) return item
+        return {
+            ...item,
+            price: book.price,
+            discount: book.discount,
+            effectiveDiscount: book.effectiveDiscount,
+            flashSaleDiscount: book.flash_sale_discount,
+            flashSaleActive: book.flashSaleActive,
+            unitPrice: book.effectivePrice,
+            flashSaleEndsAt: book.flash_sale_ends_at,
+            stock: Number(book.quantity) || item.stock,
+            stockQuantity: Number(book.quantity) || item.stockQuantity,
+        }
+    }), [isAuthenticated, items, guestPricing])
 
     useEffect(() => {
         if (isAuthenticated && reduxCart.fetchStatus === 'idle') {
             dispatch(fetchCart());
+        }
+    }, [isAuthenticated, reduxCart.fetchStatus, dispatch]);
+
+    useEffect(() => {
+        if (!isAuthenticated) return undefined
+        const refreshAuthenticatedCart = () => {
+            if (document.visibilityState === 'visible' && reduxCart.fetchStatus !== 'loading') {
+                dispatch(fetchCart())
+            }
+        }
+        const interval = window.setInterval(refreshAuthenticatedCart, 15000)
+        document.addEventListener('visibilitychange', refreshAuthenticatedCart)
+        return () => {
+            window.clearInterval(interval)
+            document.removeEventListener('visibilitychange', refreshAuthenticatedCart)
         }
     }, [isAuthenticated, reduxCart.fetchStatus, dispatch]);
 
@@ -282,13 +370,40 @@ function CartPage({
     };
 
     const selectedItems = useMemo(() => {
-        return items.filter((item) => {
+        return displayedItems.filter((item) => {
             const id = item.bookId || item.id;
             return item.stock > 0 && selectedItemIds.includes(id);
         });
-    }, [items, selectedItemIds]);
+    }, [displayedItems, selectedItemIds]);
 
     const shippingRule = useShippingRule();
+
+    const handleCheckoutAction = async () => {
+        if (selectedItems.length === 0) {
+            triggerToast('Vui lòng tích chọn ít nhất 1 cuốn sách còn hàng để đặt hàng.', 'warning');
+            return;
+        }
+        if (!isAuthenticated) {
+            triggerToast('Vui lòng đăng nhập để tiến hành đặt hàng.', 'warning');
+            return;
+        }
+        try {
+            const result = await dispatch(validateCart()).unwrap();
+            if (result && (result.isValid === false || (result.summary && result.summary.hasErrors))) {
+                await dispatch(fetchCart());
+                triggerToast(result.message || 'Giá hoặc tồn kho đã thay đổi. Giỏ hàng đã được cập nhật, vui lòng kiểm tra lại.', 'warning');
+                return;
+            }
+            const refreshedCart = await dispatch(fetchCart()).unwrap();
+            const refreshedItems = cleanCartData(refreshedCart?.items || [])
+                .filter((item) => item.stock > 0 && selectedItemIds.includes(item.bookId || item.id));
+            const refreshedTotals = calculateSelectedItemsTotals(refreshedItems);
+            const refreshedShippingFee = calculateShippingFee(refreshedTotals.subtotal, shippingRule);
+            if (onCheckout) onCheckout(refreshedItems, refreshedTotals.subtotal + refreshedShippingFee);
+        } catch (error) {
+            triggerToast(error || 'Không thể xác thực giỏ hàng.', 'warning');
+        }
+    };
 
     const { selectedCount, subtotal } = useMemo(
         () => calculateSelectedItemsTotals(selectedItems),
@@ -298,35 +413,6 @@ function CartPage({
     const shippingFee = calculateShippingFee(subtotal, shippingRule);
     const total = subtotal + shippingFee;
 
-    const handleCheckoutAction = () => {
-        if (selectedItems.length === 0) {
-            triggerToast('Vui lòng tích chọn ít nhất 1 cuốn sách còn hàng để đặt hàng.', 'warning');
-            return;
-        }
-
-        if (!isAuthenticated) {
-            triggerToast('Vui lòng đăng nhập để tiến hành đặt hàng.', 'warning');
-            return;
-        }
-
-        dispatch(validateCart())
-            .unwrap()
-            .then((res) => {
-                if (res && (res.isValid === false || (res.summary && res.summary.hasErrors))) {
-                    dispatch(fetchCart());
-                    triggerToast(res.message || 'Một số sản phẩm trong giỏ có thay đổi tồn kho, vui lòng kiểm tra lại.', 'warning');
-                    return;
-                }
-                if (onCheckout) {
-                    onCheckout(selectedItems, total);
-                } else {
-                    triggerToast('Đã xác nhận tồn kho hợp lệ! Đang chuyển hướng đặt hàng...', 'success');
-                }
-            })
-            .catch((err) => {
-                triggerToast(err || 'Không thể xác thực tồn kho giỏ hàng.', 'warning');
-            });
-    };
 
     return (
         <div className="cart-page-wrapper">
@@ -361,7 +447,7 @@ function CartPage({
                     <div className="cart-content-layout">
                         <div className="cart-main-column">
                             <CartTable
-                                items={items}
+                                items={displayedItems}
                                 selectedItemIds={selectedItemIds}
                                 onToggleSelectAll={handleToggleSelectAll}
                                 onToggleSelect={handleToggleSelect}

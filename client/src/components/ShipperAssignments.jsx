@@ -93,7 +93,12 @@ function writeAssignmentsCache(cacheKey, value) {
 
 function formatDate(value) {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(value))
 }
 
 function formatCurrency(value) {

@@ -1,8 +1,8 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
-const orderItemColumns = "order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, createdAt, updatedAt";
-const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.book_title, INSERTED.book_author, INSERTED.book_isbn, INSERTED.book_publisher, INSERTED.book_publication_year, INSERTED.book_edition, INSERTED.book_image, INSERTED.book_unit_price, INSERTED.createdAt, INSERTED.updatedAt";
+const orderItemColumns = "order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, book_original_unit_price, book_applied_discount_percent, book_promotion_type, createdAt, updatedAt";
+const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.book_title, INSERTED.book_author, INSERTED.book_isbn, INSERTED.book_publisher, INSERTED.book_publication_year, INSERTED.book_edition, INSERTED.book_image, INSERTED.book_unit_price, INSERTED.book_original_unit_price, INSERTED.book_applied_discount_percent, INSERTED.book_promotion_type, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderItemWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -27,6 +27,9 @@ async function create({
     bookEdition = null,
     bookImage = null,
     bookUnitPrice = null,
+    bookOriginalUnitPrice = null,
+    bookAppliedDiscountPercent = 0,
+    bookPromotionType = "NONE",
 }, transaction = null) {
     const pool = await connectDB();
     const executor = transaction || pool;
@@ -52,9 +55,12 @@ async function create({
                     ? Math.round((Number(total) || 0) / Math.max(1, Number(quantity) || 1))
                     : Number(bookUnitPrice)
             )
-            .query(`INSERT INTO dbo.order_details (order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, createdAt, updatedAt)
+            .input("book_original_unit_price", sql.Int, Math.max(0, Number(bookOriginalUnitPrice) || 0))
+            .input("book_applied_discount_percent", sql.TinyInt, Math.max(0, Math.min(100, Number(bookAppliedDiscountPercent) || 0)))
+            .input("book_promotion_type", sql.VarChar(20), bookPromotionType)
+            .query(`INSERT INTO dbo.order_details (order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, book_original_unit_price, book_applied_discount_percent, book_promotion_type, createdAt, updatedAt)
                     OUTPUT ${insertedOrderItemColumns}
-                    VALUES (@order_id, @book_id, @quantity, @total, @book_title, @book_author, @book_isbn, @book_publisher, @book_publication_year, @book_edition, @book_image, @book_unit_price, GETDATE(), GETDATE())`);
+                    VALUES (@order_id, @book_id, @quantity, @total, @book_title, @book_author, @book_isbn, @book_publisher, @book_publication_year, @book_edition, @book_image, @book_unit_price, @book_original_unit_price, @book_applied_discount_percent, @book_promotion_type, GETDATE(), GETDATE())`);
         return result.recordset[0];
     } catch (error) {
         handleOrderItemWriteError(error);
@@ -79,6 +85,9 @@ async function createMany(orderId, items = [], transaction = null) {
             bookEdition: item.bookEdition ?? item.edition ?? item.book_edition ?? null,
             bookImage: item.bookImage ?? item.image ?? item.book_image ?? null,
             bookUnitPrice: item.bookUnitPrice ?? item.unitPrice ?? item.book_unit_price ?? null,
+            bookOriginalUnitPrice: item.bookOriginalUnitPrice ?? item.originalUnitPrice ?? item.book_original_unit_price ?? item.bookUnitPrice ?? item.unitPrice ?? null,
+            bookAppliedDiscountPercent: item.bookAppliedDiscountPercent ?? item.appliedDiscount ?? item.book_applied_discount_percent ?? 0,
+            bookPromotionType: item.bookPromotionType ?? item.appliedPromotionType ?? item.book_promotion_type ?? "NONE",
         };
 
         if (consolidatedMap.has(bookId)) {
@@ -115,11 +124,17 @@ async function findByOrderId(orderId) {
                     od.book_edition,
                     od.book_image,
                     od.book_unit_price,
+                    od.book_original_unit_price,
+                    od.book_applied_discount_percent,
+                    od.book_promotion_type,
                     od.createdAt,
                     od.updatedAt,
                     COALESCE(od.book_title, b.title) AS title,
                     COALESCE(od.book_author, b.author) AS author,
                     COALESCE(od.book_unit_price, b.price) AS price,
+                    COALESCE(od.book_original_unit_price, b.price) AS original_unit_price,
+                    COALESCE(od.book_applied_discount_percent, 0) AS applied_discount_percent,
+                    COALESCE(od.book_promotion_type, 'UNKNOWN') AS promotion_type,
                     COALESCE(od.book_image, b.image) AS image,
                     b.discount AS book_discount,
                     b.quantity AS stock_quantity,
@@ -174,11 +189,17 @@ async function findByOrderIds(orderIds = []) {
                                         od.book_edition,
                                         od.book_image,
                                         od.book_unit_price,
+                                        od.book_original_unit_price,
+                                        od.book_applied_discount_percent,
+                                        od.book_promotion_type,
                                         od.createdAt,
                                         od.updatedAt,
                                         COALESCE(od.book_title, b.title) AS title,
                                         COALESCE(od.book_author, b.author) AS author,
                                         COALESCE(od.book_unit_price, b.price) AS price,
+                                        COALESCE(od.book_original_unit_price, b.price) AS original_unit_price,
+                                        COALESCE(od.book_applied_discount_percent, 0) AS applied_discount_percent,
+                                        COALESCE(od.book_promotion_type, 'UNKNOWN') AS promotion_type,
                                         COALESCE(od.book_image, b.image) AS image,
                                         b.discount AS book_discount,
                     b.quantity AS stock_quantity,

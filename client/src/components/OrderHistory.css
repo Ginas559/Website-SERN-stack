@@ -320,6 +320,27 @@
   color: #64748b;
 }
 
+.order-item-original-price {
+  color: #8492a3;
+  font-size: 0.76rem;
+  text-decoration: line-through;
+}
+
+.order-item-flash-sale-badge {
+  padding: 2px 7px;
+  border: 1px solid #f3c18a;
+  border-radius: 5px;
+  background: #fff3e5;
+  color: #a34a12;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.order-item-promotion-unknown {
+  color: #7a8793;
+  font-size: 0.7rem;
+}
+
 .order-item-actions-row {
   display: flex;
   align-items: center;

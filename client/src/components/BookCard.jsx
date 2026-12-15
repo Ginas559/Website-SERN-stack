@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addToWishlist, removeFromWishlist } from '../store/slices/wishlistSlice';
 import { BookIcon, HeartIcon } from './common/Icons';
@@ -13,6 +13,17 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
         : null;
 
     const [imgError, setImgError] = useState(false);
+    const [currentTime, setCurrentTime] = useState(0);
+
+    useEffect(() => {
+        const initialTimer = setTimeout(() => setCurrentTime(Date.now()), 0);
+        if (!book.flash_sale_ends_at) return () => clearTimeout(initialTimer);
+        const timer = setInterval(() => setCurrentTime(Date.now()), 1000);
+        return () => {
+            clearTimeout(initialTimer);
+            clearInterval(timer);
+        };
+    }, [book.flash_sale_ends_at]);
     const [optimisticState, setOptimisticState] = useState(null);
     const [localFavorite, setLocalFavorite] = useState(() => {
         try {
@@ -31,9 +42,13 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
 
     const discount = Math.max(0, Math.min(100, Number(book.discount) || 0));
     const originalPrice = Math.max(0, Number(book.price) || 0);
-    const finalPrice = discount > 0 
-        ? Math.round(originalPrice * (100 - discount) / 100) 
-        : originalPrice;
+    const saleStartsAt = book.flash_sale_starts_at ? new Date(book.flash_sale_starts_at).getTime() : Infinity;
+    const saleEndsAt = book.flash_sale_ends_at ? new Date(book.flash_sale_ends_at).getTime() : -Infinity;
+    const flashSaleActive = Boolean(book.flashSaleActive) && currentTime >= saleStartsAt && currentTime < saleEndsAt;
+    const effectiveDiscount = flashSaleActive
+        ? Number(book.flash_sale_discount) || 0
+        : Math.max(0, Math.min(100, Number(book.discount) || 0));
+    const finalPrice = Math.round(originalPrice * (100 - effectiveDiscount) / 100);
 
     const formatPrice = (val) => Number(val).toLocaleString('vi-VN') + ' đ';
 
@@ -106,8 +121,10 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
                         <BookIcon size={36} />
                     </div>
 
-                    {discount > 0 && (
-                        <span className="discount-badge">-{discount}%</span>
+                    {(flashSaleActive || effectiveDiscount > 0) && (
+                        <span className="discount-badge">
+                            {flashSaleActive ? `Flash Sale -${effectiveDiscount}%` : `-${effectiveDiscount}%`}
+                        </span>
                     )}
 
                     <button 
@@ -132,7 +149,7 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
             <div>
                 <div className="book-card-price-row">
                     <span className="book-card-price">{formatPrice(finalPrice)}</span>
-                    {discount > 0 && (
+                    {effectiveDiscount > 0 && (
                         <span className="book-card-old-price">{formatPrice(originalPrice)}</span>
                     )}
                 </div>

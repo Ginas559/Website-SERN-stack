@@ -2,19 +2,13 @@ import { MaterialCommunityIcon } from './common/Icons'
 
 function formatDate(dateStr) {
   if (!dateStr) return '—'
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/)
-    if (match) {
-      const [, year, month, day, hours, minutes] = match
-      return `${hours}:${minutes} ${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return String(dateStr)
+  return new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(date)
 }
 
 function AdminUserDetailModal({ isOpen, user = null, onClose }) {

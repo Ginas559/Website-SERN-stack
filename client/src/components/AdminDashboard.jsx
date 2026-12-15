@@ -21,6 +21,7 @@ import AdminOrderTable from './AdminOrderTable'
 import AdminPromotionTable from './AdminPromotionTable'
 import AdminShippingPolicyCard from './AdminShippingPolicyCard'
 import AdminPromotionModal from './AdminPromotionModal'
+import AdminFlashSalePanel from './AdminFlashSalePanel'
 import AdminUserTable from './AdminUserTable'
 import AdminStaffAccountModal from './AdminStaffAccountModal'
 import AdminStaffAssignmentModal from './AdminStaffAssignmentModal'
@@ -1034,6 +1035,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ) : adminTab === 'promotions' ? (
         <>
           <AdminShippingPolicyCard onShowToast={showToast} />
+          <AdminFlashSalePanel onShowToast={showToast} />
           <AdminPromotionTable
           promotions={adminPromotions}
           total={promoTotal}

@@ -614,7 +614,16 @@ function OrderHistoryPage({
                             <div className="order-item-meta-row">
                               <span className="order-item-qty">Số lượng: <strong>x{it.quantity}</strong></span>
                               <span className="order-item-dot">•</span>
+                              {it.promotion_type === 'FLASH_SALE' && (
+                                <span className="order-item-flash-sale-badge">Flash Sale −{it.applied_discount_percent}%</span>
+                              )}
                               <span className="order-item-unit-price">Đơn giá: {formatCurrency(unitPrice)}</span>
+                              {Number(it.applied_discount_percent) > 0 && Number(it.original_unit_price) > Number(it.price) && (
+                                <span className="order-item-original-price">Giá gốc: {formatCurrency(it.original_unit_price)}</span>
+                              )}
+                              {it.promotion_type === 'UNKNOWN' && (
+                                <span className="order-item-promotion-unknown">Không lưu thông tin khuyến mãi tại thời điểm đặt</span>
+                              )}
                               {(() => {
                                 const stock = Number(it.stock_quantity ?? it.stock)
                                 const isDeleted = Boolean(it.book_is_deleted || it.isDelete)

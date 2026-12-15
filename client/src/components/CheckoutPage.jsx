@@ -753,7 +753,8 @@ function CheckoutPage({
             items: items.map((it) => ({
                 bookId: it.bookId || it.book_id || it.id,
                 quantity: it.quantity,
-                price: it.price
+                price: it.price,
+                expectedUnitPrice: it.unitPrice ?? Math.round((Number(it.price) || 0) * (100 - (Number(it.effectiveDiscount ?? it.discount) || 0)) / 100),
             }))
         };
 
@@ -792,7 +793,9 @@ function CheckoutPage({
                 ghnCode: created.ghnCode || created.ghn_code || null
             });
         } catch (err) {
-            if (err.response?.data?.code === 'BRANCH_NOT_AVAILABLE') {
+            if (err.status === 409 && err.response?.data?.code === 'CART_PRICE_CHANGED') {
+                triggerToast(err.message || 'Giá sản phẩm đã thay đổi. Đơn chưa được tạo; vui lòng quay lại giỏ hàng để xác nhận giá mới.', 'warning');
+            } else if (err.response?.data?.code === 'BRANCH_NOT_AVAILABLE') {
                 triggerToast(err.message || 'Chi nhánh đã ngừng hoạt động. Vui lòng chọn lại chi nhánh.', 'warning');
             } else if (err.status === 409) {
                 setShippingDetail(null);
@@ -923,17 +926,17 @@ function CheckoutPage({
                                         </div>
                                     )}
 
-                                <div className="checkout-note-group">
-                                    <label className="checkout-label">Ghi chú cho shipper (Tùy chọn)</label>
-                                    <textarea
-                                        name="note"
-                                        maxLength={500}
-                                        className="checkout-textarea"
-                                        placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
-                                        value={form.note}
-                                        onChange={handleChangeForm}
-                                        rows={2}
-                                    />
+                                    <div className="checkout-note-group">
+                                        <label className="checkout-label">Ghi chú cho shipper (Tùy chọn)</label>
+                                        <textarea
+                                            name="note"
+                                            maxLength={500}
+                                            className="checkout-textarea"
+                                            placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
+                                            value={form.note}
+                                            onChange={handleChangeForm}
+                                            rows={2}
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -1049,7 +1052,12 @@ function CheckoutPage({
 
                             <div className="checkout-items-list">
                                 {items.map((item, idx) => {
-                                    const unitPrice = calculateDiscountedUnitPrice(item.price, item.discount);
+                                    const unitPrice = Number.isFinite(Number(item.unitPrice))
+                                        ? Number(item.unitPrice)
+                                        : calculateDiscountedUnitPrice(item.price, item.effectiveDiscount ?? item.discount);
+                                    const isFlashSale = Boolean(item.flashSaleActive);
+                                    const flashSaleDiscount = Number(item.flashSaleDiscount ?? item.effectiveDiscount ?? item.discount) || 0;
+                                    const hasDiscount = isFlashSale || flashSaleDiscount > 0;
                                     const qty = Number(item.quantity || 1);
                                     const itemTotal = unitPrice * qty;
                                     return (
@@ -1062,7 +1070,11 @@ function CheckoutPage({
                                             <div className="checkout-item-info">
                                                 <h4 className="checkout-item-title">{item.title}</h4>
                                                 <div className="checkout-item-meta">
-                                                    {formatCurrency(unitPrice)} × {qty}
+                                                    {isFlashSale && <span className="checkout-flash-sale-badge">Flash Sale −{flashSaleDiscount}%</span>}
+                                                    <span className={hasDiscount ? 'checkout-item-current-price sale' : 'checkout-item-current-price'}>
+                                                        {formatCurrency(unitPrice)} × {qty}
+                                                    </span>
+                                                    {hasDiscount && <span className="checkout-item-original-price">Giá gốc {formatCurrency(item.price)}</span>}
                                                 </div>
                                             </div>
                                             <div className="checkout-item-price">

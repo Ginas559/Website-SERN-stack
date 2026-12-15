@@ -15,6 +15,7 @@ const shipperRoutes = require("./routes/shipperRoutes");
 const clientCategoryRoutes = require("./routes/clientCategoryRoutes");
 const discountRoutes = require("./routes/discountRoutes");
 const adminDiscountRoutes = require("./routes/adminDiscountRoutes");
+const flashSaleRoutes = require("./routes/flashSaleRoutes");
 const adminStorePolicyRoutes = require("./routes/adminStorePolicyRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
@@ -45,6 +46,7 @@ app.use("/api/books", clientBookRoutes);
 app.use("/api/categories", clientCategoryRoutes);
 
 app.use("/api/admin/discounts", adminDiscountRoutes);
+app.use("/api/admin/flash-sales", flashSaleRoutes);
 app.use("/api/discounts", discountRoutes);
 app.use("/api/admin/store-policies", adminStorePolicyRoutes);
 app.use("/api/admin/users", adminUserRoutes);

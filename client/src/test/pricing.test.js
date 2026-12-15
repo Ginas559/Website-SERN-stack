@@ -25,6 +25,15 @@ describe('Client Unit: pricing utils', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
+  it('uses the server-provided effective unit price in cart and checkout summaries', async () => {
+    const { calculateSelectedItemsTotals } = await import('../utils/pricing')
+    const result = calculateSelectedItemsTotals([
+      { price: 86000, discount: 0, effectiveDiscount: 22, unitPrice: 67080, quantity: 1 },
+      { price: 68000, discount: 10, effectiveDiscount: 10, unitPrice: 61200, quantity: 2 },
+    ])
+    expect(result).toEqual({ selectedCount: 3, subtotal: 189480 })
+  })
+
   it('TC-FE-UNIT-02: loadShippingRule fallback ve DEFAULT_SHIPPING_RULE khi API loi hoac du lieu am', async () => {
     vi.spyOn(orderService, 'getShippingRule').mockRejectedValue(new Error('Network error'))
     const ruleOnError = await loadShippingRule()

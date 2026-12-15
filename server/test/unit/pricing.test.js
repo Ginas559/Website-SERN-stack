@@ -7,6 +7,9 @@ setupTestEnv();
 const {
     SHIPPING_RULE,
     calculateDiscountedUnitPrice,
+    calculateEffectiveUnitPrice,
+    getEffectiveDiscount,
+    applyEffectivePricing,
     calculateShippingFee,
     calculateSelectedItemsTotals,
     isShippingPromotion
@@ -25,6 +28,23 @@ describe("Unit: pricing utils", () => {
         assert.equal(calculateDiscountedUnitPrice(100000, 100), 0);
         assert.equal(calculateDiscountedUnitPrice(-5000, 20), 0);
         assert.equal(calculateDiscountedUnitPrice(100000, 150), 0);
+    });
+
+    it("TC-UNIT-PRICE-FLASH-SALE: áp dụng giá Flash Sale đúng biên thời gian và trả về giảm giá thường khi hết hạn", () => {
+        const book = {
+            price: 100000,
+            discount: 10,
+            flash_sale_discount: 50,
+            flash_sale_starts_at: "2026-12-10T10:00:00.000Z",
+            flash_sale_ends_at: "2026-12-10T11:00:00.000Z",
+            flash_sale_is_deleted: false,
+        };
+        assert.equal(getEffectiveDiscount(book, new Date("2026-12-10T09:59:59.999Z")), 10);
+        assert.equal(getEffectiveDiscount(book, new Date("2026-12-10T10:00:00.000Z")), 50);
+        assert.equal(calculateEffectiveUnitPrice(book, new Date("2026-12-10T10:30:00.000Z")), 50000);
+        assert.equal(getEffectiveDiscount(book, new Date("2026-12-10T11:00:00.000Z")), 10);
+        assert.equal(getEffectiveDiscount({ ...book, flash_sale_is_deleted: true }, new Date("2026-12-10T10:30:00.000Z")), 10);
+        assert.equal(applyEffectivePricing(book, new Date("2026-12-10T10:30:00.000Z")).flashSaleActive, true);
     });
 
     it("TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000)", () => {

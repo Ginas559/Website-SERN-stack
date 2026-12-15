@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import App from '../App'
 import store from '../store'
+import { invalidateBooks } from '../store/slices/bookSlice'
 import bookService from '../services/bookService'
 import categoryService from '../services/categoryService'
 
@@ -16,7 +17,34 @@ afterEach(() => {
 })
 
 describe('App header quick search', () => {
+  it('refreshes public book prices while the storefront tab remains open', async () => {
+    const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    try {
+      const getBooks = vi.spyOn(bookService, 'getAll').mockResolvedValue({
+        books: [], total: 0, page: 1, limit: 8, totalPages: 1,
+      })
+      vi.spyOn(categoryService, 'getPublicAll').mockResolvedValue([])
+      const setIntervalSpy = vi.spyOn(window, 'setInterval')
+      store.dispatch(invalidateBooks())
+      render(<Provider store={store}><App /></Provider>)
+      await waitFor(() => expect(getBooks).toHaveBeenCalled())
+      await waitFor(() => expect(store.getState().books.booksQueryKey).not.toBeNull())
+      const refresh = setIntervalSpy.mock.calls.filter(([, delay]) => delay === 15000).at(-1)?.[0]
+      expect(refresh).toBeTypeOf('function')
+      getBooks.mockClear()
+      await waitFor(() => expect(store.getState().books.clientBooksRequestId).toBeNull())
+      act(() => refresh())
+      await waitFor(() => expect(getBooks).toHaveBeenCalledTimes(1))
+      setIntervalSpy.mockRestore()
+    } finally {
+      if (visibility) Object.defineProperty(document, 'visibilityState', visibility)
+      else delete document.visibilityState
+    }
+  })
+
   it('applies the submitted search term to the public books API query', async () => {
+    store.dispatch(invalidateBooks())
     const getBooks = vi.spyOn(bookService, 'getAll').mockResolvedValue({
       books: [],
       total: 0,

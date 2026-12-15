@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const MAX_INT32 = 2147483647;
 const { sql, connectDB } = require("../config/connectDB");
 const auditLogService = require("./auditLogService");
+const { applyEffectivePricing } = require("../utils/pricing");
 
 function bookAuditSnapshot(book) {
     if (!book) return null;
@@ -323,7 +324,7 @@ async function getBookById(id, options = {}) {
     const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: false });
     const branchStocks = await branchInventoryModel.getStockSummaryByBook(bookId);
     const matchedStock = branch ? branchStocks.find((item) => Number(item.branch_id) === Number(branch.id)) : null;
-    const enrichedBook = applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit);
+    const enrichedBook = applyEffectivePricing(applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit));
     return {
         ...enrichedBook,
         branchStocks,
@@ -385,6 +386,7 @@ async function getClientBooks(options = {}) {
         sort,
         includeDeleted: false,
     });
+    result.books = result.books.map((book) => applyEffectivePricing(book));
 
     if (branch && result.books.length > 0) {
         const stockMap = await branchInventoryModel.getStockByBranchMap(
@@ -408,7 +410,7 @@ async function getClientBookDetail(id, relatedLimit = 4, options = {}) {
     const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: true });
     const branchStocks = await branchInventoryModel.getStockSummaryByBook(bookId);
     const matchedStock = branch ? branchStocks.find((item) => Number(item.branch_id) === Number(branch.id)) : null;
-    const enrichedBook = applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit);
+    const enrichedBook = applyEffectivePricing(applyBranchStockToBook(book, branch, matchedStock?.quantity ?? 0, explicit));
 
     const categoryIds = (book.categories || []).map((cat) => cat.id);
     const relatedBooks = await bookModel.findRelatedBooks(bookId, categoryIds, relatedLimit);

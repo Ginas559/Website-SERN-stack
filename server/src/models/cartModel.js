@@ -50,10 +50,25 @@ async function getCartDetails(cartId) {
                     b.price,
                     b.image,
                     b.discount,
+                    fs.id AS flash_sale_id,
+                    fs.discount_percent AS flash_sale_discount,
+                    CONVERT(VARCHAR(33), fs.starts_at, 126) + 'Z' AS flash_sale_starts_at,
+                    CONVERT(VARCHAR(33), fs.ends_at, 126) + 'Z' AS flash_sale_ends_at,
+                    fs.is_deleted AS flash_sale_is_deleted,
                     b.quantity AS stock_quantity,
                     b.isDelete AS book_is_deleted
                 FROM dbo.cart_details cd
                 LEFT JOIN dbo.books b ON cd.book_id = b.id
+                OUTER APPLY (
+                    SELECT TOP 1 fs.id, fs.discount_percent, fs.starts_at, fs.ends_at, fs.is_deleted
+                    FROM dbo.flash_sale_books fsb
+                    INNER JOIN dbo.flash_sales fs ON fs.id = fsb.flash_sale_id
+                    WHERE fsb.book_id = b.id
+                      AND fs.is_deleted = 0
+                      AND fs.starts_at <= SYSUTCDATETIME()
+                      AND SYSUTCDATETIME() < fs.ends_at
+                    ORDER BY fs.starts_at DESC, fs.id DESC
+                ) fs
                 WHERE cd.cart_id = @cart_id
                 ORDER BY cd.createdAt DESC`);
     return result.recordset;

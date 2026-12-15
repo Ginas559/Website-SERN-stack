@@ -54,6 +54,27 @@ const orderBase = {
 }
 
 describe('Admin order detail voucher breakdown', () => {
+  it('shows the Flash Sale and captured original/unit prices in the order snapshot', async () => {
+    const saleOrder = {
+      ...orderBase,
+      items: [{
+        book_id: 41,
+        title: 'Đắc Nhân Tâm',
+        quantity: 1,
+        total: 67080,
+        price: 67080,
+        original_unit_price: 86000,
+        applied_discount_percent: 22,
+        promotion_type: 'FLASH_SALE',
+      }],
+    }
+    await openOrderDetail(saleOrder)
+    expect(screen.getByText('Flash Sale −22%')).toBeInTheDocument()
+    expect(screen.getByText('Giá gốc: 86.000 đ')).toBeInTheDocument()
+    expect(screen.getByText('Đơn giá: 67.080 đ')).toBeInTheDocument()
+    expect(screen.getByText('Thành tiền: 67.080 đ')).toBeInTheDocument()
+  })
+
   it('shows product and shipping vouchers as separate amounts', async () => {
     await openOrderDetail(orderBase)
 
