@@ -9,6 +9,7 @@ if (!process.env.ACCESS_TOKEN_SECRET || !process.env.REFRESH_TOKEN_SECRET) {
 module.exports = {
     port: Number(process.env.PORT || 3000),
     clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+    cloudinaryUrl: process.env.CLOUDINARY_URL || "",
     accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
     refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,
     accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",

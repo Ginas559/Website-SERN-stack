@@ -413,13 +413,13 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     setCategorySearch('')
   }, [])
 
-  const handleSaveBook = async (payload, bookId) => {
+  const handleSaveBook = async (payload, bookId, imageFile) => {
     if (bookId) {
-      await dispatch(updateBook({ id: bookId, data: payload })).unwrap()
+      await dispatch(updateBook({ id: bookId, data: payload, imageFile })).unwrap()
       showToast('Cập nhật ấn phẩm thành công!')
       setAdminDataVersion((prev) => prev + 1)
     } else {
-      await dispatch(createBook(payload)).unwrap()
+      await dispatch(createBook({ data: payload, imageFile })).unwrap()
       showToast('Thêm ấn phẩm mới thành công!')
       setAdminDataVersion((prev) => prev + 1)
     }
@@ -441,12 +441,12 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     }
   }
 
-  const handleSaveCategory = async (payload, categoryId) => {
+  const handleSaveCategory = async (payload, categoryId, imageFile) => {
     if (categoryId) {
-      await dispatch(updateCategory({ id: categoryId, data: payload })).unwrap()
+      await dispatch(updateCategory({ id: categoryId, data: payload, imageFile })).unwrap()
       showToast('Cập nhật thể loại thành công!')
     } else {
-      await dispatch(createCategory(payload)).unwrap()
+      await dispatch(createCategory({ data: payload, imageFile })).unwrap()
       showToast('Thêm thể loại mới thành công!')
     }
     fetchCategoriesData()

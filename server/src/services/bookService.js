@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const MAX_INT32 = 2147483647;
 const { sql, connectDB } = require("../config/connectDB");
 const auditLogService = require("./auditLogService");
+const cloudinaryService = require("./cloudinaryService");
 const { applyEffectivePricing } = require("../utils/pricing");
 
 function bookAuditSnapshot(book) {
@@ -141,7 +142,7 @@ async function createBook({
     discount = 0,
     purchase_price = 0,
     categoryIds = [],
-}) {
+}, { imageBuffer } = {}) {
     const normalizedTitle = validateRequiredText(title, "Tiêu đề sách không được để trống.", "Tiêu đề sách không được vượt quá 255 ký tự.");
     const normalizedAuthor = validateRequiredText(author, "Tên tác giả không được để trống.", "Tên tác giả không được vượt quá 255 ký tự.");
     const normalizedIsbn = normalizeIsbn13(isbn);
@@ -160,22 +161,26 @@ async function createBook({
 
     let createdBook;
     try {
-        createdBook = await bookModel.create({
-            title: normalizedTitle,
-            author: normalizedAuthor,
-            isbn: normalizedIsbn,
-            publisher: normalizedPublisher,
-            publication_year: normalizedPublicationYear,
-            edition: normalizedEdition,
-            price: normalizedPrice,
-            description: normalizedDescription,
-            image: normalizedImage,
-            publication_date: validatePublicationDate(publication_date),
-            quantity: normalizedQuantity,
-            discount: normalizedDiscount,
-            purchase_price: normalizedPurchasePrice,
-            categoryIds: normalizedCategoryIds,
-        });
+        createdBook = await cloudinaryService.persistUploadedImage(
+            imageBuffer,
+            "website/books",
+            (uploadedImageUrl) => bookModel.create({
+                title: normalizedTitle,
+                author: normalizedAuthor,
+                isbn: normalizedIsbn,
+                publisher: normalizedPublisher,
+                publication_year: normalizedPublicationYear,
+                edition: normalizedEdition,
+                price: normalizedPrice,
+                description: normalizedDescription,
+                image: uploadedImageUrl || normalizedImage,
+                publication_date: validatePublicationDate(publication_date),
+                quantity: normalizedQuantity,
+                discount: normalizedDiscount,
+                purchase_price: normalizedPurchasePrice,
+                categoryIds: normalizedCategoryIds,
+            })
+        );
     } catch (error) {
         if (isDuplicateIsbnError(error)) {
             throw new AppError("ISBN này đã được gán cho một ấn phẩm đang kinh doanh.", 409, error);
@@ -187,7 +192,7 @@ async function createBook({
     return fullBook;
 }
 
-async function updateBook(id, updateData) {
+async function updateBook(id, updateData, { imageBuffer } = {}) {
     const bookId = validateBookId(id);
     if (updateData === null || typeof updateData !== "object" || Array.isArray(updateData)) {
         throw new AppError("Dữ liệu cập nhật không hợp lệ.", 400);
@@ -229,7 +234,20 @@ async function updateBook(id, updateData) {
         : validateCategoryIds(updateData.categoryIds);
     let updatedBook;
     try {
-        updatedBook = await bookModel.update(bookId, payload, categoryIds);
+        updatedBook = await cloudinaryService.persistUploadedImage(
+            imageBuffer,
+            "website/books",
+            async (uploadedImageUrl) => {
+                const fields = uploadedImageUrl
+                    ? { ...payload, image: uploadedImageUrl }
+                    : payload;
+                const result = await bookModel.update(bookId, fields, categoryIds);
+                if (!result) {
+                    throw new AppError("Sách không còn ở trạng thái có thể chỉnh sửa.", 409);
+                }
+                return result;
+            }
+        );
     } catch (error) {
         if (isDuplicateIsbnError(error)) {
             throw new AppError("ISBN này đã được gán cho một ấn phẩm đang kinh doanh.", 409, error);

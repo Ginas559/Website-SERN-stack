@@ -4,6 +4,7 @@ const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const cloudinaryService = require("./cloudinaryService");
 
 function userStatusSnapshot(user) {
     if (!user) return null;
@@ -73,7 +74,7 @@ async function getProfile(userId) {
     return user;
 }
 
-async function updateProfile(userId, updateData = {}) {
+async function updateProfile(userId, updateData = {}, { imageBuffer } = {}) {
     if (!userId) {
         throw new AppError("Người dùng không hợp lệ.", 401);
     }
@@ -104,7 +105,20 @@ async function updateProfile(userId, updateData = {}) {
         cleanData.avatar = updateData.avatar ? updateData.avatar.trim() : null;
     }
 
-    const updated = await userModel.updateProfile(userId, cleanData);
+    const updated = await cloudinaryService.persistUploadedImage(
+        imageBuffer,
+        `website/avatars/${userId}`,
+        async (uploadedImageUrl) => {
+            const result = await userModel.updateProfile(userId, {
+                ...cleanData,
+                ...(uploadedImageUrl ? { avatar: uploadedImageUrl } : {}),
+            });
+            if (!result) {
+                throw new AppError("Cập nhật thông tin người dùng thất bại.", 400);
+            }
+            return result;
+        }
+    );
     if (!updated) {
         throw new AppError("Cập nhật thông tin người dùng thất bại.", 400);
     }

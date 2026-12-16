@@ -3,6 +3,7 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/bookController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { imageUploadMiddleware } = require("../middleware/imageUploadMiddleware");
 
 const router = express.Router();
 
@@ -52,6 +53,7 @@ router.get(
 
 router.post(
     "/",
+    imageUploadMiddleware,
     [
         body("title")
             .isString()
@@ -143,6 +145,7 @@ router.get(
 
 router.put(
     "/:id",
+    imageUploadMiddleware,
     [
         param("id")
             .isInt({ min: 1 })

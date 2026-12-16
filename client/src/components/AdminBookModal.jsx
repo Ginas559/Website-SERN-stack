@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import IsbnBarcode from './IsbnBarcode'
+import { validateImageFile } from '../utils/imageUpload'
 
 function normalizeIsbn13(value) {
   const normalized = value.replace(/[\s-]/g, '')
@@ -47,11 +48,52 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
   })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [imageFile, setImageFile] = useState(null)
+  const [imageError, setImageError] = useState('')
+  const [imagePreview, setImagePreview] = useState('')
+  const imagePreviewUrl = useRef(null)
   const [categorySelectionChanged, setCategorySelectionChanged] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current)
+    }
+  }, [])
+
+  const clearImageSelection = () => {
+    if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current)
+    imagePreviewUrl.current = null
+    setImageFile(null)
+    setImagePreview('')
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    if (name === 'image') {
+      clearImageSelection()
+      setImageError('')
+    }
     setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0] || null
+    e.target.value = ''
+    if (!file) {
+      clearImageSelection()
+      setImageError('')
+      return
+    }
+
+    const validationError = validateImageFile(file)
+    clearImageSelection()
+    setImageError(validationError)
+    setError(validationError)
+    if (!validationError) {
+      imagePreviewUrl.current = URL.createObjectURL(file)
+      setImageFile(file)
+      setImagePreview(imagePreviewUrl.current)
+    }
   }
 
   const handleCategoryToggle = (catId) => {
@@ -68,6 +110,10 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (imageError) {
+      setError(imageError)
+      return
+    }
     if (!formData.title.trim()) {
       setError('Tiêu đề sách không được để trống.')
       return
@@ -135,7 +181,7 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
         description: formData.description.trim() || null,
         ...(mode !== 'edit' || categorySelectionChanged ? { categoryIds: formData.categoryIds } : {}),
       }
-      await onSave(payload, book?.id)
+      await onSave(payload, book?.id, imageFile)
       onClose()
     } catch (err) {
       setError(err.message || 'Không thể lưu ấn phẩm.')
@@ -271,6 +317,19 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
                 onChange={handleChange}
                 placeholder="https://..."
               />
+              <input
+                type="file"
+                name="imageFile"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageFileChange}
+              />
+              {(imagePreview || formData.image) && (
+                <img
+                  src={imagePreview || formData.image}
+                  alt="Xem trước ảnh bìa"
+                  style={{ display: 'block', maxWidth: 120, maxHeight: 160, marginTop: 8, objectFit: 'contain' }}
+                />
+              )}
             </div>
             <div className="admin-form-group flex-1">
               <label>Ngày xuất bản</label>

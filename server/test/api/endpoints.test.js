@@ -46,6 +46,27 @@ describe("API: Express endpoints (supertest)", () => {
         assert.equal((await request(app).post("/api/orders").send({})).status, 401);
     });
 
+    it("keeps image mutation endpoints protected before parsing multipart uploads", async () => {
+        const image = Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=",
+            "base64"
+        );
+        const payload = JSON.stringify({ image: null });
+
+        assert.equal(
+            (await request(app).post("/api/admin/books").field("payload", payload).attach("imageFile", image, "book.png")).status,
+            401
+        );
+        assert.equal(
+            (await request(app).post("/api/admin/categories").field("payload", payload).attach("imageFile", image, "category.png")).status,
+            401
+        );
+        assert.equal(
+            (await request(app).put("/api/users/profile").field("payload", JSON.stringify({ avatar: null })).attach("imageFile", image, "avatar.png")).status,
+            401
+        );
+    });
+
     it("TC-API-05: GET /api/discounts tra ve danh sach tu model", async () => {
         stubs.stub(discountModel, "findAll", async () => ({ discounts: [{ id: 1, code: "WELCOME10" }], total: 1, page: 1, limit: 10, totalPages: 1 }));
         const res = await request(app).get("/api/discounts");

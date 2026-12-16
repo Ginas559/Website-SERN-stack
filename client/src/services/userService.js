@@ -1,4 +1,11 @@
 import axiosClient from './axiosClient'
+import { createImageUploadRequest } from '../utils/imageUpload'
+
+function updateProfile(data, imageFile) {
+  if (!imageFile) return axiosClient.put('/users/profile', data)
+  const request = createImageUploadRequest(data, imageFile)
+  return axiosClient.put('/users/profile', request.data, request.config)
+}
 
 const userService = {
   getAdminUsers: (params = {}) => axiosClient.get('/admin/users', { params }),
@@ -11,7 +18,7 @@ const userService = {
   transferStaffBranch: (id, data) => axiosClient.patch(`/admin/users/staff/${id}/branch`, data),
   changeStaffRole: (id, data) => axiosClient.patch(`/admin/users/staff/${id}/role`, data),
   getProfile: () => axiosClient.get('/users/profile'),
-  updateProfile: (data) => axiosClient.put('/users/profile', data),
+  updateProfile,
   getAccountStatus: () => axiosClient.get('/users/status'),
 }
 

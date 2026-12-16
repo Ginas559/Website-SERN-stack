@@ -36,9 +36,12 @@ export const fetchAdminBooks = createAsyncThunk(
 
 export const createBook = createAsyncThunk(
   'books/createBook',
-  async (data, { rejectWithValue }) => {
+  async (payload, { rejectWithValue }) => {
     try {
-      return await bookService.create(data)
+      const request = payload && Object.prototype.hasOwnProperty.call(payload, 'data')
+        ? payload
+        : { data: payload }
+      return await bookService.create(request.data, request.imageFile)
     } catch (error) {
       return rejectWithValue(error.message)
     }
@@ -47,9 +50,9 @@ export const createBook = createAsyncThunk(
 
 export const updateBook = createAsyncThunk(
   'books/updateBook',
-  async ({ id, data }, { rejectWithValue }) => {
+  async ({ id, data, imageFile }, { rejectWithValue }) => {
     try {
-      return await bookService.update(id, data)
+      return await bookService.update(id, data, imageFile)
     } catch (error) {
       return rejectWithValue(error.message)
     }

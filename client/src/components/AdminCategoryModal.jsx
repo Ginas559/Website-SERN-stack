@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { validateImageFile } from '../utils/imageUpload'
 
 function CategoryModalContent({ mode, category, onClose, onSave }) {
   const [formData, setFormData] = useState({
@@ -8,15 +9,60 @@ function CategoryModalContent({ mode, category, onClose, onSave }) {
   })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [imageFile, setImageFile] = useState(null)
+  const [imageError, setImageError] = useState('')
+  const [imagePreview, setImagePreview] = useState('')
+  const imagePreviewUrl = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current)
+    }
+  }, [])
+
+  const clearImageSelection = () => {
+    if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current)
+    imagePreviewUrl.current = null
+    setImageFile(null)
+    setImagePreview('')
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    if (name === 'image') {
+      clearImageSelection()
+      setImageError('')
+    }
     setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0] || null
+    e.target.value = ''
+    if (!file) {
+      clearImageSelection()
+      setImageError('')
+      return
+    }
+
+    const validationError = validateImageFile(file)
+    clearImageSelection()
+    setImageError(validationError)
+    setError(validationError)
+    if (!validationError) {
+      imagePreviewUrl.current = URL.createObjectURL(file)
+      setImageFile(file)
+      setImagePreview(imagePreviewUrl.current)
+    }
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (imageError) {
+      setError(imageError)
+      return
+    }
     if (!formData.name.trim()) {
       setError('Tên thể loại không được để trống.')
       return
@@ -29,7 +75,7 @@ function CategoryModalContent({ mode, category, onClose, onSave }) {
         description: formData.description.trim() || null,
         image: formData.image.trim() || null,
       }
-      await onSave(payload, category?.id)
+      await onSave(payload, category?.id, imageFile)
       onClose()
     } catch (err) {
       setError(err.message || 'Không thể lưu thể loại.')
@@ -77,6 +123,19 @@ function CategoryModalContent({ mode, category, onClose, onSave }) {
               onChange={handleChange}
               placeholder="https://..."
             />
+            <input
+              type="file"
+              name="imageFile"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageFileChange}
+            />
+            {(imagePreview || formData.image) && (
+              <img
+                src={imagePreview || formData.image}
+                alt="Xem trước ảnh thể loại"
+                style={{ display: 'block', maxWidth: 120, maxHeight: 120, marginTop: 8, objectFit: 'contain' }}
+              />
+            )}
           </div>
           <div className="admin-modal-actions">
             <button type="button" className="admin-btn-secondary" onClick={onClose} disabled={submitting}>
