@@ -1,4 +1,5 @@
 const categoryModel = require("../models/categoryModel");
+const cloudinaryService = require("./cloudinaryService");
 const AppError = require("../utils/AppError");
 
 const CATEGORY_NAME_INDEX = "UX_categories_active_name";
@@ -33,7 +34,7 @@ function normalizeOptionalText(value, fieldName) {
     return value.trim();
 }
 
-async function createCategory({ name, description, image }) {
+async function createCategory({ name, description, image }, { imageBuffer } = {}) {
     if (typeof name !== "string") {
         throw new AppError("Tên thể loại không hợp lệ.", 400);
     }
@@ -48,17 +49,21 @@ async function createCategory({ name, description, image }) {
     }
 
     try {
-        return await categoryModel.create({
-            name: trimmedName,
-            description: normalizeOptionalText(description, "Mô tả thể loại") || null,
-            image: normalizeOptionalText(image, "Ảnh thể loại") || null,
-        });
+        return await cloudinaryService.persistUploadedImage(
+            imageBuffer,
+            "website/categories",
+            (uploadedImageUrl) => categoryModel.create({
+                name: trimmedName,
+                description: normalizeOptionalText(description, "Mô tả thể loại") || null,
+                image: uploadedImageUrl || normalizeOptionalText(image, "Ảnh thể loại") || null,
+            })
+        );
     } catch (error) {
         handleCategoryWriteError(error);
     }
 }
 
-async function updateCategory(id, { name, description, image }) {
+async function updateCategory(id, { name, description, image }, { imageBuffer } = {}) {
     const category = await categoryModel.findById(id);
     if (!category) {
         throw new AppError("Không tìm thấy thể loại.", 404);
@@ -82,11 +87,21 @@ async function updateCategory(id, { name, description, image }) {
 
     let updatedCategory;
     try {
-        updatedCategory = await categoryModel.update(id, {
-            name: trimmedName,
-            description: normalizeOptionalText(description, "Mô tả thể loại"),
-            image: normalizeOptionalText(image, "Ảnh thể loại"),
-        });
+        updatedCategory = await cloudinaryService.persistUploadedImage(
+            imageBuffer,
+            "website/categories",
+            async (uploadedImageUrl) => {
+                const result = await categoryModel.update(id, {
+                    name: trimmedName,
+                    description: normalizeOptionalText(description, "Mô tả thể loại"),
+                    image: uploadedImageUrl || normalizeOptionalText(image, "Ảnh thể loại"),
+                });
+                if (!result) {
+                    throw new AppError("Trạng thái thể loại đã thay đổi, vui lòng thử lại.", 409);
+                }
+                return result;
+            }
+        );
     } catch (error) {
         handleCategoryWriteError(error);
     }

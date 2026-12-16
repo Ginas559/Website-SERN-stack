@@ -8,14 +8,14 @@ function categorySnapshot(category) {
 }
 
 async function create(req, res) {
-    const category = await categoryService.createCategory(req.body);
+    const category = await categoryService.createCategory(req.body, { imageBuffer: req.file?.buffer });
     await auditLogService.recordBestEffort(req, { action: "CREATE_CATEGORY", entityType: "CATEGORY", entityId: category.id, afterData: categorySnapshot(category) });
     res.status(201).json(category);
 }
 
 async function update(req, res) {
     const beforeCategory = await categoryService.getCategoryById(req.params.id);
-    const category = await categoryService.updateCategory(req.params.id, req.body);
+    const category = await categoryService.updateCategory(req.params.id, req.body, { imageBuffer: req.file?.buffer });
     await auditLogService.recordBestEffort(req, { action: "UPDATE_CATEGORY", entityType: "CATEGORY", entityId: category.id, beforeData: categorySnapshot(beforeCategory), afterData: categorySnapshot(category) });
     res.json(category);
 }

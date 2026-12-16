@@ -15,7 +15,7 @@ async function getProfile(req, res, next) {
 
 async function updateProfile(req, res, next) {
     try {
-        const updatedUser = await userService.updateProfile(req.user.id, req.body);
+        const updatedUser = await userService.updateProfile(req.user.id, req.body, { imageBuffer: req.file?.buffer });
         return res.status(200).json({
             status: "success",
             message: "Cập nhật thông tin cá nhân thành công.",

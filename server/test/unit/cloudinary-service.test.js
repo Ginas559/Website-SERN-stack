@@ -1,0 +1,107 @@
+const assert = require("node:assert/strict");
+const { Writable } = require("node:stream");
+const { test } = require("node:test");
+const { setupTestEnv, createStubManager } = require("../helpers/testEnv");
+
+setupTestEnv();
+process.env.CLOUDINARY_URL = "cloudinary://123456:test-secret@unit-test-cloud";
+
+const cloudinary = require("cloudinary").v2;
+const cloudinaryService = require("../../src/services/cloudinaryService");
+
+const uploadedAssetResult = {
+    secure_url: "https://res.cloudinary.com/unit-test-cloud/image/upload/website/books/test-id.png",
+    public_id: "website/books/test-id",
+};
+
+function stubSuccessfulUpload(stubs, result = uploadedAssetResult) {
+    stubs.stub(cloudinary.uploader, "upload_stream", (options, callback) => {
+        const stream = new Writable({
+            write(chunk, encoding, done) {
+                done();
+            },
+        });
+        stream.on("finish", () => callback(null, result));
+        return stream;
+    });
+}
+
+test("uploads an image buffer into the validated managed folder", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    let uploadOptions;
+    stubs.stub(cloudinary.uploader, "upload_stream", (options, callback) => {
+        uploadOptions = options;
+        const stream = new Writable({
+            write(chunk, encoding, done) {
+                done();
+            },
+        });
+        stream.on("finish", () => callback(null, uploadedAssetResult));
+        return stream;
+    });
+
+    const asset = await cloudinaryService.uploadImage(Buffer.from("image"), "website/books");
+
+    assert.equal(asset.secureUrl, uploadedAssetResult.secure_url);
+    assert.equal(asset.publicId, uploadedAssetResult.public_id);
+    assert.equal(asset.managed, true);
+    assert.equal(uploadOptions.resource_type, "image");
+    assert.equal(uploadOptions.folder, "website/books");
+    assert.deepEqual(uploadOptions.allowed_formats, ["jpg", "jpeg", "png", "webp"]);
+});
+
+test("deletes an uploaded managed image after a database write failure", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    stubSuccessfulUpload(stubs);
+    let deletedPublicId;
+    stubs.stub(cloudinary.uploader, "destroy", async (publicId) => {
+        deletedPublicId = publicId;
+        return { result: "ok" };
+    });
+    const databaseError = new Error("database write failed");
+
+    await assert.rejects(
+        cloudinaryService.persistUploadedImage(Buffer.from("image"), "website/books", async () => {
+            throw databaseError;
+        }),
+        (error) => error === databaseError
+    );
+    assert.equal(deletedPublicId, uploadedAssetResult.public_id);
+});
+
+test("does not delete an asset without verified managed ownership", async () => {
+    await assert.rejects(
+        cloudinaryService.deleteUploadedImage({
+            managed: false,
+            publicId: "website/books/not-owned",
+        }),
+        (error) => error.statusCode === 403
+    );
+});
+
+test("cleans up an upload when its URL cannot fit the existing database column", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    stubSuccessfulUpload(stubs, {
+        ...uploadedAssetResult,
+        secure_url: `https://res.cloudinary.com/unit-test-cloud/${"a".repeat(300)}`,
+    });
+    let deleted = false;
+    stubs.stub(cloudinary.uploader, "destroy", async () => {
+        deleted = true;
+        return { result: "ok" };
+    });
+
+    await assert.rejects(
+        cloudinaryService.persistUploadedImage(Buffer.from("image"), "website/books", async () => null),
+        (error) => error.statusCode === 422
+    );
+    assert.equal(deleted, true);
+});
+
+test("keeps the existing persistence path when no file is supplied", async () => {
+    const result = await cloudinaryService.persistUploadedImage(null, "website/books", async (url) => url);
+    assert.equal(result, null);
+});

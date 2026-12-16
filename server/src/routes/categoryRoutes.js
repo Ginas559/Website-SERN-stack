@@ -3,6 +3,7 @@ const { body, param } = require("express-validator");
 const controller = require("../controllers/categoryController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { imageUploadMiddleware } = require("../middleware/imageUploadMiddleware");
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.get(
 
 router.post(
     "/",
+    imageUploadMiddleware,
     [
         body("name")
             .isString()
@@ -52,6 +54,7 @@ router.post(
 
 router.put(
     "/:id",
+    imageUploadMiddleware,
     [
         param("id").isInt({ min: 1 }).withMessage("ID thể loại không hợp lệ."),
         body("name")

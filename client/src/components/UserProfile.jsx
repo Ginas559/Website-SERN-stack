@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, memo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
 import userService from '../services/userService';
 import discountService from '../services/discountService';
 import shippingService from '../services/shippingService';
@@ -9,6 +9,7 @@ import {
     composeFullAddress,
     resolveAddressToGhn
 } from '../utils/addressHelper';
+import { validateImageFile } from '../utils/imageUpload';
 import { UserIcon, TagIcon, LockIcon, StarIcon, MaterialCommunityIcon } from './common/Icons';
 import './UserProfile.css';
 
@@ -35,10 +36,18 @@ const UserProfile = memo(function UserProfile({
     });
 
     const [loading, setLoading] = useState(false);
+    const [avatarFile, setAvatarFile] = useState(null);
+    const [avatarFileError, setAvatarFileError] = useState('');
+    const [avatarPreview, setAvatarPreview] = useState('');
+    const avatarPreviewUrl = useRef(null);
     const [passwordLoading, setPasswordLoading] = useState(false);
     const [feedback, setFeedback] = useState(null);
     const [promotions, setPromotions] = useState([]);
     const [copiedCode, setCopiedCode] = useState('');
+
+    useEffect(() => () => {
+        if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+    }, []);
 
     const [provinces, setProvinces] = useState([]);
     const [districts, setDistricts] = useState([]);
@@ -105,6 +114,11 @@ const UserProfile = memo(function UserProfile({
             phone: user?.phone || user?.phoneNumber || user?.phone_number || '',
             avatar: user?.avatar || ''
         });
+        if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+        avatarPreviewUrl.current = null;
+        setAvatarFile(null);
+        setAvatarPreview('');
+        setAvatarFileError('');
     }, [user]);
 
     useEffect(() => {
@@ -220,7 +234,40 @@ const UserProfile = memo(function UserProfile({
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        if (name === 'avatar') {
+            if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+            avatarPreviewUrl.current = null;
+            setAvatarFile(null);
+            setAvatarPreview('');
+            setAvatarFileError('');
+        }
         setFormData((prev) => ({ ...prev, [name]: value }));
+    };
+
+    const handleAvatarFileChange = (e) => {
+        const file = e.target.files?.[0] || null;
+        e.target.value = '';
+        if (!file) {
+            if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+            avatarPreviewUrl.current = null;
+            setAvatarFile(null);
+            setAvatarPreview('');
+            setAvatarFileError('');
+            return;
+        }
+
+        const validationError = validateImageFile(file);
+        if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+        avatarPreviewUrl.current = null;
+        setAvatarFileError(validationError);
+        setAvatarFile(validationError ? null : file);
+        if (validationError) {
+            setAvatarPreview('');
+            triggerFeedback(validationError, 'error');
+        } else {
+            avatarPreviewUrl.current = URL.createObjectURL(file);
+            setAvatarPreview(avatarPreviewUrl.current);
+        }
     };
 
     const handleProvinceChange = useCallback(async (e) => {
@@ -278,6 +325,10 @@ const UserProfile = memo(function UserProfile({
 
     const handleSaveProfile = useCallback(async (e) => {
         e.preventDefault();
+        if (avatarFileError) {
+            triggerFeedback(avatarFileError, 'error');
+            return;
+        }
         const trimmedName = formData.fullName.trim();
         if (!trimmedName) {
             triggerFeedback('Họ và tên không được để trống.', 'error');
@@ -336,7 +387,7 @@ const UserProfile = memo(function UserProfile({
                 phoneNumber: trimmedPhone || null,
                 address: canonicalAddress,
                 avatar: formData.avatar.trim() || null
-            });
+            }, avatarFile);
 
             const updatedUser = res.data || res;
             const merged = { ...user, ...updatedUser, address: canonicalAddress };
@@ -351,7 +402,7 @@ const UserProfile = memo(function UserProfile({
         } finally {
             setLoading(false);
         }
-    }, [formData, user, onProfileUpdated, triggerFeedback, selectedProvinceId, selectedDistrictId, selectedWardCode, streetAddress, provinces, districts, wards]);
+    }, [formData, avatarFile, avatarFileError, user, onProfileUpdated, triggerFeedback, selectedProvinceId, selectedDistrictId, selectedWardCode, streetAddress, provinces, districts, wards]);
 
     const handleChangePassword = useCallback(async (e) => {
         e.preventDefault();
@@ -590,6 +641,20 @@ const UserProfile = memo(function UserProfile({
                                     placeholder="https://example.com/avatar.jpg"
                                     onChange={handleChange}
                                 />
+                                <input
+                                    type="file"
+                                    name="avatarFile"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    aria-label="Chọn ảnh đại diện"
+                                    onChange={handleAvatarFileChange}
+                                />
+                                {(avatarPreview || formData.avatar) && (
+                                    <img
+                                        src={avatarPreview || formData.avatar}
+                                        alt="Xem trước ảnh đại diện"
+                                        style={{ display: 'block', maxWidth: 120, maxHeight: 120, marginTop: 8, objectFit: 'cover' }}
+                                    />
+                                )}
                             </div>
 
                             <div className="user-form-actions profile-actions">
@@ -597,6 +662,8 @@ const UserProfile = memo(function UserProfile({
                                     type="button"
                                     className="user-reset-btn"
                                     onClick={() => {
+                                        setAvatarFile(null);
+                                        setAvatarFileError('');
                                         setFormData({
                                             fullName: user?.fullName || user?.full_name || '',
                                             phone: user?.phone || user?.phoneNumber || user?.phone_number || '',

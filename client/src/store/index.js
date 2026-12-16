@@ -15,6 +15,11 @@ export const store = configureStore({
     user: userReducer,
     discount: discountReducer,
   },
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware({
+    serializableCheck: {
+      ignoredActionPaths: ['meta.arg.imageFile'],
+    },
+  }),
 })
 
 export default store

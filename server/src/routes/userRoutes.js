@@ -3,6 +3,7 @@ const { body, query } = require("express-validator");
 const controller = require("../controllers/userController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { imageUploadMiddleware } = require("../middleware/imageUploadMiddleware");
 
 const router = express.Router();
 
@@ -42,6 +43,7 @@ router.get(
 
 router.put(
     "/profile",
+    imageUploadMiddleware,
     [
         body("fullName")
             .optional({ nullable: true })

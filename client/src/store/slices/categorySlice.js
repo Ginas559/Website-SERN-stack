@@ -27,9 +27,12 @@ export const fetchCategories = createAsyncThunk(
 
 export const createCategory = createAsyncThunk(
   'categories/createCategory',
-  async (data, { rejectWithValue }) => {
+  async (payload, { rejectWithValue }) => {
     try {
-      return await categoryService.create(data)
+      const request = payload && Object.prototype.hasOwnProperty.call(payload, 'data')
+        ? payload
+        : { data: payload }
+      return await categoryService.create(request.data, request.imageFile)
     } catch (error) {
       return rejectWithValue(error.message)
     }
@@ -38,9 +41,9 @@ export const createCategory = createAsyncThunk(
 
 export const updateCategory = createAsyncThunk(
   'categories/updateCategory',
-  async ({ id, data }, { rejectWithValue }) => {
+  async ({ id, data, imageFile }, { rejectWithValue }) => {
     try {
-      return await categoryService.update(id, data)
+      return await categoryService.update(id, data, imageFile)
     } catch (error) {
       return rejectWithValue(error.message)
     }

@@ -23,7 +23,7 @@ function bookSnapshot(book) {
 }
 
 async function create(req, res) {
-    const book = await bookService.createBook(req.body);
+    const book = await bookService.createBook(req.body, { imageBuffer: req.file?.buffer });
     await auditLogService.recordBestEffort(req, {
         action: "CREATE_BOOK",
         entityType: "BOOK",
@@ -35,7 +35,7 @@ async function create(req, res) {
 
 async function update(req, res) {
     const beforeBook = await bookService.getBookById(req.params.id);
-    const book = await bookService.updateBook(req.params.id, req.body);
+    const book = await bookService.updateBook(req.params.id, req.body, { imageBuffer: req.file?.buffer });
     await auditLogService.recordBestEffort(req, {
         action: "UPDATE_BOOK",
         entityType: "BOOK",
