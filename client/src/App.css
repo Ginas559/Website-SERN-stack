@@ -64,7 +64,8 @@ h1 em {
   margin-bottom: 32px;
 }
 
-.tabs button, .link {
+.tabs button,
+.link {
   color: #64748b;
   border: 0;
   background: none;
@@ -148,11 +149,23 @@ form {
   text-align: left;
 }
 
+.auth-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 16px;
+}
+
+.auth-links .link {
+  margin-top: 0;
+}
+
 .link:hover {
   text-decoration: underline;
 }
 
-.success, .error {
+.success,
+.error {
   font-size: 0.88rem;
   margin: 16px 0 0;
   line-height: 1.5;
@@ -208,12 +221,15 @@ button:disabled {
     gap: 36px;
     padding: 32px 20px;
   }
+
   .intro {
     text-align: center;
   }
+
   .intro p {
     margin: auto;
   }
+
   .auth-card {
     margin: 0 auto;
   }

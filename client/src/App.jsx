@@ -897,7 +897,7 @@ function App() {
               </button>
             </form>
             {mode === 'verify' && (
-              <>
+              <div className="auth-links">
                 <button
                   className="link"
                   type="button"
@@ -911,7 +911,7 @@ function App() {
                       : 'Gửi lại OTP'}
                 </button>
                 <button className="link" type="button" onClick={() => changeMode('login')}>Quay lại đăng nhập</button>
-              </>
+              </div>
             )}
             {mode === 'login' && <button className="link" onClick={() => changeMode('forgot')}>Quên mật khẩu?</button>}
             {(mode === 'forgot' || mode === 'reset') && <button className="link" onClick={() => changeMode('login')}>Quay lại đăng nhập</button>}
