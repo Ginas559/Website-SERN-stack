@@ -1,7 +1,11 @@
-import { memo, useState, useEffect, useMemo, useRef } from 'react'
-import debounce from 'lodash.debounce'
+import { memo, useState, useEffect, useRef } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
 import AdminConfirmModal from './AdminConfirmModal'
+import Pagination from './common/Pagination'
+import SortHeader from './common/SortHeader'
+import { useClientSort } from '../hooks/useClientSort'
+import { useDebouncedSearch } from '../hooks/useDebouncedSearch'
+import { formatDateSlash } from '../utils/formatters'
 
 function formatShortUserId(id) {
   const raw = String(id || '').trim()
@@ -10,22 +14,12 @@ function formatShortUserId(id) {
   return `${raw.slice(0, 6)}…${raw.slice(-4)}`
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return '—'
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
-    if (match) {
-      const [, year, month, day] = match
-      return `${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
+const formatDate = formatDateSlash
+
+const SORT_ASCENDING_FIELDS = ['full_name', 'email']
+const SORT_TEXT_FIELDS = ['full_name', 'email', 'phone_number', 'role']
+const SORT_DATE_FIELDS = ['createdAt']
+const SORT_BOOLEAN_FIELDS = ['isVip', 'isDelete']
 
 function AdminUserTable({
   users = [],
@@ -52,35 +46,28 @@ function AdminUserTable({
   onOpenStaffCreate,
   onManageStaff,
 }) {
-  const [localSearch, setLocalSearch] = useState(search)
-  const [prevSearch, setPrevSearch] = useState(search)
-  const [sortBy, setSortBy] = useState('createdAt')
-  const [sortOrder, setSortOrder] = useState('desc')
   const [pendingRestoreUser, setPendingRestoreUser] = useState(null)
   const [copiedUserId, setCopiedUserId] = useState(null)
   const copyTimerRef = useRef(null)
-
-  if (search !== prevSearch) {
-    setPrevSearch(search)
-    setLocalSearch(search)
-  }
-
-  const debouncedSearch = useMemo(
-    () =>
-      debounce((val) => {
-        onSearchChange(val)
-      }, 400),
-    [onSearchChange]
-  )
+  const { localSearch, handleInputChange, resetSearch, cancelSearch } = useDebouncedSearch(search, onSearchChange)
+  const { sortBy, sortOrder, handleSort, resetSort, sortedItems: sortedUsers } = useClientSort({
+    items: users,
+    defaultField: 'createdAt',
+    defaultOrder: 'desc',
+    ascendingFields: SORT_ASCENDING_FIELDS,
+    textFields: SORT_TEXT_FIELDS,
+    dateFields: SORT_DATE_FIELDS,
+    booleanFields: SORT_BOOLEAN_FIELDS,
+  })
+  const sortHeaderProps = { sortBy, sortOrder, onSort: handleSort }
 
   useEffect(() => {
     return () => {
-      debouncedSearch.cancel()
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current)
       }
     }
-  }, [debouncedSearch])
+  }, [cancelSearch])
 
   const handleCopyUserId = async (userId) => {
     const rawId = String(userId || '').trim()
@@ -111,26 +98,9 @@ function AdminUserTable({
     }
   }
 
-  const handleInputChange = (e) => {
-    const val = e.target.value
-    setLocalSearch(val)
-    debouncedSearch(val)
-  }
-
-  const handleSort = (field) => {
-    if (sortBy === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortBy(field)
-      setSortOrder(field === 'full_name' || field === 'email' ? 'asc' : 'desc')
-    }
-  }
-
   const handleResetFilters = () => {
-    setLocalSearch('')
-    debouncedSearch.cancel()
-    setSortBy('createdAt')
-    setSortOrder('desc')
+    resetSearch()
+    resetSort()
     if (onResetFilters) {
       onResetFilters()
     } else {
@@ -142,49 +112,6 @@ function AdminUserTable({
       if (page !== 1 && onPageChange) onPageChange(1)
     }
   }
-
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder === 'asc' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
-  }
-
-  const sortedUsers = useMemo(() => {
-    if (!users || !Array.isArray(users)) return []
-    const list = [...users]
-    return list.sort((a, b) => {
-      let valA = a[sortBy]
-      let valB = b[sortBy]
-      if (sortBy === 'full_name' || sortBy === 'email' || sortBy === 'phone_number') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'createdAt') {
-        const timeA = valA ? new Date(valA).getTime() : 0
-        const timeB = valB ? new Date(valB).getTime() : 0
-        return sortOrder === 'asc' ? timeA - timeB : timeB - timeA
-      }
-      if (sortBy === 'role') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'isVip' || sortBy === 'isDelete') {
-        const numA = a[sortBy] ? 1 : 0
-        const numB = b[sortBy] ? 1 : 0
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      const numA = Number(valA) || 0
-      const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
-    })
-  }, [users, sortBy, sortOrder])
 
   return (
     <div className="admin-table-container">
@@ -260,54 +187,48 @@ function AdminUserTable({
         <table className="admin-table admin-user-table">
           <thead>
             <tr>
-              <th
-                className={`admin-th-sortable ${sortBy === 'full_name' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="full_name"
+                label="Thành viên"
                 style={{ minWidth: '220px' }}
-                onClick={() => handleSort('full_name')}
                 title="Nhấn để sắp xếp theo Tên độc giả"
-              >
-                Thành viên {renderSortIndicator('full_name')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'email' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="email"
+                label="Thông tin liên hệ"
                 style={{ width: '240px' }}
-                onClick={() => handleSort('email')}
                 title="Nhấn để sắp xếp theo Email"
-              >
-                Thông tin liên hệ {renderSortIndicator('email')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'role' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="role"
+                label="Vai trò"
                 style={{ width: '130px', textAlign: 'center' }}
-                onClick={() => handleSort('role')}
                 title="Nhấn để sắp xếp theo Vai trò"
-              >
-                Vai trò {renderSortIndicator('role')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isVip' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isVip"
+                label="Đặc quyền"
                 style={{ width: '140px', textAlign: 'center' }}
-                onClick={() => handleSort('isVip')}
                 title="Nhấn để sắp xếp theo Đặc quyền VIP"
-              >
-                Đặc quyền {renderSortIndicator('isVip')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isDelete"
+                label="Trạng thái"
                 style={{ width: '140px', textAlign: 'center' }}
-                onClick={() => handleSort('isDelete')}
                 title="Nhấn để sắp xếp theo Trạng thái"
-              >
-                Trạng thái {renderSortIndicator('isDelete')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'createdAt' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="createdAt"
+                label="Ngày tạo"
                 style={{ width: '130px' }}
-                onClick={() => handleSort('createdAt')}
                 title="Nhấn để sắp xếp theo Ngày tạo (Mới nhất / Cũ nhất)"
-              >
-                Ngày tạo {renderSortIndicator('createdAt')}
-              </th>
+              />
               <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>
@@ -451,34 +372,15 @@ function AdminUserTable({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="admin-pagination">
-          <div className="admin-pagination-info">
-            Hiển thị <strong>{users.length}</strong> / <strong>{total}</strong> người dùng
-          </div>
-          <div className="admin-pagination-controls">
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              &laquo; Trang trước
-            </button>
-            <span className="admin-page-current">
-              Trang {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              Trang sau &raquo;
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        count={users.length}
+        total={total}
+        unitLabel="người dùng"
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        loading={loading}
+      />
 
       <AdminConfirmModal
         isOpen={Boolean(pendingRestoreUser)}

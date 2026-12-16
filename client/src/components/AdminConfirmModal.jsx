@@ -1,4 +1,8 @@
+import { useEscapeClose } from '../utils/listSyncHooks'
+
 function AdminConfirmModal({ isOpen, title, message, confirmLabel = 'Xác nhận', danger = false, onCancel, onConfirm }) {
+  useEscapeClose(isOpen, onCancel)
+
   if (!isOpen) return null
 
   return (

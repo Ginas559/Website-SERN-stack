@@ -1,12 +1,9 @@
 import { useState } from "react";
 import BookCard from "./BookCard";
 import IsbnLookupModal from "./IsbnLookupModal";
+import { formatCurrency } from "../utils/formatters";
 
 const MAX_PRICE_FILTER = 2147483647;
-
-function formatPriceLabel(val) {
-    return `${Number(val || 0).toLocaleString("vi-VN")} đ`;
-}
 
 function getSliderStep(maxBound) {
     if (maxBound <= 100000) return 2000;
@@ -19,15 +16,15 @@ function formatRangeSummary(minRaw, maxRaw, sliderMaxBound) {
     const hasMin = minRaw !== "" && minRaw !== null && minRaw !== undefined && Number.isFinite(Number(minRaw));
     const hasMax = maxRaw !== "" && maxRaw !== null && maxRaw !== undefined && Number.isFinite(Number(maxRaw));
     if (!hasMin && !hasMax) {
-        return `Tất cả mức giá (0 đ – ${formatPriceLabel(sliderMaxBound)})`;
+        return `Tất cả mức giá (0 đ – ${formatCurrency(sliderMaxBound)})`;
     }
     if (hasMin && !hasMax) {
-        return `Từ ${formatPriceLabel(minRaw)} trở lên`;
+        return `Từ ${formatCurrency(minRaw)} trở lên`;
     }
     if (!hasMin && hasMax) {
-        return `0 đ – ${formatPriceLabel(maxRaw)}`;
+        return `0 đ – ${formatCurrency(maxRaw)}`;
     }
-    return `${formatPriceLabel(minRaw)} – ${formatPriceLabel(maxRaw)}`;
+    return `${formatCurrency(minRaw)} – ${formatCurrency(maxRaw)}`;
 }
 
 function parsePriceValue(raw) {
@@ -281,7 +278,7 @@ function BookList({
                                 onChange={handleMaxSliderChange}
                             />
                         </div>
-                        <span className="price-slider-bound">{formatPriceLabel(sliderMaxBound)}</span>
+                        <span className="price-slider-bound">{formatCurrency(sliderMaxBound)}</span>
                     </div>
                     <span className="price-slider-value">
                         {formatRangeSummary(filters.minPrice, filters.maxPrice, sliderMaxBound)}

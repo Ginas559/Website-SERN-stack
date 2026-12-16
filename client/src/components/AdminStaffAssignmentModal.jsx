@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import userService from '../services/userService'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 const STAFF_ROLES = new Set(['Manager', 'Employee', 'Shipper'])
 
@@ -54,6 +55,8 @@ function AdminStaffAssignmentModal({ isOpen, user, branches = [], onClose, onSub
       })
     return () => { isCurrent = false }
   }, [isOpen, user, branchId, optionsRequestKey])
+
+  useEscapeClose(isOpen, onClose)
 
   if (!isOpen || !user || !STAFF_ROLES.has(user.role)) return null
 

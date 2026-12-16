@@ -1,11 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
-const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
 
 const branchColumns = "id, code, name, address, phone, province_id, province_name, district_id, district_name, ward_code, ward_name, ghn_shop_id, is_default, is_active, isDelete, createdAt, updatedAt";
-
-function isUniqueViolation(error) {
-    return error && (error.number === 2601 || error.number === 2627);
-}
 
 async function findAll({ activeOnly = false } = {}) {
     const pool = await connectDB();
@@ -102,10 +98,7 @@ async function create({
         } catch {
             void 0;
         }
-        if (isUniqueViolation(error)) {
-            throw new AppError("Mã chi nhánh đã tồn tại.", 409, error);
-        }
-        throw error;
+        handleSqlWriteError(error, { duplicateMsg: "Mã chi nhánh đã tồn tại." });
     }
 }
 
@@ -197,10 +190,7 @@ async function update(id, fields = {}, transaction = null) {
             `);
         return result.recordset[0] || null;
     } catch (error) {
-        if (isUniqueViolation(error)) {
-            throw new AppError("Mã chi nhánh đã tồn tại.", 409, error);
-        }
-        throw error;
+        handleSqlWriteError(error, { duplicateMsg: "Mã chi nhánh đã tồn tại." });
     }
 }
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import orderService from '../services/orderService'
+import SimplePagination from './common/SimplePagination'
+import { formatCurrency, formatDateTimeLocale } from '../utils/formatters'
 import './EmployeeOrdersPage.css'
 
 const STATUS_LABELS = {
@@ -14,15 +16,7 @@ function getData(response) {
   return response?.data || response || {}
 }
 
-function formatMoney(value) {
-  return `${Number(value || 0).toLocaleString('vi-VN')} đ`
-}
-
-function formatDate(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('vi-VN')
-}
+const formatDate = formatDateTimeLocale
 
 export default function EmployeeOrdersPage() {
   const [orders, setOrders] = useState([])
@@ -141,17 +135,13 @@ export default function EmployeeOrdersPage() {
                   <td>{formatDate(order.createdAt)}</td>
                   <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
                   <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
-                  <td>{formatMoney(order.total)}</td>
+                  <td>{formatCurrency(order.total)}</td>
                   <td><button type="button" className="employee-order-open" onClick={() => openOrder(order.id)}>Chi tiết</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {totalPages > 1 && <div className="employee-orders-pagination">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
-            <span>Trang {page} / {totalPages}</span>
-            <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
-          </div>}
+          {totalPages > 1 && <SimplePagination className="employee-orders-pagination" page={page} totalPages={totalPages} onPageChange={setPage} />}
         </div>
       )}
 
@@ -165,11 +155,11 @@ export default function EmployeeOrdersPage() {
           <p><strong>Chi nhánh xử lý:</strong> {selectedOrder.branchInfo?.name || selectedOrder.current_branch_name || 'Chi nhánh'}{selectedOrder.branchInfo?.code || selectedOrder.current_branch_code ? ` (${selectedOrder.branchInfo?.code || selectedOrder.current_branch_code})` : ''} · {selectedOrder.branchInfo?.address || selectedOrder.current_branch_address || 'Địa chỉ chi nhánh chưa có trong đơn cũ'}</p>
           <p><strong>Người nhận:</strong> {selectedOrder.recipientName || selectedOrder.receiverName || '—'} · {selectedOrder.recipientPhone || selectedOrder.phone || '—'}</p>
           <p><strong>Địa chỉ:</strong> {selectedOrder.shippingAddress || selectedOrder.address || '—'}</p>
-          <p><strong>Thanh toán:</strong> {selectedOrder.payment_method || '—'} · <strong>Tổng:</strong> {formatMoney(selectedOrder.total)}</p>
+          <p><strong>Thanh toán:</strong> {selectedOrder.payment_method || '—'} · <strong>Tổng:</strong> {formatCurrency(selectedOrder.total)}</p>
           <h3>Sản phẩm</h3>
           <ul className="employee-order-items">{(selectedOrder.items || []).map((item) => <li key={`${item.book_id}-${item.order_id}`}>
             <span>{item.book_title || item.title || `Sách #${item.book_id}`} × {item.quantity}</span>
-            <span>{formatMoney(item.total)}</span>
+            <span>{formatCurrency(item.total)}</span>
           </li>)}</ul>
           <form className="employee-order-status-form" onSubmit={handleStatusUpdate}>
             <label htmlFor="employee-order-status">Cập nhật trạng thái</label>

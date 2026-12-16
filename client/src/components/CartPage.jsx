@@ -13,6 +13,9 @@ import CartSummary from './CartSummary';
 import EmptyCart from './EmptyCart';
 import { MaterialCommunityIcon } from './common/Icons';
 import { useShippingRule, calculateSelectedItemsTotals, calculateShippingFee } from '../utils/pricing';
+import { useGuestStorageSync, useEscapeClose } from '../utils/listSyncHooks';
+import { useToast } from '../hooks/useToast';
+import { getAccessToken } from '../utils/authStorage';
 import './Cart.css';
 
 function cleanCartData(rawList) {
@@ -67,7 +70,7 @@ function CartPage({
 }) {
     const dispatch = useDispatch();
     const reduxCart = useSelector((state) => state.cart);
-    const isAuthenticated = Boolean(sessionStorage.getItem('accessToken'));
+    const isAuthenticated = Boolean(getAccessToken());
 
     const [localGuestItems, setLocalGuestItems] = useState(() => {
         if (cart && Array.isArray(cart.items)) return cleanCartData(cart.items);
@@ -189,47 +192,13 @@ function CartPage({
             .map((it) => it.bookId || it.id);
     });
 
-    const [toast, setToast] = useState(null);
+    const { toast, triggerToast } = useToast();
     const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
-    const toastTimerRef = useRef(null);
 
-    useEffect(() => () => {
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    }, []);
+    useGuestStorageSync('guestCart', cleanCartData, setLocalGuestItems);
 
-    const triggerToast = useCallback((message, type = 'success') => {
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        setToast({ message, type });
-        toastTimerRef.current = setTimeout(() => {
-            setToast(null);
-            toastTimerRef.current = null;
-        }, 3000);
-    }, []);
-
-    useEffect(() => {
-        const handleStorage = (e) => {
-            if (e.key === 'guestCart') {
-                try {
-                    const next = JSON.parse(e.newValue || '[]');
-                    setLocalGuestItems(cleanCartData(next));
-                } catch {
-                    setLocalGuestItems([]);
-                }
-            }
-        };
-        window.addEventListener('storage', handleStorage);
-        return () => window.removeEventListener('storage', handleStorage);
-    }, []);
-
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape' && showClearConfirmModal) {
-                setShowClearConfirmModal(false);
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [showClearConfirmModal]);
+    const closeClearConfirmModal = useCallback(() => setShowClearConfirmModal(false), []);
+    useEscapeClose(showClearConfirmModal, closeClearConfirmModal);
 
     const handleToggleSelect = (itemId) => {
         const item = items.find((it) => (it.bookId || it.id) === itemId);

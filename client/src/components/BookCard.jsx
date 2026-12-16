@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { addToWishlist, removeFromWishlist } from '../store/slices/wishlistSlice';
+import { applyWishlistToggle } from '../utils/wishlistToggle';
 import { BookIcon, HeartIcon } from './common/Icons';
+import { formatCurrency } from '../utils/formatters';
+import { getAccessToken } from '../utils/authStorage';
 
 function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
     const dispatch = useDispatch();
     const reduxWishlist = useSelector((state) => state.wishlist);
-    const isAuthenticated = Boolean(sessionStorage.getItem('accessToken'));
+    const isAuthenticated = Boolean(getAccessToken());
 
     const isFavoriteRedux = isAuthenticated && Array.isArray(reduxWishlist.items)
         ? reduxWishlist.items.some((it) => (it.bookId || it.id) === book.id)
@@ -50,8 +52,6 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
         : Math.max(0, Math.min(100, Number(book.discount) || 0));
     const finalPrice = Math.round(originalPrice * (100 - effectiveDiscount) / 100);
 
-    const formatPrice = (val) => Number(val).toLocaleString('vi-VN') + ' đ';
-
     const categoryName = Array.isArray(book.categories) && book.categories.length > 0
         ? book.categories.map((c) => c.name).join(', ')
         : '';
@@ -67,39 +67,15 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
             return;
         }
 
-        if (isAuthenticated) {
-            if (nextState) {
-                dispatch(addToWishlist(book.id));
-            } else {
-                dispatch(removeFromWishlist(book.id));
-            }
-            return;
-        }
-
-        try {
-            const current = JSON.parse(localStorage.getItem('guestWishlist') || '[]');
-            if (nextState) {
-                if (!current.some((it) => (it.bookId || it.id) === book.id)) {
-                    current.push({
-                        id: book.id,
-                        bookId: book.id,
-                        title: book.title,
-                        author: book.author,
-                        price: originalPrice,
-                        discount,
-                        stock: Math.max(0, Number(book.quantity ?? book.stockQuantity ?? book.stock ?? 0) || 0),
-                        image: book.image
-                    });
-                }
-            } else {
-                const filtered = current.filter((it) => (it.bookId || it.id) !== book.id);
-                localStorage.setItem('guestWishlist', JSON.stringify(filtered));
-                return;
-            }
-            localStorage.setItem('guestWishlist', JSON.stringify(current));
-        } catch {
-            return;
-        }
+        applyWishlistToggle({
+            dispatch,
+            isAuthenticated,
+            book,
+            nextState,
+            price: originalPrice,
+            discount,
+            stock: Math.max(0, Number(book.quantity ?? book.stockQuantity ?? book.stock ?? 0) || 0)
+        });
     };
 
     return (
@@ -148,9 +124,9 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
 
             <div>
                 <div className="book-card-price-row">
-                    <span className="book-card-price">{formatPrice(finalPrice)}</span>
+                    <span className="book-card-price">{formatCurrency(finalPrice)}</span>
                     {effectiveDiscount > 0 && (
-                        <span className="book-card-old-price">{formatPrice(originalPrice)}</span>
+                        <span className="book-card-old-price">{formatCurrency(originalPrice)}</span>
                     )}
                 </div>
 

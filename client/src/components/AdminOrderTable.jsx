@@ -1,6 +1,10 @@
 import { useState, useCallback } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
+import Pagination from './common/Pagination'
+import SortIndicator from './common/SortIndicator'
+import StatusBadge from './common/StatusBadge'
 import { getPaymentMethodLabel } from '../utils/pricing'
+import { formatCurrency, formatDateTimeSlash } from '../utils/formatters'
 
 const orderStatusLabels = {
   0: { label: 'Chờ xác nhận', color: '#b45309', bg: '#fef3c7' },
@@ -32,26 +36,7 @@ function normalizeDeliveryType(value) {
   return String(value || '').trim().toUpperCase()
 }
 
-function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/)
-    if (match) {
-      const [, year, month, day, hours, minutes] = match
-      return `${hours}:${minutes} ${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
+const formatDate = (value) => formatDateTimeSlash(value, { empty: '' })
 
 function AdminOrderTable({
   orders = [],
@@ -93,16 +78,9 @@ function AdminOrderTable({
   const [assignmentError, setAssignmentError] = useState('')
   const [isAssigning, setIsAssigning] = useState(false)
 
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder?.toUpperCase() === 'ASC' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
-  }
+  const renderSortIndicator = (field) => (
+    <SortIndicator active={sortBy === field} direction={sortOrder} />
+  )
 
   const handleCopyOrderId = useCallback((id) => {
     if (!id) return
@@ -385,15 +363,14 @@ function AdminOrderTable({
                       })()}
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <span
+                      <StatusBadge
                         className="admin-status-badge"
                         style={{
                           color: statusMeta.color,
                           backgroundColor: statusMeta.bg,
                         }}
-                      >
-                        {statusMeta.label}
-                      </span>
+                        label={statusMeta.label}
+                      />
                       {order.assignment_status && (
                         <div className="admin-assignment-summary">
                           <span>{order.assignment_status === 'REJECTED' ? 'Cần phân công lại' : (assignmentStatusLabels[order.assignment_status] || order.assignment_status)}</span>
@@ -432,34 +409,15 @@ function AdminOrderTable({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="admin-pagination">
-          <div className="admin-pagination-info">
-            Hiển thị <strong>{orders.length}</strong> / <strong>{total}</strong> đơn hàng
-          </div>
-          <div className="admin-pagination-controls">
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              &laquo; Trang trước
-            </button>
-            <span className="admin-page-current">
-              Trang {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              Trang sau &raquo;
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        count={orders.length}
+        total={total}
+        unitLabel="đơn hàng"
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        loading={loading}
+      />
 
       {detailModalOrder && (() => {
         const ghnInfo = typeof detailModalOrder.ghn_info === 'string'
@@ -539,9 +497,11 @@ function AdminOrderTable({
                    <div className="admin-user-detail-field">
                       <span className="label">Trạng thái đơn:</span>
                      <span className="value admin-order-status-value">
-                       <span className="admin-status-badge" style={{ color: orderStatusLabels[detailModalOrder.status]?.color, backgroundColor: orderStatusLabels[detailModalOrder.status]?.bg }}>
-                        {orderStatusLabels[detailModalOrder.status]?.label || '---'}
-                      </span>
+                       <StatusBadge
+                         className="admin-status-badge"
+                         style={{ color: orderStatusLabels[detailModalOrder.status]?.color, backgroundColor: orderStatusLabels[detailModalOrder.status]?.bg }}
+                         label={orderStatusLabels[detailModalOrder.status]?.label || '---'}
+                       />
                     </span>
                   </div>
                   <div className="admin-user-detail-field">
@@ -726,15 +686,14 @@ function AdminOrderTable({
                 <span style={{ color: '#64748b' }}>
                   Đơn hàng <strong>#{statusModalOrder.id.slice(0, 8)}...</strong> hiện tại:
                 </span>
-                <span
+                <StatusBadge
                   className="admin-status-badge"
                   style={{
                     color: orderStatusLabels[statusModalOrder.status]?.color,
                     backgroundColor: orderStatusLabels[statusModalOrder.status]?.bg,
                   }}
-                >
-                  {orderStatusLabels[statusModalOrder.status]?.label}
-                </span>
+                  label={orderStatusLabels[statusModalOrder.status]?.label}
+                />
               </div>
 
               <div className="admin-form-group">

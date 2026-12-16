@@ -2,17 +2,11 @@ const commentModel = require("../models/commentModel");
 const bookModel = require("../models/bookModel");
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
+const { MAX_INT32 } = require("../constants/sqlFragments");
+const { validatePositiveInt } = require("../utils/validators");
+const { normalizePagination } = require("../utils/pagination");
 
-const MAX_INT32 = 2147483647;
 const ALLOWED_REVIEW_TYPES = ["all", "reviews", "discussions"];
-
-function validatePositiveInt(id, message) {
-    const numId = Number(id);
-    if (!Number.isInteger(numId) || numId <= 0 || numId > MAX_INT32) {
-        throw new AppError(message, 400);
-    }
-    return numId;
-}
 
 function validateRate(rate) {
     const numRate = Number(rate);
@@ -179,16 +173,12 @@ async function getBookReviews(bookId, { page = 1, limit = 10, type = "all", rate
         throw new AppError("Loại bài viết phải là all, reviews hoặc discussions.", 400);
     }
 
-    const numLimit = limit === undefined || limit === null || limit === "" ? 10 : Number(limit);
-    if (!Number.isInteger(numLimit) || numLimit < 1 || numLimit > 100) {
-        throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
-    }
-
-    const maxPageForLimit = Math.floor(MAX_INT32 / numLimit);
-    const numPage = page === undefined || page === null || page === "" ? 1 : Number(page);
-    if (!Number.isInteger(numPage) || numPage < 1 || numPage > maxPageForLimit) {
-        throw new AppError("Trang phải là số nguyên lớn hơn 0.", 400);
-    }
+    const { page: numPage, limit: numLimit } = normalizePagination({ page, limit }, {
+        maxPage: (safeLimit) => Math.floor(MAX_INT32 / safeLimit),
+        limitFirst: true,
+        pageMessage: "Trang phải là số nguyên lớn hơn 0.",
+        limitMessage: "Số lượng mỗi trang phải từ 1 đến 100."
+    });
 
     const validRate = rate !== undefined && rate !== null && rate !== "" ? validateRate(rate) : null;
 

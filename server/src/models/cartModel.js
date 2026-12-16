@@ -85,6 +85,19 @@ async function findDetail(cartId, bookId) {
     return result.recordset[0] || null;
 }
 
+async function syncCartTotalsInTransaction(transaction, cartId) {
+    const syncReq = new sql.Request(transaction);
+    const syncResult = await syncReq
+        .input("cart_id", sql.Char(36), cartId)
+        .query(`UPDATE dbo.carts
+                    SET total = ISNULL((SELECT SUM(total) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
+                        total_quantity = ISNULL((SELECT SUM(quantity) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
+                        updatedAt = GETDATE()
+                    OUTPUT ${insertedCartColumns}
+                    WHERE id = @cart_id`);
+    return syncResult.recordset[0] || null;
+}
+
 async function saveItemAndSync({ cartId, bookId, quantity, total }) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -113,18 +126,10 @@ async function saveItemAndSync({ cartId, bookId, quantity, total }) {
                                   VALUES (@cart_id, @book_id, @quantity, @total, GETDATE(), GETDATE())`);
         }
 
-        const syncReq = new sql.Request(transaction);
-        const syncResult = await syncReq
-            .input("cart_id", sql.Char(36), cartId)
-            .query(`UPDATE dbo.carts
-                    SET total = ISNULL((SELECT SUM(total) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
-                        total_quantity = ISNULL((SELECT SUM(quantity) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
-                        updatedAt = GETDATE()
-                    OUTPUT ${insertedCartColumns}
-                    WHERE id = @cart_id`);
+        const syncedCart = await syncCartTotalsInTransaction(transaction, cartId);
 
         await transaction.commit();
-        return syncResult.recordset[0] || null;
+        return syncedCart;
     } catch (error) {
         await transaction.rollback();
         throw error;
@@ -143,18 +148,10 @@ async function removeItemAndSync(cartId, bookId) {
             .input("book_id", sql.Int, bookId)
             .query("DELETE FROM dbo.cart_details WHERE cart_id = @cart_id AND book_id = @book_id");
 
-        const syncReq = new sql.Request(transaction);
-        const syncResult = await syncReq
-            .input("cart_id", sql.Char(36), cartId)
-            .query(`UPDATE dbo.carts
-                    SET total = ISNULL((SELECT SUM(total) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
-                        total_quantity = ISNULL((SELECT SUM(quantity) FROM dbo.cart_details WHERE cart_id = @cart_id), 0),
-                        updatedAt = GETDATE()
-                    OUTPUT ${insertedCartColumns}
-                    WHERE id = @cart_id`);
+        const syncedCart = await syncCartTotalsInTransaction(transaction, cartId);
 
         await transaction.commit();
-        return syncResult.recordset[0] || null;
+        return syncedCart;
     } catch (error) {
         await transaction.rollback();
         throw error;

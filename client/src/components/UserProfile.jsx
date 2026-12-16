@@ -11,10 +11,7 @@ import {
 } from '../utils/addressHelper';
 import { UserIcon, TagIcon, LockIcon, StarIcon, MaterialCommunityIcon } from './common/Icons';
 import './UserProfile.css';
-
-function formatCurrency(amount) {
-    return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
-}
+import { formatCurrency } from '../utils/formatters';
 
 const UserProfile = memo(function UserProfile({
     user,

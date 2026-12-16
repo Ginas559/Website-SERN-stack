@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react'
 import IsbnScanner from './IsbnScanner'
 import bookService from '../services/bookService'
-
-function formatCurrency(value) {
-  return `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} đ`
-}
+import { formatCurrency } from '../utils/formatters'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function getStatusLabel(status) {
   if (status === 'AVAILABLE') return 'Còn hàng'
@@ -52,6 +50,8 @@ function IsbnLookupModal({ isOpen, onClose, onSelectBook, adminMode = false }) {
   const activeLookupRef = useRef('')
   const [history, setHistory] = useState(initialHistory.history)
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  useEscapeClose(isOpen, onClose)
 
   if (!isOpen) return null
 

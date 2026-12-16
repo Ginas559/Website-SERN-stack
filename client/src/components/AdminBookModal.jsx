@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import IsbnBarcode from './IsbnBarcode'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function normalizeIsbn13(value) {
   const normalized = value.replace(/[\s-]/g, '')
@@ -336,6 +337,8 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
 }
 
 function AdminBookModal({ isOpen, mode, book, categories = [], onClose, onSave }) {
+  useEscapeClose(isOpen, onClose)
+
   if (!isOpen) return null
 
   return (

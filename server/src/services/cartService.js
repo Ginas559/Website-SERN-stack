@@ -3,6 +3,8 @@ const bookModel = require("../models/bookModel");
 const discountService = require("./discountService");
 const storePolicyService = require("./storePolicyService");
 const AppError = require("../utils/AppError");
+const { requireUserId, validatePositiveInt } = require("../utils/validators");
+const { handleSqlWriteError } = require("../utils/dbErrors");
 const {
     calculateEffectiveUnitPrice,
     getEffectiveDiscount,
@@ -12,11 +14,7 @@ const {
 } = require("../utils/pricing");
 
 function validateBookId(id) {
-    const bookId = Number(id);
-    if (!bookId || !Number.isInteger(bookId) || bookId <= 0) {
-        throw new AppError("ID sách không hợp lệ.", 400);
-    }
-    return bookId;
+    return validatePositiveInt(id, "ID sách không hợp lệ.");
 }
 
 function validateQuantity(quantity, max = 1000) {
@@ -31,14 +29,14 @@ function validateQuantity(quantity, max = 1000) {
 }
 
 function handleCartWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627 || error.number === 1205)) {
-        throw new AppError("Trạng thái giỏ hàng đã thay đổi, vui lòng thử lại.", 409, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Trạng thái giỏ hàng đã thay đổi, vui lòng thử lại.",
+        includeDeadlock: true
+    });
 }
 
 async function getCart(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const cart = await cartModel.getOrCreateCart(userId);
     let details = await cartModel.getCartDetails(cart.id);
     for (const item of details) {
@@ -96,7 +94,7 @@ async function getCart(userId) {
 }
 
 async function addItem(userId, { bookId, quantity = 1 }) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const validBookId = validateBookId(bookId);
     const validQuantity = validateQuantity(quantity);
 
@@ -135,7 +133,7 @@ async function addItem(userId, { bookId, quantity = 1 }) {
 }
 
 async function updateItemQuantity(userId, bookId, quantity) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const validBookId = validateBookId(bookId);
     const validQuantity = validateQuantity(quantity);
 
@@ -180,7 +178,7 @@ async function updateItemQuantity(userId, bookId, quantity) {
 }
 
 async function removeItem(userId, bookId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const validBookId = validateBookId(bookId);
 
     const cart = await cartModel.getOrCreateCart(userId);
@@ -199,7 +197,7 @@ async function removeItem(userId, bookId) {
 }
 
 async function clearCart(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
 
     const cart = await cartModel.getOrCreateCart(userId);
     try {
@@ -212,7 +210,7 @@ async function clearCart(userId) {
 }
 
 async function calculateCartSummary(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const cart = await cartModel.getOrCreateCart(userId);
     const details = await cartModel.getCartDetails(cart.id);
 
@@ -254,7 +252,7 @@ async function calculateCartSummary(userId) {
 }
 
 async function validateCart(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const cart = await cartModel.getOrCreateCart(userId);
     const details = await cartModel.getCartDetails(cart.id);
 
@@ -371,7 +369,7 @@ async function validateCart(userId) {
 }
 
 async function syncCart(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const cart = await cartModel.getOrCreateCart(userId);
     const details = await cartModel.getCartDetails(cart.id);
 
@@ -406,7 +404,7 @@ async function syncCart(userId) {
 }
 
 async function applyCoupon(userId, { code, selectedBookIds = null } = {}) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     if (!code || typeof code !== "string" || !code.trim()) {
         throw new AppError("Vui lòng cung cấp mã khuyến mãi.", 400);
     }

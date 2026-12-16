@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import bookService from '../services/bookService'
 import flashSaleService from '../services/flashSaleService'
+import { formatCurrency } from '../utils/formatters'
 
 function AdminFlashSalePanel({ onShowToast }) {
   const [books, setBooks] = useState([])
@@ -174,7 +175,7 @@ function AdminFlashSalePanel({ onShowToast }) {
                     <strong>{book.title}</strong>
                     <small>{book.author || 'Chưa có tác giả'}</small>
                   </span>
-                  <span className="admin-flash-sale-book-price">{Number(book.price).toLocaleString('vi-VN')} đ</span>
+                  <span className="admin-flash-sale-book-price">{formatCurrency(book.price)}</span>
                 </label>
               )
             })}

@@ -1,28 +1,19 @@
-import { memo, useState, useEffect, useMemo } from 'react'
-import debounce from 'lodash.debounce'
+import { memo, useState } from 'react'
 import { RefreshIcon, TagIcon, MaterialCommunityIcon } from './common/Icons'
 import AdminConfirmModal from './AdminConfirmModal'
+import Pagination from './common/Pagination'
+import SortHeader from './common/SortHeader'
+import StatusBadge from './common/StatusBadge'
+import { useClientSort } from '../hooks/useClientSort'
+import { useDebouncedSearch } from '../hooks/useDebouncedSearch'
+import { formatCurrency, formatDateSlash } from '../utils/formatters'
 
-function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
-}
+const formatDate = (value) => formatDateSlash(value, { empty: 'Không giới hạn' })
 
-function formatDate(dateStr) {
-  if (!dateStr) return 'Không giới hạn'
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
-    if (match) {
-      const [, year, month, day] = match
-      return `${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
+const SORT_ASCENDING_FIELDS = ['code']
+const SORT_TEXT_FIELDS = ['code', 'description']
+const SORT_DATE_FIELDS = ['expiredAt']
+const SORT_BOOLEAN_FIELDS = ['isDelete']
 
 function getPromotionStatus(promo) {
   if (promo.isDelete) {
@@ -54,51 +45,22 @@ function AdminPromotionTable({
   onOpenEdit,
   onToggleStatus,
 }) {
-  const [localSearch, setLocalSearch] = useState(search)
-  const [prevSearch, setPrevSearch] = useState(search)
-  const [sortBy, setSortBy] = useState('id')
-  const [sortOrder, setSortOrder] = useState('desc')
   const [pendingStatusPromotion, setPendingStatusPromotion] = useState(null)
-
-  if (search !== prevSearch) {
-    setPrevSearch(search)
-    setLocalSearch(search)
-  }
-
-  const debouncedSearch = useMemo(
-    () =>
-      debounce((val) => {
-        onSearchChange(val)
-      }, 400),
-    [onSearchChange]
-  )
-
-  useEffect(() => {
-    return () => {
-      debouncedSearch.cancel()
-    }
-  }, [debouncedSearch])
-
-  const handleInputChange = (e) => {
-    const val = e.target.value
-    setLocalSearch(val)
-    debouncedSearch(val)
-  }
-
-  const handleSort = (field) => {
-    if (sortBy === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortBy(field)
-      setSortOrder(field === 'code' ? 'asc' : 'desc')
-    }
-  }
+  const { localSearch, handleInputChange, resetSearch } = useDebouncedSearch(search, onSearchChange)
+  const { sortBy, sortOrder, handleSort, resetSort, sortedItems: sortedPromotions } = useClientSort({
+    items: promotions,
+    defaultField: 'id',
+    defaultOrder: 'desc',
+    ascendingFields: SORT_ASCENDING_FIELDS,
+    textFields: SORT_TEXT_FIELDS,
+    dateFields: SORT_DATE_FIELDS,
+    booleanFields: SORT_BOOLEAN_FIELDS,
+  })
+  const sortHeaderProps = { sortBy, sortOrder, onSort: handleSort }
 
   const handleResetFilters = () => {
-    setLocalSearch('')
-    debouncedSearch.cancel()
-    setSortBy('id')
-    setSortOrder('desc')
+    resetSearch()
+    resetSort()
     if (onResetFilters) {
       onResetFilters()
     } else {
@@ -107,44 +69,6 @@ function AdminPromotionTable({
       if (page !== 1 && onPageChange) onPageChange(1)
     }
   }
-
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder === 'asc' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
-  }
-
-  const sortedPromotions = useMemo(() => {
-    if (!promotions || !Array.isArray(promotions)) return []
-    const list = [...promotions]
-    return list.sort((a, b) => {
-      let valA = a[sortBy]
-      let valB = b[sortBy]
-      if (sortBy === 'code' || sortBy === 'description') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'expiredAt') {
-        const timeA = valA ? new Date(valA).getTime() : 0
-        const timeB = valB ? new Date(valB).getTime() : 0
-        return sortOrder === 'asc' ? timeA - timeB : timeB - timeA
-      }
-      if (sortBy === 'isDelete') {
-        const numA = a.isDelete ? 1 : 0
-        const numB = b.isDelete ? 1 : 0
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      const numA = Number(valA) || 0
-      const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
-    })
-  }, [promotions, sortBy, sortOrder])
 
   return (
     <div className="admin-table-container">
@@ -188,50 +112,44 @@ function AdminPromotionTable({
         <table className="admin-table admin-table-promo">
           <thead>
             <tr>
-              <th
-                className={`admin-th-sortable ${sortBy === 'code' ? 'sorted' : ''}`}
-                onClick={() => handleSort('code')}
+              <SortHeader
+                {...sortHeaderProps}
+                field="code"
+                label="Mã Voucher"
                 title="Nhấn để sắp xếp theo Mã Voucher"
-              >
-                Mã Voucher {renderSortIndicator('code')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'value' ? 'sorted' : ''}`}
-                onClick={() => handleSort('value')}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="value"
+                label="Mức giảm"
                 title="Nhấn để sắp xếp theo Mức giảm"
-              >
-                Mức giảm {renderSortIndicator('value')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'minimumOrderValue' ? 'sorted' : ''}`}
-                onClick={() => handleSort('minimumOrderValue')}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="minimumOrderValue"
+                label="Điều kiện"
                 title="Nhấn để sắp xếp theo Điều kiện đơn hàng"
-              >
-                Điều kiện {renderSortIndicator('minimumOrderValue')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'usedCount' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="usedCount"
+                label="Lượt dùng"
                 style={{ textAlign: 'center' }}
-                onClick={() => handleSort('usedCount')}
                 title="Nhấn để sắp xếp theo Lượt dùng"
-              >
-                Lượt dùng {renderSortIndicator('usedCount')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'expiredAt' ? 'sorted' : ''}`}
-                onClick={() => handleSort('expiredAt')}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="expiredAt"
+                label="Thời hạn"
                 title="Nhấn để sắp xếp theo Thời hạn"
-              >
-                Thời hạn {renderSortIndicator('expiredAt')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isDelete"
+                label="Trạng thái"
                 style={{ textAlign: 'center' }}
-                onClick={() => handleSort('isDelete')}
                 title="Nhấn để sắp xếp theo Trạng thái"
-              >
-                Trạng thái {renderSortIndicator('isDelete')}
-              </th>
+              />
               <th className="admin-col-sticky-actions" style={{ textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>
@@ -318,12 +236,11 @@ function AdminPromotionTable({
                       </div>
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <span
+                      <StatusBadge
                         className="admin-status-badge"
                         style={{ color: status.color, backgroundColor: status.bg }}
-                      >
-                        {status.label}
-                      </span>
+                        label={status.label}
+                      />
                     </td>
                     <td className="admin-col-sticky-actions" style={{ textAlign: 'center' }}>
                       <div className="admin-table-actions">
@@ -353,34 +270,15 @@ function AdminPromotionTable({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="admin-pagination">
-          <div className="admin-pagination-info">
-            Hiển thị <strong>{promotions.length}</strong> / <strong>{total}</strong> khuyến mãi
-          </div>
-          <div className="admin-pagination-controls">
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              &laquo; Trang trước
-            </button>
-            <span className="admin-page-current">
-              Trang {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="admin-page-btn"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              Trang sau &raquo;
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        count={promotions.length}
+        total={total}
+        unitLabel="khuyến mãi"
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        loading={loading}
+      />
 
       <AdminConfirmModal
         isOpen={Boolean(pendingStatusPromotion)}

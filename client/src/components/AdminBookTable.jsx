@@ -1,6 +1,15 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { RefreshIcon } from './common/Icons'
 import IsbnLookupModal from './IsbnLookupModal'
+import RowEditActions from './common/RowEditActions'
+import SortHeader from './common/SortHeader'
+import StatusBadge from './common/StatusBadge'
+import { useClientSort } from '../hooks/useClientSort'
+import { formatCurrency } from '../utils/formatters'
+
+const SORT_ASCENDING_FIELDS = ['title', 'isDelete']
+const SORT_TEXT_FIELDS = ['title']
+const SORT_BOOLEAN_FIELDS = ['isDelete']
 
 function AdminBookTable({
   books = [],
@@ -18,26 +27,19 @@ function AdminBookTable({
   onOpenEdit,
   onToggleStatus,
 }) {
-  const [sortBy, setSortBy] = useState('id')
-  const [sortOrder, setSortOrder] = useState('desc')
   const [isbnLookupOpen, setIsbnLookupOpen] = useState(false)
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('vi-VN').format(amount || 0) + ' đ'
-  }
-
-  const handleSort = (field) => {
-    if (sortBy === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortBy(field)
-      setSortOrder(field === 'price' || field === 'discount' || field === 'quantity' || field === 'id' ? 'desc' : 'asc')
-    }
-  }
+  const { sortBy, sortOrder, handleSort, resetSort, sortedItems: sortedBooks } = useClientSort({
+    items: books,
+    defaultField: 'id',
+    defaultOrder: 'desc',
+    ascendingFields: SORT_ASCENDING_FIELDS,
+    textFields: SORT_TEXT_FIELDS,
+    booleanFields: SORT_BOOLEAN_FIELDS,
+  })
+  const sortHeaderProps = { sortBy, sortOrder, onSort: handleSort }
 
   const handleResetFilters = () => {
-    setSortBy('id')
-    setSortOrder('desc')
+    resetSort()
     if (onResetFilters) {
       onResetFilters()
     } else {
@@ -46,39 +48,6 @@ function AdminBookTable({
       if (onPageChange) onPageChange(1)
     }
   }
-
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder === 'asc' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
-  }
-
-  const sortedBooks = useMemo(() => {
-    if (!books || !Array.isArray(books)) return []
-    const list = [...books]
-    return list.sort((a, b) => {
-      let valA = a[sortBy]
-      let valB = b[sortBy]
-      if (sortBy === 'title') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'isDelete') {
-        const numA = a.isDelete ? 1 : 0
-        const numB = b.isDelete ? 1 : 0
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      const numA = Number(valA) || 0
-      const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
-    })
-  }, [books, sortBy, sortOrder])
 
   return (
     <div className="admin-table-container">
@@ -125,55 +94,49 @@ function AdminBookTable({
         <table className="admin-table">
           <thead>
             <tr>
-              <th
-                className={`admin-th-sortable ${sortBy === 'id' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="id"
+                label="ID"
                 style={{ width: '75px' }}
-                onClick={() => handleSort('id')}
                 title="Nhấn để sắp xếp theo ID"
-              >
-                ID {renderSortIndicator('id')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'title' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="title"
+                label="Ấn phẩm sách"
                 style={{ minWidth: '240px' }}
-                onClick={() => handleSort('title')}
                 title="Nhấn để sắp xếp theo Tên sách (A-Z)"
-              >
-                Ấn phẩm sách {renderSortIndicator('title')}
-              </th>
+              />
               <th style={{ width: '160px' }}>Thể loại</th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'price' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="price"
+                label="Giá bán"
                 style={{ width: '125px' }}
-                onClick={() => handleSort('price')}
                 title="Nhấn để sắp xếp theo Giá bán"
-              >
-                Giá bán {renderSortIndicator('price')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'discount' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="discount"
+                label="Giảm giá"
                 style={{ width: '115px' }}
-                onClick={() => handleSort('discount')}
                 title="Nhấn để sắp xếp theo Mức giảm giá"
-              >
-                Giảm giá {renderSortIndicator('discount')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'quantity' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="quantity"
+                label="Tổng tồn"
                 style={{ width: '105px' }}
-                onClick={() => handleSort('quantity')}
                 title="Nhấn để sắp xếp theo Tổng tồn kho đang hoạt động"
-              >
-                Tổng tồn {renderSortIndicator('quantity')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isDelete"
+                label="Trạng thái"
                 style={{ width: '130px' }}
-                onClick={() => handleSort('isDelete')}
                 title="Nhấn để sắp xếp theo Trạng thái"
-              >
-                Trạng thái {renderSortIndicator('isDelete')}
-              </th>
+              />
               <th style={{ width: '160px', textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>
@@ -244,33 +207,18 @@ function AdminBookTable({
                     </td>
                     <td>{book.quantity || 0}</td>
                     <td>
-                      <span className={`admin-badge ${isHidden ? 'danger' : 'success'}`}>
-                        {isHidden ? 'Đã ẩn' : 'Đang bán'}
-                      </span>
+                      <StatusBadge
+                        variant={isHidden ? 'danger' : 'success'}
+                        label={isHidden ? 'Đã ẩn' : 'Đang bán'}
+                      />
                     </td>
                     <td>
-                      <div className="admin-action-buttons">
-                        <button
-                          type="button"
-                          className="admin-btn-action edit"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onOpenEdit(book)
-                          }}
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className={`admin-btn-action ${isHidden ? 'restore' : 'hide'}`}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onToggleStatus(book)
-                          }}
-                        >
-                          {isHidden ? 'Hiện' : 'Ẩn'}
-                        </button>
-                      </div>
+                      <RowEditActions
+                        hidden={isHidden}
+                        stopPropagation
+                        onEdit={() => onOpenEdit(book)}
+                        onToggle={() => onToggleStatus(book)}
+                      />
                     </td>
                   </tr>
                 )

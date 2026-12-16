@@ -1,9 +1,9 @@
 .user-profile-wrapper {
     min-height: calc(100vh - 120px);
-    background-color: #f8fafc;
+    background-color: var(--bg-page);
     padding: 36px 24px 64px;
     font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
-    color: #0f172a;
+    color: var(--text-main);
 }
 
 .user-profile-container {
@@ -16,7 +16,7 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;
-    border-bottom: 1.5px solid #e2e8f0;
+    border-bottom: 1.5px solid var(--border-subtle);
     padding-bottom: 18px;
     flex-wrap: wrap;
     gap: 12px;
@@ -25,7 +25,7 @@
 .user-profile-title {
     font-size: 2.2rem;
     font-weight: 800;
-    color: #0f172a;
+    color: var(--text-main);
     margin: 0;
     letter-spacing: -0.02em;
 }
@@ -33,7 +33,7 @@
 .user-profile-logout-btn {
     background: #fff5f5;
     border: 1.5px solid #fecdd3;
-    color: #dc2626;
+    color: var(--accent-red-strong);
     padding: 8px 18px;
     border-radius: 8px;
     font-size: 0.9rem;
@@ -43,14 +43,14 @@
 }
 
 .user-profile-logout-btn:hover {
-    background: #fee2e2;
+    background: var(--accent-red-light);
     border-color: #f87171;
 }
 
 .user-profile-tabs {
     display: flex;
     gap: 8px;
-    border-bottom: 1.5px solid #e2e8f0;
+    border-bottom: 1.5px solid var(--border-subtle);
     margin-bottom: 24px;
 }
 
@@ -61,7 +61,7 @@
     background: transparent;
     border: none;
     border-bottom: 2.5px solid transparent;
-    color: #64748b;
+    color: var(--text-muted);
     padding: 12px 20px;
     font-size: 1rem;
     font-weight: 600;
@@ -73,27 +73,27 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background-color: #10b981;
+    background-color: var(--accent-green);
     display: inline-block;
     box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
 }
 
 .badge-star-icon {
-    color: #f59e0b;
+    color: var(--accent-amber);
 }
 
 .user-profile-tab-btn:hover {
-    color: #0f172a;
+    color: var(--text-main);
 }
 
 .user-profile-tab-btn.active {
-    color: #0088a9;
-    border-bottom-color: #0088a9;
+    color: var(--color-teal);
+    border-bottom-color: var(--color-teal);
 }
 
 .user-profile-card {
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-subtle);
     border-radius: 16px;
     padding: 28px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
@@ -115,9 +115,9 @@
     border-radius: 20px;
     font-size: 0.82rem;
     font-weight: 700;
-    background: #e6f4f8;
-    color: #0088a9;
-    border: 1px solid #bae6fd;
+    background: var(--color-teal-light);
+    color: var(--color-teal);
+    border: 1px solid var(--color-teal-border);
 }
 
 .user-status-badge {
@@ -128,9 +128,9 @@
     border-radius: 20px;
     font-size: 0.82rem;
     font-weight: 700;
-    background: #d1fae5;
-    color: #065f46;
-    border: 1px solid #a7f3d0;
+    background: var(--accent-green-light);
+    color: var(--accent-green-dark);
+    border: 1px solid var(--accent-green-border);
 }
 
 .user-form-grid {
@@ -152,31 +152,31 @@
 .user-label {
     font-size: 0.88rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--text-body);
 }
 
 .user-input {
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
+    background: var(--bg-page);
+    border: 1.5px solid var(--border-strong);
     border-radius: 8px;
     padding: 12px 14px;
-    color: #0f172a;
+    color: var(--text-main);
     font-size: 0.95rem;
     outline: none;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .user-input:focus {
-    border-color: #0088a9;
-    background: #ffffff;
+    border-color: var(--color-teal);
+    background: var(--bg-surface);
     box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.12);
 }
 
 .user-input:disabled {
-    background: #f1f5f9;
-    color: #94a3b8;
+    background: var(--bg-surface-secondary);
+    color: var(--text-light);
     cursor: not-allowed;
-    border-color: #e2e8f0;
+    border-color: var(--border-subtle);
 }
 
 .user-form-actions,
@@ -187,14 +187,14 @@
     gap: 12px;
     margin-top: 24px;
     padding-top: 18px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-subtle);
     width: 100%;
     grid-column: 1 / -1;
 }
 
 .user-save-btn {
-    background-color: #0088a9;
-    color: #ffffff;
+    background-color: var(--color-teal);
+    color: var(--text-inverse);
     border: none;
     border-radius: 8px;
     padding: 12px 28px;
@@ -205,7 +205,7 @@
 }
 
 .user-save-btn:hover:not(:disabled) {
-    background-color: #007390;
+    background-color: var(--color-teal-hover);
 }
 
 .user-save-btn:disabled {
@@ -214,9 +214,9 @@
 }
 
 .user-reset-btn {
-    background: #f1f5f9;
-    border: 1.5px solid #cbd5e1;
-    color: #475569;
+    background: var(--bg-surface-secondary);
+    border: 1.5px solid var(--border-strong);
+    color: var(--text-body);
     border-radius: 8px;
     padding: 12px 20px;
     font-size: 0.95rem;
@@ -226,8 +226,8 @@
 }
 
 .user-reset-btn:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--bg-surface-tertiary);
+    color: var(--text-main);
 }
 
 .user-promo-cards-grid {
@@ -237,8 +237,8 @@
 }
 
 .user-promo-card {
-    background: #ffffff;
-    border: 1.5px dashed #0088a9;
+    background: var(--bg-surface);
+    border: 1.5px dashed var(--color-teal);
     border-radius: 12px;
     padding: 18px;
     display: flex;
@@ -263,14 +263,14 @@
 .user-promo-card-code {
     font-size: 1.15rem;
     font-weight: 800;
-    color: #0088a9;
+    color: var(--color-teal);
     letter-spacing: 0.05em;
 }
 
 .user-promo-copy-btn {
-    background: #e6f4f8;
-    border: 1px solid #bae6fd;
-    color: #0088a9;
+    background: var(--color-teal-light);
+    border: 1px solid var(--color-teal-border);
+    color: var(--color-teal);
     padding: 4px 10px;
     border-radius: 6px;
     font-size: 0.8rem;
@@ -280,13 +280,13 @@
 }
 
 .user-promo-copy-btn:hover {
-    background: #0088a9;
-    color: #ffffff;
+    background: var(--color-teal);
+    color: var(--text-inverse);
 }
 
 .user-promo-card-desc {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--text-muted);
     line-height: 1.4;
 }
 
@@ -295,7 +295,7 @@
     justify-content: space-between;
     align-items: center;
     font-size: 0.75rem;
-    color: #94a3b8;
+    color: var(--text-light);
     border-top: 1px solid #f1f5f9;
     padding-top: 8px;
 }
@@ -308,14 +308,14 @@
 }
 
 .user-feedback-msg.success {
-    background: #d1fae5;
-    border: 1px solid #a7f3d0;
-    color: #065f46;
+    background: var(--accent-green-light);
+    border: 1px solid var(--accent-green-border);
+    color: var(--accent-green-dark);
 }
 
 .user-feedback-msg.error {
-    background: #fee2e2;
-    border: 1px solid #fecaca;
+    background: var(--accent-red-light);
+    border: 1px solid var(--accent-red-border);
     color: #991b1b;
 }
 
@@ -339,17 +339,17 @@
 .user-sublabel {
     font-size: 0.82rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .user-select {
     width: 100%;
     padding: 10px 14px;
-    border: 1.5px solid #cbd5e1;
+    border: 1.5px solid var(--border-strong);
     border-radius: 8px;
     font-size: 0.9rem;
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: var(--text-main);
+    background-color: var(--bg-page);
     cursor: pointer;
     transition: all 0.2s ease;
     outline: none;
@@ -357,14 +357,14 @@
 }
 
 .user-select:focus:not(:disabled) {
-    border-color: #0088a9;
-    background-color: #ffffff;
+    border-color: var(--color-teal);
+    background-color: var(--bg-surface);
     box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.12);
 }
 
 .user-select:disabled {
-    background-color: #e2e8f0;
-    color: #94a3b8;
+    background-color: var(--bg-surface-tertiary);
+    color: var(--text-light);
     cursor: not-allowed;
 }
 

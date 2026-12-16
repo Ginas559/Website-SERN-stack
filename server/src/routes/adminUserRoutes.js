@@ -3,6 +3,7 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/userController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { pageQuery, limitQuery, searchQuery, isDeleteQuery } = require("./validators/common");
 
 const router = express.Router();
 
@@ -11,30 +12,10 @@ router.use(protect, restrictTo("Admin"));
 router.get(
     "/",
     [
-        query("page")
-            .optional()
-            .isInt({ min: 1 })
-            .withMessage("Trang phải là số nguyên lớn hơn 0.")
-            .bail()
-            .toInt(),
-        query("limit")
-            .optional()
-            .isInt({ min: 1, max: 100 })
-            .withMessage("Số lượng mỗi trang phải từ 1 đến 100.")
-            .bail()
-            .toInt(),
-        query("search")
-            .optional()
-            .isString()
-            .withMessage("Từ khóa tìm kiếm phải là chuỗi.")
-            .bail()
-            .trim(),
-        query("isDelete")
-            .optional()
-            .isIn(["0", "1", 0, 1])
-            .withMessage("Cờ trạng thái xóa phải là 0 hoặc 1.")
-            .bail()
-            .toInt(),
+        pageQuery(),
+        limitQuery(),
+        searchQuery(),
+        isDeleteQuery(),
         query("role")
             .optional()
             .isIn(["Customer", "Admin", "Manager", "Employee", "Shipper", "customer", "admin", "manager", "employee", "shipper"])

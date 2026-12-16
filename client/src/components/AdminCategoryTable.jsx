@@ -1,6 +1,14 @@
 import { useState, useMemo } from 'react'
 import { RefreshIcon, TagIcon } from './common/Icons'
 import AdminConfirmModal from './AdminConfirmModal'
+import RowEditActions from './common/RowEditActions'
+import SortHeader from './common/SortHeader'
+import StatusBadge from './common/StatusBadge'
+import { useClientSort } from '../hooks/useClientSort'
+
+const SORT_ASCENDING_FIELDS = ['id', 'name', 'isDelete']
+const SORT_TEXT_FIELDS = ['name']
+const SORT_BOOLEAN_FIELDS = ['isDelete']
 
 function AdminCategoryTable({
   categories = [],
@@ -12,42 +20,10 @@ function AdminCategoryTable({
   onOpenEdit,
   onToggleStatus,
 }) {
-  const [sortBy, setSortBy] = useState('id')
-  const [sortOrder, setSortOrder] = useState('asc')
   const [pendingStatusCategory, setPendingStatusCategory] = useState(null)
 
-  const handleSort = (field) => {
-    if (sortBy === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortBy(field)
-      setSortOrder(field === 'bookCount' ? 'desc' : 'asc')
-    }
-  }
-
-  const handleResetFilters = () => {
-    setSortBy('id')
-    setSortOrder('asc')
-    if (onResetFilters) {
-      onResetFilters()
-    } else if (onSearchChange) {
-      onSearchChange('')
-    }
-  }
-
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder === 'asc' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
-  }
-
   const filteredCategories = useMemo(() => {
-    let list = categories.filter((cat) => {
+    return categories.filter((cat) => {
       if (!search || !search.trim()) return true
       const term = search.trim().toLowerCase()
       return (
@@ -55,25 +31,26 @@ function AdminCategoryTable({
         (cat.description && cat.description.toLowerCase().includes(term))
       )
     })
+  }, [categories, search])
 
-    return list.sort((a, b) => {
-      let valA = a[sortBy]
-      let valB = b[sortBy]
-      if (sortBy === 'name') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'isDelete') {
-        const numA = a.isDelete ? 1 : 0
-        const numB = b.isDelete ? 1 : 0
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      const numA = Number(valA) || 0
-      const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
-    })
-  }, [categories, search, sortBy, sortOrder])
+  const { sortBy, sortOrder, handleSort, resetSort, sortedItems: visibleCategories } = useClientSort({
+    items: filteredCategories,
+    defaultField: 'id',
+    defaultOrder: 'asc',
+    ascendingFields: SORT_ASCENDING_FIELDS,
+    textFields: SORT_TEXT_FIELDS,
+    booleanFields: SORT_BOOLEAN_FIELDS,
+  })
+  const sortHeaderProps = { sortBy, sortOrder, onSort: handleSort }
+
+  const handleResetFilters = () => {
+    resetSort()
+    if (onResetFilters) {
+      onResetFilters()
+    } else if (onSearchChange) {
+      onSearchChange('')
+    }
+  }
 
   return (
     <div className="admin-table-container">
@@ -102,61 +79,57 @@ function AdminCategoryTable({
       </div>
 
       <div className="admin-table-wrapper">
-        {loading && filteredCategories.length > 0 && <div className="admin-table-loading-bar" />}
+        {loading && visibleCategories.length > 0 && <div className="admin-table-loading-bar" />}
         <table className="admin-table admin-category-table">
           <thead>
             <tr>
-              <th
-                className={`admin-th-sortable ${sortBy === 'id' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="id"
+                label="ID"
                 style={{ width: '75px' }}
-                onClick={() => handleSort('id')}
                 title="Nhấn để sắp xếp theo ID"
-              >
-                ID {renderSortIndicator('id')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'name' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="name"
+                label="Tên thể loại"
                 style={{ width: '230px' }}
-                onClick={() => handleSort('name')}
                 title="Nhấn để sắp xếp theo Tên thể loại (A-Z)"
-              >
-                Tên thể loại {renderSortIndicator('name')}
-              </th>
+              />
               <th style={{ minWidth: '240px' }}>Mô tả</th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'bookCount' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="bookCount"
+                label="Số sách liên kết"
                 style={{ width: '165px', textAlign: 'center' }}
-                onClick={() => handleSort('bookCount')}
                 title="Nhấn để sắp xếp theo Số sách liên kết"
-              >
-                Số sách liên kết {renderSortIndicator('bookCount')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isDelete"
+                label="Trạng thái"
                 style={{ width: '135px' }}
-                onClick={() => handleSort('isDelete')}
                 title="Nhấn để sắp xếp theo Trạng thái"
-              >
-                Trạng thái {renderSortIndicator('isDelete')}
-              </th>
+              />
               <th style={{ width: '160px', textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>
-          <tbody className={loading && filteredCategories.length > 0 ? 'admin-tbody-loading' : ''}>
-            {loading && filteredCategories.length === 0 ? (
+          <tbody className={loading && visibleCategories.length > 0 ? 'admin-tbody-loading' : ''}>
+            {loading && visibleCategories.length === 0 ? (
               <tr>
                 <td colSpan="6" className="admin-table-empty">
                   Đang tải danh sách thể loại...
                 </td>
               </tr>
-            ) : filteredCategories.length === 0 ? (
+            ) : visibleCategories.length === 0 ? (
               <tr>
                 <td colSpan="6" className="admin-table-empty">
                   Không tìm thấy thể loại nào.
                 </td>
               </tr>
             ) : (
-              filteredCategories.map((cat) => {
+              visibleCategories.map((cat) => {
                 const isHidden = Boolean(cat.isDelete)
                 return (
                   <tr key={cat.id} className={isHidden ? 'admin-row-muted' : ''}>
@@ -178,27 +151,17 @@ function AdminCategoryTable({
                       </span>
                     </td>
                     <td>
-                      <span className={`admin-badge ${isHidden ? 'danger' : 'success'}`}>
-                        {isHidden ? 'Đã ẩn' : 'Hoạt động'}
-                      </span>
+                      <StatusBadge
+                        variant={isHidden ? 'danger' : 'success'}
+                        label={isHidden ? 'Đã ẩn' : 'Hoạt động'}
+                      />
                     </td>
                     <td>
-                      <div className="admin-action-buttons">
-                        <button
-                          type="button"
-                          className="admin-btn-action edit"
-                          onClick={() => onOpenEdit(cat)}
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className={`admin-btn-action ${isHidden ? 'restore' : 'hide'}`}
-                          onClick={() => setPendingStatusCategory(cat)}
-                        >
-                          {isHidden ? 'Hiện' : 'Ẩn'}
-                        </button>
-                      </div>
+                      <RowEditActions
+                        hidden={isHidden}
+                        onEdit={() => onOpenEdit(cat)}
+                        onToggle={() => setPendingStatusCategory(cat)}
+                      />
                     </td>
                   </tr>
                 )
@@ -210,7 +173,7 @@ function AdminCategoryTable({
 
       <div className="admin-table-footer">
         <div className="admin-total-indicator">
-          Tổng cộng: <strong>{filteredCategories.length}</strong> thể loại
+          Tổng cộng: <strong>{visibleCategories.length}</strong> thể loại
         </div>
       </div>
 

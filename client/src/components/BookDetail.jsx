@@ -4,9 +4,10 @@ import { useDispatch, useSelector } from "react-redux";
 import BookCard from "./BookCard";
 import BookReviews from "./BookReviews";
 import { addToCart } from "../store/slices/cartSlice";
-import { addToWishlist, removeFromWishlist } from "../store/slices/wishlistSlice";
+import { applyWishlistToggle } from '../utils/wishlistToggle';
 import { BookIcon, HeartIcon, MaterialCommunityIcon } from './common/Icons';
 import { formatCurrency } from '../utils/formatters';
+import { getAccessToken } from '../utils/authStorage';
 import IsbnBarcode from './IsbnBarcode';
 import BookShippingInfo from './BookShippingInfo';
 
@@ -24,7 +25,7 @@ function BookDetail({
 }) {
     const dispatch = useDispatch();
     const reduxWishlist = useSelector((state) => state.wishlist);
-    const isAuthenticated = Boolean(localStorage.getItem('accessToken'));
+    const isAuthenticated = Boolean(getAccessToken());
 
     const [quantity, setQuantity] = useState(1);
     const [addedNotice, setAddedNotice] = useState(null);
@@ -184,39 +185,15 @@ function BookDetail({
         setOptimisticFavorite(nextState);
         setIsFavoriteLocal(nextState);
 
-        if (isAuthenticated) {
-            if (nextState) {
-                dispatch(addToWishlist(book.id));
-            } else {
-                dispatch(removeFromWishlist(book.id));
-            }
-            return;
-        }
-
-        try {
-            const current = JSON.parse(localStorage.getItem('guestWishlist') || '[]');
-            if (nextState) {
-                if (!current.some((it) => (it.bookId || it.id) === book.id)) {
-                    current.push({
-                        id: book.id,
-                        bookId: book.id,
-                        title: book.title,
-                        author: book.author,
-                        price: originalPrice,
-                        discount,
-                        stock: stockCount,
-                        image: book.image
-                    });
-                }
-            } else {
-                const filtered = current.filter((it) => (it.bookId || it.id) !== book.id);
-                localStorage.setItem('guestWishlist', JSON.stringify(filtered));
-                return;
-            }
-            localStorage.setItem('guestWishlist', JSON.stringify(current));
-        } catch {
-            return;
-        }
+        applyWishlistToggle({
+            dispatch,
+            isAuthenticated,
+            book,
+            nextState,
+            price: originalPrice,
+            discount,
+            stock: stockCount
+        });
     };
 
     const handleBuyNow = async () => {

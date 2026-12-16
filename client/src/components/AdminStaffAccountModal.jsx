@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import branchService from '../services/branchService'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 const initialFormData = {
   fullName: '',
@@ -66,6 +67,16 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit, initialRole, initia
   const { branches, loading: branchesLoading, error: branchesError } = branchState
   const selectableBranches = branches.filter((branch) => formData.role === 'Manager' || Number(branch.is_active) === 1)
 
+  const handleClose = () => {
+    if (submitLockRef.current) return
+    setFormData(blankForm)
+    setError('')
+    setBranchState({ branches: [], loading: true, error: '' })
+    onClose()
+  }
+
+  useEscapeClose(isOpen, handleClose)
+
   if (!isOpen) return null
 
   const handleChange = (event) => {
@@ -83,14 +94,6 @@ function AdminStaffAccountModal({ isOpen, onClose, onSubmit, initialRole, initia
     } else if (error) {
       setError('')
     }
-  }
-
-  const handleClose = () => {
-    if (submitLockRef.current) return
-    setFormData(blankForm)
-    setError('')
-    setBranchState({ branches: [], loading: true, error: '' })
-    onClose()
   }
 
   const handleSubmit = async (event) => {

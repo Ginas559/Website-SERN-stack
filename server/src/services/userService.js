@@ -4,6 +4,8 @@ const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const { requireUserId, validatePositiveInt } = require("../utils/validators");
+const { normalizePagination } = require("../utils/pagination");
 
 function userStatusSnapshot(user) {
     if (!user) return null;
@@ -56,9 +58,7 @@ function validateProfileUpdate({ fullName, phoneNumber, address, avatar }) {
 }
 
 async function getProfile(userId) {
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
     const user = await userModel.findByIdSafe(userId);
     if (!user) {
@@ -74,9 +74,7 @@ async function getProfile(userId) {
 }
 
 async function updateProfile(userId, updateData = {}) {
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
     const status = await userModel.findStatusById(userId);
     if (!status) {
@@ -113,9 +111,7 @@ async function updateProfile(userId, updateData = {}) {
 }
 
 async function getAccountStatus(userId) {
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
     const status = await userModel.findStatusById(userId);
     if (!status) {
@@ -145,14 +141,15 @@ async function getAdminUsers(queryParams = {}) {
         sortOrder = "DESC"
     } = queryParams;
 
-    if (page !== undefined && (!Number.isInteger(Number(page)) || Number(page) < 1)) {
-        throw new AppError("Số trang phải là số nguyên lớn hơn 0.", 400);
-    }
-    if (limit !== undefined && (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100)) {
-        throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
-    }
-    if (branchId !== undefined && (!Number.isSafeInteger(Number(branchId)) || Number(branchId) <= 0)) {
-        throw new AppError("ID chi nhánh không hợp lệ.", 400);
+    const { page: safePage, limit: safeLimit } = normalizePagination({ page, limit }, {
+        pageSentinels: [],
+        limitSentinels: [],
+        maxPage: Infinity,
+        pageMessage: "Số trang phải là số nguyên lớn hơn 0.",
+        limitMessage: "Số lượng mỗi trang phải từ 1 đến 100."
+    });
+    if (branchId !== undefined) {
+        validatePositiveInt(branchId, "ID chi nhánh không hợp lệ.");
     }
 
     const normalizedRole = role
@@ -160,8 +157,8 @@ async function getAdminUsers(queryParams = {}) {
         : role;
 
     return userModel.findAllForAdmin({
-        page,
-        limit,
+        page: safePage,
+        limit: safeLimit,
         search,
         isDelete,
         role: normalizedRole,
@@ -174,9 +171,7 @@ async function getAdminUsers(queryParams = {}) {
 }
 
 async function getManagerStaff(managerId, queryParams = {}) {
-    if (!managerId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(managerId);
 
     const {
         page = 1,
@@ -184,12 +179,12 @@ async function getManagerStaff(managerId, queryParams = {}) {
         search
     } = queryParams;
 
-    if (!Number.isInteger(Number(page)) || Number(page) < 1 || Number(page) > 2147483647) {
-        throw new AppError("Số trang phải là số nguyên lớn hơn 0.", 400);
-    }
-    if (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100) {
-        throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
-    }
+    const { page: safePage, limit: safeLimit } = normalizePagination({ page, limit }, {
+        pageSentinels: [],
+        limitSentinels: [],
+        pageMessage: "Số trang phải là số nguyên lớn hơn 0.",
+        limitMessage: "Số lượng mỗi trang phải từ 1 đến 100."
+    });
     if (search !== undefined && typeof search !== "string") {
         throw new AppError("Từ khóa tìm kiếm phải là chuỗi.", 400);
     }
@@ -198,8 +193,8 @@ async function getManagerStaff(managerId, queryParams = {}) {
     }
 
     const result = await userModel.findAllForManager(managerId, {
-        page: Number(page),
-        limit: Number(limit),
+        page: safePage,
+        limit: safeLimit,
         search: typeof search === "string" ? search.trim() : undefined
     });
     if (!result) {

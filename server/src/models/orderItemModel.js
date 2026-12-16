@@ -1,17 +1,14 @@
 const { sql, connectDB } = require("../config/connectDB");
-const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
 
 const orderItemColumns = "order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, book_original_unit_price, book_applied_discount_percent, book_promotion_type, createdAt, updatedAt";
 const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.book_title, INSERTED.book_author, INSERTED.book_isbn, INSERTED.book_publisher, INSERTED.book_publication_year, INSERTED.book_edition, INSERTED.book_image, INSERTED.book_unit_price, INSERTED.book_original_unit_price, INSERTED.book_applied_discount_percent, INSERTED.book_promotion_type, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderItemWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        throw new AppError("Cuốn sách này đã tồn tại trong chi tiết đơn hàng.", 409, error);
-    }
-    if (error && error.number === 547) {
-        throw new AppError("Ràng buộc chi tiết đơn hàng không hợp lệ (đơn hàng hoặc cuốn sách không tồn tại).", 400, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Cuốn sách này đã tồn tại trong chi tiết đơn hàng.",
+        fkMsg: "Ràng buộc chi tiết đơn hàng không hợp lệ (đơn hàng hoặc cuốn sách không tồn tại)."
+    });
 }
 
 async function create({

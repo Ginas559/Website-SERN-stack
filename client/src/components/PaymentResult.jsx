@@ -2,10 +2,7 @@ import { useState, useEffect } from 'react'
 import orderService from '../services/orderService'
 import { MaterialCommunityIcon } from './common/Icons'
 import './PaymentResult.css'
-
-function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
-}
+import { formatCurrency } from '../utils/formatters'
 
 function formatDate(dateStr) {
   if (!dateStr) return 'Vừa xong'

@@ -3,13 +3,13 @@
   top: 0;
   z-index: 1000;
   width: 100%;
-  background: #ffffff;
+  background: var(--bg-surface);
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
 }
 
 .lumina-topbar {
   background: #0b1f30;
-  color: #94a3b8;
+  color: var(--text-light);
   font-size: 0.76rem;
   padding: 6px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -47,12 +47,12 @@
 }
 
 .topbar-divider {
-  color: #475569;
+  color: var(--text-body);
 }
 
 .lumina-main-header {
-  background: #ffffff;
-  border-bottom: 1.5px solid #e2e8f0;
+  background: var(--bg-surface);
+  border-bottom: 1.5px solid var(--border-subtle);
 }
 
 .lumina-header-container {
@@ -79,8 +79,8 @@
   width: 35px;
   height: 35px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #0088a9 0%, #0d9488 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--color-teal) 0%, #0d9488 100%);
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,7 +91,7 @@
   font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1.35rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--text-main);
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -107,16 +107,16 @@
   display: flex;
   align-items: center;
   height: 44px;
-  background: #f8fafc;
-  border: 1.5px solid #cbd5e1;
+  background: var(--bg-page);
+  border: 1.5px solid var(--border-strong);
   border-radius: 999px;
   padding: 2px 4px 2px 20px;
   transition: all 0.2s ease;
 }
 
 .search-input-wrap:focus-within {
-  border-color: #0088a9;
-  background: #ffffff;
+  border-color: var(--color-teal);
+  background: var(--bg-surface);
   box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.12);
 }
 
@@ -126,14 +126,14 @@
   background: transparent;
   outline: none;
   font-size: 0.94rem;
-  color: #0f172a;
+  color: var(--text-main);
   font-family: inherit;
   padding: 0;
   height: 100%;
 }
 
 .lumina-search-input::placeholder {
-  color: #94a3b8;
+  color: var(--text-light);
 }
 
 .lumina-search-form .lumina-search-btn,
@@ -143,8 +143,8 @@ button.lumina-search-btn {
   justify-content: center;
   gap: 6px;
   height: 38px;
-  background: #0088a9;
-  color: #ffffff;
+  background: var(--color-teal);
+  color: var(--text-inverse);
   border: none;
   border-radius: 999px !important;
   padding: 0 20px;
@@ -159,7 +159,7 @@ button.lumina-search-btn {
 
 .lumina-search-form .lumina-search-btn:hover,
 button.lumina-search-btn:hover {
-  background: #007390;
+  background: var(--color-teal-hover);
   box-shadow: 0 4px 10px rgba(0, 136, 169, 0.3);
 }
 
@@ -174,8 +174,8 @@ button.lumina-search-btn:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
   border-radius: 999px;
   padding: 6px 10px;
   color: #1e293b;
@@ -189,16 +189,16 @@ button.lumina-search-btn:hover {
 }
 
 .lumina-nav-pill-btn:hover {
-  border-color: #0088a9;
-  background: #f0fdfa;
-  color: #0088a9;
+  border-color: var(--color-teal);
+  background: var(--color-teal-surface);
+  color: var(--color-teal);
   box-shadow: 0 2px 8px rgba(0, 136, 169, 0.12);
 }
 
 .lumina-nav-pill-btn.active {
-  border-color: #0088a9;
-  background: #e6f4f8;
-  color: #0088a9;
+  border-color: var(--color-teal);
+  background: var(--color-teal-light);
+  color: var(--color-teal);
   font-weight: 700;
   box-shadow: 0 0 0 2px rgba(0, 136, 169, 0.18);
 }
@@ -216,8 +216,8 @@ button.lumina-search-btn:hover {
 }
 
 .pill-badge {
-  background: #0088a9;
-  color: #ffffff;
+  background: var(--color-teal);
+  color: var(--text-inverse);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 1px 6px;

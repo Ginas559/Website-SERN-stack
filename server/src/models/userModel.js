@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
+const { isDuplicateKeyError } = require("../utils/dbErrors");
+const { normalizePagination, buildPage } = require("../utils/pagination");
 const { authRateLimits } = require("../config/config");
 
 const safeProfileColumns = "id, username, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
@@ -597,7 +599,7 @@ async function changePassword(userId, currentPasswordHash, passwordHash) {
 
 
 function handleUserWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
+    if (isDuplicateKeyError(error)) {
         if (String(error.message || "").includes("UX_users_one_live_manager_per_branch")) {
             throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, error, {
                 code: "BRANCH_MANAGER_EXISTS"
@@ -670,9 +672,7 @@ async function findAllForAdmin({
     sortOrder = "DESC"
 } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     const whereClauses = [];
     const countReq = pool.request();
@@ -747,20 +747,12 @@ async function findAllForAdmin({
                                          ORDER BY dbo.Users.${sortColumn} ${direction}, dbo.Users.id DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
-    return {
-        users: listRes.recordset,
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: Math.ceil(total / safeLimit) || 1
-    };
+    return buildPage(listRes.recordset, total, safePage, safeLimit, { rowsKey: "users", minTotalPages: 1 });
 }
 
 async function findAllForManager(managerId, { page = 1, limit = 10, search } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
     const searchPattern = typeof search === "string" && search.trim()
         ? `%${search.trim()}%`
         : null;
@@ -837,23 +829,25 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
             name: managerBranchName || null,
             code: managerBranchCode || null
         },
-        users: result.recordset
-            .filter((user) => user.id !== null)
-            .map((user) => ({
-                id: user.id,
-                username: user.username,
-                full_name: user.full_name,
-                email: user.email,
-                phone_number: user.phone_number,
-                role: user.role,
-                isVerified: user.isVerified,
-                createdAt: user.createdAt,
-                updatedAt: user.updatedAt
-            })),
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: Math.ceil(total / safeLimit)
+        ...buildPage(
+            result.recordset
+                .filter((user) => user.id !== null)
+                .map((user) => ({
+                    id: user.id,
+                    username: user.username,
+                    full_name: user.full_name,
+                    email: user.email,
+                    phone_number: user.phone_number,
+                    role: user.role,
+                    isVerified: user.isVerified,
+                    createdAt: user.createdAt,
+                    updatedAt: user.updatedAt
+                })),
+            total,
+            safePage,
+            safeLimit,
+            { rowsKey: "users" }
+        )
     };
 }
 

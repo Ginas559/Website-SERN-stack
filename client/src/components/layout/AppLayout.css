@@ -2,8 +2,8 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-page, #f8fafc);
-  color: var(--text-main, #0f172a);
+  background-color: var(--bg-page, var(--bg-page));
+  color: var(--text-main, var(--text-main));
 }
 
 .lumina-main-content {

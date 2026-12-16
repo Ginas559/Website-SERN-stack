@@ -9,6 +9,9 @@ import { addToCart } from '../store/slices/cartSlice';
 import WishlistCard from './WishlistCard';
 import EmptyWishlist from './EmptyWishlist';
 import { MaterialCommunityIcon } from './common/Icons';
+import { useGuestStorageSync, useEscapeClose } from '../utils/listSyncHooks';
+import { useToast } from '../hooks/useToast';
+import { getAccessToken } from '../utils/authStorage';
 import './Wishlist.css';
 
 function cleanWishlistData(rawList) {
@@ -60,7 +63,7 @@ function WishlistPage({
 }) {
     const dispatch = useDispatch();
     const reduxWishlist = useSelector((state) => state.wishlist);
-    const isAuthenticated = Boolean(sessionStorage.getItem('accessToken'));
+    const isAuthenticated = Boolean(getAccessToken());
 
     const [localGuestItems, setLocalGuestItems] = useState(() => {
         if (wishlist && Array.isArray(wishlist.items)) return cleanWishlistData(wishlist.items);
@@ -89,40 +92,13 @@ function WishlistPage({
         }
     }, [isAuthenticated, reduxWishlist.fetchStatus, dispatch]);
 
-    const [toast, setToast] = useState(null);
+    const { toast, triggerToast } = useToast();
     const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
 
-    const triggerToast = useCallback((message, type = 'success') => {
-        setToast({ message, type });
-        setTimeout(() => {
-            setToast(null);
-        }, 3000);
-    }, []);
+    useGuestStorageSync('guestWishlist', cleanWishlistData, setLocalGuestItems);
 
-    useEffect(() => {
-        const handleStorage = (e) => {
-            if (e.key === 'guestWishlist') {
-                try {
-                    const next = JSON.parse(e.newValue || '[]');
-                    setLocalGuestItems(cleanWishlistData(next));
-                } catch {
-                    setLocalGuestItems([]);
-                }
-            }
-        };
-        window.addEventListener('storage', handleStorage);
-        return () => window.removeEventListener('storage', handleStorage);
-    }, []);
-
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape' && showClearConfirmModal) {
-                setShowClearConfirmModal(false);
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [showClearConfirmModal]);
+    const closeClearConfirmModal = useCallback(() => setShowClearConfirmModal(false), []);
+    useEscapeClose(showClearConfirmModal, closeClearConfirmModal);
 
     const handleAddToCart = (book) => {
         if (onAddToCartOverride) {

@@ -1,8 +1,9 @@
 const { sql, connectDB } = require("../config/connectDB");
 const branchInventoryModel = require("./branchInventoryModel");
 const AppError = require("../utils/AppError");
+const { MAX_INT32 } = require("../constants/sqlFragments");
+const { buildPage } = require("../utils/pagination");
 
-const MAX_INT32 = 2147483647;
 const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount, purchase_price";
 const publicBookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount";
 const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.isbn, INSERTED.publisher, INSERTED.publication_year, INSERTED.edition, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount, INSERTED.purchase_price";
@@ -299,11 +300,7 @@ async function findAllWithColumns(columns, {
         : 500000;
 
     return {
-        books,
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 1,
+        ...buildPage(books, total, page, limit, { rowsKey: "books", minTotalPages: 1 }),
         priceRange: {
             min: 0,
             max: roundedMaxPrice,

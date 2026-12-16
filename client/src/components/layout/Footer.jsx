@@ -2,6 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { MaterialCommunityIcon } from '../common/Icons'
 import './Footer.css'
 
+const aboutLinks = ['Giới thiệu nhà sách', 'Hệ thống phân phối', 'Tuyển dụng nhân sự', 'Chính sách bảo mật']
+const supportLinks = ['Trung tâm trợ giúp', 'Chính sách đổi trả', 'Phương thức thanh toán', 'Chính sách vận chuyển']
+
+function FooterLinkColumn({ title, links, onLinkClick }) {
+  return (
+    <div className="footer-col">
+      <h4 className="footer-col-title">{title}</h4>
+      <ul className="footer-links-list">
+        {links.map((label) => (
+          <li key={label}><button type="button" className="footer-link-btn" onClick={() => onLinkClick('books')}>{label}</button></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function Footer({ onNavigate = null }) {
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState(false)
@@ -56,25 +72,9 @@ export default function Footer({ onNavigate = null }) {
             </div>
           </div>
 
-          <div className="footer-col">
-            <h4 className="footer-col-title">VỀ BOOKSTORE</h4>
-            <ul className="footer-links-list">
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Giới thiệu nhà sách</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Hệ thống phân phối</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Tuyển dụng nhân sự</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Chính sách bảo mật</button></li>
-            </ul>
-          </div>
+          <FooterLinkColumn title="VỀ BOOKSTORE" links={aboutLinks} onLinkClick={handleLinkClick} />
 
-          <div className="footer-col">
-            <h4 className="footer-col-title">HỖ TRỢ KHÁCH HÀNG</h4>
-            <ul className="footer-links-list">
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Trung tâm trợ giúp</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Chính sách đổi trả</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Phương thức thanh toán</button></li>
-              <li><button type="button" className="footer-link-btn" onClick={() => handleLinkClick('books')}>Chính sách vận chuyển</button></li>
-            </ul>
-          </div>
+          <FooterLinkColumn title="HỖ TRỢ KHÁCH HÀNG" links={supportLinks} onLinkClick={handleLinkClick} />
 
           <div className="footer-col newsletter-col">
             <h4 className="footer-col-title">ĐĂNG KÝ NHẬN TIN</h4>

@@ -2,10 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import storePolicyService from '../services/storePolicyService'
 import { DEFAULT_SHIPPING_RULE, invalidateShippingRuleCache } from '../utils/pricing'
 import { MaterialCommunityIcon } from './common/Icons'
-
-function formatVnd(amount) {
-  return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
-}
+import { formatCurrency } from '../utils/formatters'
 
 function evaluatePolicyRisks(fee, threshold) {
   if (
@@ -35,29 +32,29 @@ function evaluatePolicyRisks(fee, threshold) {
   }
   if (fee > 0 && fee < 10000) {
     markSeverity('danger')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) quá thấp (dưới 10.000 đ) — dễ gây bù lỗ phí vận chuyển hoặc do gõ thiếu số 0.`)
+    risks.push(`Phí giao hàng tiêu chuẩn (${formatCurrency(fee)}) quá thấp (dưới 10.000 đ) — dễ gây bù lỗ phí vận chuyển hoặc do gõ thiếu số 0.`)
   } else if (fee > 100000) {
     markSeverity('danger')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) quá cao (trên 100.000 đ) — dễ làm khách hàng hủy đơn hoặc do gõ thừa số 0.`)
+    risks.push(`Phí giao hàng tiêu chuẩn (${formatCurrency(fee)}) quá cao (trên 100.000 đ) — dễ làm khách hàng hủy đơn hoặc do gõ thừa số 0.`)
   } else if (fee >= 50000) {
     markSeverity('warning')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) cao hơn mặt bằng phổ thông (25.000 đ - 45.000 đ).`)
+    risks.push(`Phí giao hàng tiêu chuẩn (${formatCurrency(fee)}) cao hơn mặt bằng phổ thông (25.000 đ - 45.000 đ).`)
   }
 
   if (fee > 0 && threshold > 0 && fee >= threshold) {
     markSeverity('danger')
-    risks.push(`Phí giao hàng (${formatVnd(fee)}) đang lớn hơn hoặc bằng ngưỡng miễn phí ship (${formatVnd(threshold)}), gây mâu thuẫn chính sách.`)
+    risks.push(`Phí giao hàng (${formatCurrency(fee)}) đang lớn hơn hoặc bằng ngưỡng miễn phí ship (${formatCurrency(threshold)}), gây mâu thuẫn chính sách.`)
   }
 
   if (threshold > 0 && threshold < 100000) {
     markSeverity('danger')
-    risks.push(`Ngưỡng miễn phí ship (${formatVnd(threshold)}) quá rẻ (dưới 100.000 đ) — đơn sách nhỏ cũng được freeship, có nguy cơ hụt lợi nhuận.`)
+    risks.push(`Ngưỡng miễn phí ship (${formatCurrency(threshold)}) quá rẻ (dưới 100.000 đ) — đơn sách nhỏ cũng được freeship, có nguy cơ hụt lợi nhuận.`)
   } else if (threshold > 2000000) {
     markSeverity('warning')
-    risks.push(`Ngưỡng miễn phí ship (${formatVnd(threshold)}) quá cao (trên 2.000.000 đ) — khách hàng rất khó đạt freeship, có thể giảm tỷ lệ chốt đơn.`)
+    risks.push(`Ngưỡng miễn phí ship (${formatCurrency(threshold)}) quá cao (trên 2.000.000 đ) — khách hàng rất khó đạt freeship, có thể giảm tỷ lệ chốt đơn.`)
   } else if (threshold >= 100000 && threshold < 150000) {
     markSeverity('warning')
-    risks.push(`Ngưỡng miễn phí ship (${formatVnd(threshold)}) thấp hơn đáng kể so với mức mặc định (250.000 đ).`)
+    risks.push(`Ngưỡng miễn phí ship (${formatCurrency(threshold)}) thấp hơn đáng kể so với mức mặc định (250.000 đ).`)
   }
 
   return { severity, risks }
@@ -226,11 +223,11 @@ function AdminShippingPolicyCard({ onShowToast }) {
   const isGlobalFreeShip = savedSnapshot.standardFee === 0 || savedSnapshot.freeThreshold === 0
   const feePreviewText =
     Number.isInteger(parsedFee) && parsedFee >= 0
-      ? `Hiển thị: ${formatVnd(parsedFee)}${parsedFee === 0 ? ' (Miễn phí toàn shop)' : ''}`
+      ? `Hiển thị: ${formatCurrency(parsedFee)}${parsedFee === 0 ? ' (Miễn phí toàn shop)' : ''}`
       : 'Vui lòng nhập số nguyên không âm'
   const thresholdPreviewText =
     Number.isInteger(parsedThreshold) && parsedThreshold >= 0
-      ? `Hiển thị: ${formatVnd(parsedThreshold)}${parsedThreshold === 0 ? ' (Freeship mọi đơn hàng)' : ''}`
+      ? `Hiển thị: ${formatCurrency(parsedThreshold)}${parsedThreshold === 0 ? ' (Freeship mọi đơn hàng)' : ''}`
       : 'Vui lòng nhập số nguyên không âm'
 
   return (
@@ -243,7 +240,7 @@ function AdminShippingPolicyCard({ onShowToast }) {
               ? 'Đang tải cấu hình từ SQL Server...'
               : isGlobalFreeShip
                 ? 'Đang áp dụng: Miễn phí vận chuyển cho toàn bộ đơn hàng'
-                : `Đang áp dụng: Phí chuẩn ${formatVnd(savedSnapshot.standardFee)} • Miễn phí ship cho đơn từ ${formatVnd(savedSnapshot.freeThreshold)}`}
+                : `Đang áp dụng: Phí chuẩn ${formatCurrency(savedSnapshot.standardFee)} • Miễn phí ship cho đơn từ ${formatCurrency(savedSnapshot.freeThreshold)}`}
           </p>
         </div>
         <div className="admin-policy-presets">
@@ -253,7 +250,7 @@ function AdminShippingPolicyCard({ onShowToast }) {
             disabled={loading || saving || isDefaultInForm}
             onClick={handleApplyDefaultPreset}
           >
-             <><MaterialCommunityIcon name="sync" size={15} /> Mặc định ({formatVnd(DEFAULT_SHIPPING_RULE.standardFee)} / {formatVnd(DEFAULT_SHIPPING_RULE.freeThreshold)})</>
+             <><MaterialCommunityIcon name="sync" size={15} /> Mặc định ({formatCurrency(DEFAULT_SHIPPING_RULE.standardFee)} / {formatCurrency(DEFAULT_SHIPPING_RULE.freeThreshold)})</>
           </button>
           <button
             type="button"
@@ -379,13 +376,13 @@ function AdminShippingPolicyCard({ onShowToast }) {
               <div className="admin-policy-modal-compare">
                 <div className="admin-policy-compare-box">
                   <span className="admin-policy-compare-label">Đang áp dụng</span>
-                  <span>Phí chuẩn: <strong>{formatVnd(savedSnapshot.standardFee)}</strong></span>
-                  <span>Freeship từ: <strong>{formatVnd(savedSnapshot.freeThreshold)}</strong></span>
+                  <span>Phí chuẩn: <strong>{formatCurrency(savedSnapshot.standardFee)}</strong></span>
+                  <span>Freeship từ: <strong>{formatCurrency(savedSnapshot.freeThreshold)}</strong></span>
                 </div>
                 <div className="admin-policy-compare-box next">
                   <span className="admin-policy-compare-label">Sắp thay đổi thành</span>
-                  <span>Phí chuẩn: <strong>{formatVnd(pendingConfirm.standardFee)}</strong></span>
-                  <span>Freeship từ: <strong>{formatVnd(pendingConfirm.freeThreshold)}</strong></span>
+                  <span>Phí chuẩn: <strong>{formatCurrency(pendingConfirm.standardFee)}</strong></span>
+                  <span>Freeship từ: <strong>{formatCurrency(pendingConfirm.freeThreshold)}</strong></span>
                 </div>
               </div>
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import debounce from 'lodash.debounce';
 import { BookIcon } from './common/Icons';
+import { formatCurrency } from '../utils/formatters';
 
 function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect }) {
     const [imgError, setImgError] = useState(false);
@@ -74,8 +75,6 @@ function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect
         }
     };
 
-    const formatPrice = (val) => Number(val).toLocaleString('vi-VN') + ' đ';
-
     return (
         <tr className={`cart-table-row ${isOutOfStock ? 'out-of-stock-row' : ''}`}>
             <td className="cart-cell-select">
@@ -116,10 +115,10 @@ function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect
             </td>
             <td className="cart-cell-price">
                 <div className="cart-price-block">
-                    <span className="cart-price-current">{formatPrice(finalPrice)}</span>
+                    <span className="cart-price-current">{formatCurrency(finalPrice)}</span>
                     {discount > 0 && (
                         <div className="cart-price-discount-wrap">
-                            <span className="cart-price-original">{formatPrice(price)}</span>
+                            <span className="cart-price-original">{formatCurrency(price)}</span>
                             <span className="cart-discount-badge">{isFlashSale ? `Flash Sale · -${item.flashSaleDiscount ?? discount}%` : `-${discount}%`}</span>
                         </div>
                     )}
@@ -163,7 +162,7 @@ function CartItem({ item, onUpdateQuantity, onRemove, isSelected, onToggleSelect
             </td>
             <td className="cart-cell-subtotal">
                 <span className="cart-subtotal-text">
-                    {isOutOfStock ? '0 đ' : formatPrice(itemTotal)}
+                    {isOutOfStock ? '0 đ' : formatCurrency(itemTotal)}
                 </span>
             </td>
             <td className="cart-cell-action">

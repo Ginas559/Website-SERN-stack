@@ -2,9 +2,9 @@ const express = require("express");
 const { param } = require("express-validator");
 const controller = require("../controllers/categoryController");
 const validate = require("../middleware/validateMiddleware");
+const { MAX_INT32 } = require("../constants/sqlFragments");
 
 const router = express.Router();
-const MAX_INT32 = 2147483647;
 
 router.get("/", controller.getPublicAll);
 

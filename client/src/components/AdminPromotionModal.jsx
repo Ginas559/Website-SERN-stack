@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function toInputDate(dateStr) {
   if (!dateStr) return ''
@@ -364,6 +365,8 @@ function AdminPromotionModal({
   onClose,
   onSave,
 }) {
+  useEscapeClose(isOpen, onClose)
+
   if (!isOpen) return null
 
   return (

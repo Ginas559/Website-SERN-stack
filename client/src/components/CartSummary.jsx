@@ -1,3 +1,5 @@
+import { formatCurrency } from '../utils/formatters';
+
 function CartSummary({ 
     selectedCount, 
     subtotal, 
@@ -7,8 +9,6 @@ function CartSummary({
     onContinueShopping,
     isCheckingOut
 }) {
-    const formatPrice = (val) => Number(val).toLocaleString('vi-VN') + ' đ';
-
     return (
         <div className="cart-summary-card">
             <h3 className="cart-summary-title">Tóm tắt đơn hàng</h3>
@@ -20,7 +20,7 @@ function CartSummary({
 
             <div className="cart-summary-row">
                 <span className="cart-summary-label">Tạm tính:</span>
-                <span className="cart-summary-value">{formatPrice(subtotal)}</span>
+                <span className="cart-summary-value">{formatCurrency(subtotal)}</span>
             </div>
 
             <div className="cart-summary-row">
@@ -29,7 +29,7 @@ function CartSummary({
                     {shippingFee === 0 ? (
                         <span className="cart-free-shipping-badge">Miễn phí</span>
                     ) : (
-                        formatPrice(shippingFee)
+                        formatCurrency(shippingFee)
                     )}
                 </span>
             </div>
@@ -38,7 +38,7 @@ function CartSummary({
 
             <div className="cart-summary-row total-row">
                 <span className="cart-summary-label-total">Tổng thanh toán:</span>
-                <span className="cart-summary-value-total">{formatPrice(total)}</span>
+                <span className="cart-summary-value-total">{formatCurrency(total)}</span>
             </div>
             <div className="cart-vat-note">(Đã bao gồm thuế VAT nếu có)</div>
 

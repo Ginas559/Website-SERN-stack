@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MaterialCommunityIcon } from './common/Icons'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function AdminUserBlockModal({
   isOpen,
@@ -10,6 +11,8 @@ function AdminUserBlockModal({
   const [blockReason, setBlockReason] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  useEscapeClose(isOpen, onClose)
 
   if (!isOpen || !user) return null
 

@@ -12,25 +12,25 @@
 }
 
 .intro {
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .eyebrow {
   letter-spacing: 0.18em;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #0088a9;
+  color: var(--color-teal);
 }
 
 h1 {
   font-size: clamp(3rem, 5.5vw, 5.4rem);
   line-height: 1.05;
   margin: 24px 0;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 h1 em {
-  color: #0088a9;
+  color: var(--color-teal);
   font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-style: normal;
@@ -38,17 +38,17 @@ h1 em {
 
 .intro p {
   max-width: 420px;
-  color: #475569;
+  color: var(--text-body);
   line-height: 1.7;
   font-size: 1.05rem;
 }
 
 .card {
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--bg-surface);
+  color: var(--text-main);
   border-radius: 20px;
   padding: 40px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-subtle);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.07);
 }
 
@@ -60,12 +60,12 @@ h1 em {
 .tabs {
   display: flex;
   gap: 24px;
-  border-bottom: 1.5px solid #e2e8f0;
+  border-bottom: 1.5px solid var(--border-subtle);
   margin-bottom: 32px;
 }
 
 .tabs button, .link {
-  color: #64748b;
+  color: var(--text-muted);
   border: 0;
   background: none;
   padding: 0 0 12px;
@@ -76,18 +76,18 @@ h1 em {
 }
 
 .tabs button.active {
-  color: #0088a9;
-  border-bottom: 2.5px solid #0088a9;
+  color: var(--color-teal);
+  border-bottom: 2.5px solid var(--color-teal);
 }
 
 h2 {
   margin: 0 0 8px;
   font-size: 1.8rem;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .muted {
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 0.92rem;
 }
 
@@ -102,17 +102,17 @@ form {
   gap: 6px;
   font-size: 0.84rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-secondary);
 }
 
 .auth-card input {
   width: 100%;
   box-sizing: border-box;
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid var(--border-strong);
   border-radius: 8px;
   padding: 12px 14px;
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--bg-surface);
+  color: var(--text-main);
   font: inherit;
   font-size: 0.95rem;
   transition: border-color 0.2s ease;
@@ -120,15 +120,15 @@ form {
 
 .auth-card input:focus {
   outline: none;
-  border-color: #0088a9;
+  border-color: var(--color-teal);
   box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.12);
 }
 
 .auth-card button[type="submit"] {
   border: 0;
   border-radius: 8px;
-  background: #0088a9;
-  color: #ffffff;
+  background: var(--color-teal);
+  color: var(--text-inverse);
   padding: 13px 18px;
   font: inherit;
   font-weight: 700;
@@ -137,11 +137,11 @@ form {
 }
 
 .auth-card button[type="submit"]:hover:not(:disabled) {
-  background: #007390;
+  background: var(--color-teal-hover);
 }
 
 .link {
-  color: #0088a9;
+  color: var(--color-teal);
   margin-top: 16px;
   font-size: 0.88rem;
   display: inline-block;
@@ -161,15 +161,15 @@ form {
 }
 
 .success {
-  color: #065f46;
-  background: #d1fae5;
-  border: 1px solid #a7f3d0;
+  color: var(--accent-green-dark);
+  background: var(--accent-green-light);
+  border: 1px solid var(--accent-green-border);
 }
 
 .error {
   color: #991b1b;
-  background: #fee2e2;
-  border: 1px solid #fecaca;
+  background: var(--accent-red-light);
+  border: 1px solid var(--accent-red-border);
 }
 
 .welcome {
@@ -179,7 +179,7 @@ form {
 
 .welcome h1 {
   font-size: 3rem;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .welcome form {
@@ -190,7 +190,7 @@ form {
 .secondary {
   margin-left: 10px;
   background: #64748b;
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
 .secondary:hover {

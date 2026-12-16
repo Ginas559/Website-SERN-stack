@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import auditLogService from '../services/auditLogService'
+import { formatDateTimeLocale } from '../utils/formatters'
 import './AdminAuditLogTable.css'
 
 const ACTIONS = ['', 'CREATE_BOOK', 'UPDATE_BOOK', 'ARCHIVE_BOOK', 'RESTORE_BOOK', 'CREATE_CATEGORY', 'UPDATE_CATEGORY', 'ARCHIVE_CATEGORY', 'RESTORE_CATEGORY', 'CREATE_DISCOUNT', 'UPDATE_DISCOUNT', 'ARCHIVE_DISCOUNT', 'RESTORE_DISCOUNT', 'UPDATE_ORDER_STATUS', 'ASSIGN_ORDER_SHIPPER', 'ARCHIVE_REVIEW', 'RESTORE_REVIEW', 'BLOCK_USER', 'RESTORE_USER', 'CREATE_BRANCH', 'UPDATE_BRANCH', 'ACTIVATE_BRANCH', 'DEACTIVATE_BRANCH', 'ARCHIVE_BRANCH', 'UPDATE_BRANCH_STOCK']
 const ENTITIES = ['', 'BOOK', 'CATEGORY', 'DISCOUNT', 'ORDER', 'ORDER_ASSIGNMENT', 'REVIEW', 'USER', 'BRANCH']
 
-function formatDate(value) {
-  if (!value) return '—'
-  return new Date(value).toLocaleString('vi-VN')
-}
+const formatDate = formatDateTimeLocale
 
 function snapshotEntries(value) {
   if (!value) return []

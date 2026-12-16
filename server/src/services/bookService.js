@@ -2,7 +2,9 @@ const bookModel = require("../models/bookModel");
 const branchModel = require("../models/branchModel");
 const branchInventoryModel = require("../models/branchInventoryModel");
 const AppError = require("../utils/AppError");
-const MAX_INT32 = 2147483647;
+const { MAX_INT32 } = require("../constants/sqlFragments");
+const { validatePositiveInt } = require("../utils/validators");
+const { normalizePagination: normalizePaginationOptions } = require("../utils/pagination");
 const { sql, connectDB } = require("../config/connectDB");
 const auditLogService = require("./auditLogService");
 const { applyEffectivePricing } = require("../utils/pricing");
@@ -18,11 +20,7 @@ function bookAuditSnapshot(book) {
 
 
 function validateBookId(id) {
-    const bookId = Number(id);
-    if (!Number.isInteger(bookId) || bookId <= 0 || bookId > MAX_INT32) {
-        throw new AppError("ID sách không hợp lệ.", 400);
-    }
-    return bookId;
+    return validatePositiveInt(id, "ID sách không hợp lệ.");
 }
 
 function validateNumber(value, field, { min, max } = {}) {
@@ -37,17 +35,11 @@ function validateNumber(value, field, { min, max } = {}) {
 }
 
 function normalizePagination(options = {}) {
-    const page = options.page === undefined || options.page === null || options.page === ""
-        ? 1
-        : Number(options.page);
-    const limit = options.limit === undefined ? 10 : Number(options.limit);
-
-    if (!Number.isFinite(page) || !Number.isInteger(page) || page <= 0 || page > MAX_INT32) {
-        throw new AppError("Số trang không hợp lệ.", 400);
-    }
-    if (!Number.isFinite(limit) || !Number.isInteger(limit) || limit <= 0 || limit > 100) {
-        throw new AppError("Số lượng mỗi trang phải là số nguyên từ 1 đến 100.", 400);
-    }
+    const { page, limit } = normalizePaginationOptions(options, {
+        limitSentinels: [undefined],
+        pageMessage: "Số trang không hợp lệ.",
+        limitMessage: "Số lượng mỗi trang phải là số nguyên từ 1 đến 100."
+    });
 
     return { page, limit };
 }
@@ -288,10 +280,7 @@ async function changeBookStatus(id, isDelete, auditRequest = null) {
 
 async function resolveBranchContext(rawBranchId, { activeOnly = false } = {}) {
     if (rawBranchId !== undefined && rawBranchId !== null && rawBranchId !== "") {
-        const branchId = Number(rawBranchId);
-        if (!Number.isInteger(branchId) || branchId <= 0 || branchId > MAX_INT32) {
-            throw new AppError("Mã chi nhánh không hợp lệ.", 400);
-        }
+        const branchId = validatePositiveInt(rawBranchId, "Mã chi nhánh không hợp lệ.");
         const branch = await branchModel.findById(branchId, { includeDeleted: false });
         if (!branch || (activeOnly && !branch.is_active)) {
             throw new AppError("Không tìm thấy chi nhánh.", 404);
@@ -313,6 +302,19 @@ function applyBranchStockToBook(book, branch, stockQuantity, explicit) {
         total_quantity: totalQuantity,
         quantity: explicit ? branchQuantity : totalQuantity,
     };
+}
+
+async function applyBranchStockToBooks(result, branch, explicit) {
+    if (branch && result.books.length > 0) {
+        const stockMap = await branchInventoryModel.getStockByBranchMap(
+            branch.id,
+            result.books.map((book) => book.id)
+        );
+        result.books = result.books.map((book) =>
+            applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
+        );
+    }
+    return result;
 }
 
 async function getBookById(id, options = {}) {
@@ -363,10 +365,7 @@ async function getClientBooks(options = {}) {
 
     let categoryId = null;
     if (options.categoryId !== undefined && options.categoryId !== null && options.categoryId !== "") {
-        categoryId = Number(options.categoryId);
-        if (Number.isNaN(categoryId) || !Number.isInteger(categoryId) || categoryId <= 0 || categoryId > MAX_INT32) {
-            throw new AppError("ID thể loại không hợp lệ.", 400);
-        }
+        categoryId = validatePositiveInt(options.categoryId, "ID thể loại không hợp lệ.");
     }
 
     const allowedSorts = ["newest", "oldest", "price_asc", "price_desc", "discount"];
@@ -388,17 +387,7 @@ async function getClientBooks(options = {}) {
     });
     result.books = result.books.map((book) => applyEffectivePricing(book));
 
-    if (branch && result.books.length > 0) {
-        const stockMap = await branchInventoryModel.getStockByBranchMap(
-            branch.id,
-            result.books.map((book) => book.id)
-        );
-        result.books = result.books.map((book) =>
-            applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
-        );
-    }
-
-    return result;
+    return applyBranchStockToBooks(result, branch, explicit);
 }
 
 async function getClientBookDetail(id, relatedLimit = 4, options = {}) {
@@ -518,17 +507,7 @@ async function getAdminBooks(options = {}) {
         isDelete,
     });
 
-    if (branch && result.books.length > 0) {
-        const stockMap = await branchInventoryModel.getStockByBranchMap(
-            branch.id,
-            result.books.map((book) => book.id)
-        );
-        result.books = result.books.map((book) =>
-            applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
-        );
-    }
-
-    return result;
+    return applyBranchStockToBooks(result, branch, explicit);
 }
 
 module.exports = {

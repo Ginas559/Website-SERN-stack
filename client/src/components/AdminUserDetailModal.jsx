@@ -1,4 +1,5 @@
 import { MaterialCommunityIcon } from './common/Icons'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function formatDate(dateStr) {
   if (!dateStr) return '—'
@@ -12,6 +13,8 @@ function formatDate(dateStr) {
 }
 
 function AdminUserDetailModal({ isOpen, user = null, onClose }) {
+  useEscapeClose(isOpen, onClose)
+
   if (!isOpen || !user) return null
 
   const isBlocked = Boolean(user.isDelete)

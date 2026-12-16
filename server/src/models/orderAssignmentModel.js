@@ -1,5 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 const { TERMINAL_ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
+const { handleSqlWriteError } = require("../utils/dbErrors");
+const { normalizePagination, buildPage } = require("../utils/pagination");
 
 async function findOrderForAssignment(orderId, transaction) {
     const result = await new sql.Request(transaction)
@@ -126,9 +128,7 @@ async function create({ id, orderId, shipperId, assignedBy, note = null }, trans
 
 async function findForShipper({ shipperId, status = null, search = null, page = 1, limit = 20 } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp", defaultLimit: 20 });
     const whereClauses = [
         "oa.shipper_id = @shipperId",
         `EXISTS (
@@ -203,13 +203,7 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
                 ORDER BY oa.assignedAt DESC, oa.id DESC
                 OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
-    return {
-        assignments: listResult.recordset,
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: Math.ceil(total / safeLimit) || 1
-    };
+    return buildPage(listResult.recordset, total, safePage, safeLimit, { rowsKey: "assignments", minTotalPages: 1 });
 }
 
 async function findAssignmentWithOrderForUpdate(assignmentId, transaction) {
@@ -352,11 +346,9 @@ async function findLatestByOrderIdForUpdate(orderId, transaction) {
 }
 
 function handleAssignmentWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        const AppError = require("../utils/AppError");
-        throw new AppError("Đơn hàng đã có một phân công đang hoạt động.", 409, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Đơn hàng đã có một phân công đang hoạt động."
+    });
 }
 
 module.exports = {

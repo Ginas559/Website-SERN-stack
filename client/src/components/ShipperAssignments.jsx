@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import shipperService from '../services/shipperService'
 import { MaterialCommunityIcon } from './common/Icons'
+import SimplePagination from './common/SimplePagination'
+import { formatCurrency } from '../utils/formatters'
 import './ShipperAssignments.css'
 import 'leaflet/dist/leaflet.css'
 
@@ -99,10 +101,6 @@ function formatDate(value) {
     hourCycle: 'h23',
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date(value))
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value) || 0)
 }
 
 export default function ShipperAssignments() {
@@ -505,11 +503,7 @@ export default function ShipperAssignments() {
         })}
       </div>
       {!loading && !error && totalPages > 1 && (
-        <div className="shipper-pagination">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
-          <span>Trang {page} / {totalPages}</span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
-        </div>
+        <SimplePagination className="shipper-pagination" page={page} totalPages={totalPages} onPageChange={setPage} loading={loading} />
       )}
 
       {rejectTarget && (

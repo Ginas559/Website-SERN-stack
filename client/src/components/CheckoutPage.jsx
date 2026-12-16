@@ -19,10 +19,9 @@ import {
     getPaymentMethodLabel
 } from '../utils/pricing';
 import './Checkout.css';
-
-function formatCurrency(amount) {
-    return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
-}
+import { formatCurrency } from '../utils/formatters';
+import { useToast } from '../hooks/useToast';
+import { getAccessToken } from '../utils/authStorage';
 
 function getPromotionScope(promo) {
     const scope = String(promo?.promotion_scope || promo?.promotionScope || '').trim().toUpperCase();
@@ -76,10 +75,9 @@ function CheckoutPage({
     const [selectedBranchId, setSelectedBranchId] = useState('');
     const [isLoadingBranches, setIsLoadingBranches] = useState(true);
     const [branchLoadError, setBranchLoadError] = useState('');
-    const [toast, setToast] = useState(null);
+    const { toast, triggerToast } = useToast({ defaultType: 'info', duration: 3200 });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successOrder, setSuccessOrder] = useState(null);
-    const toastTimerRef = useRef(null);
 
     const [provinces, setProvinces] = useState([]);
     const [selectedProvinceId, setSelectedProvinceId] = useState(() => (initialSavedLoc?.provinceId ? String(initialSavedLoc.provinceId) : ''));
@@ -108,19 +106,6 @@ function CheckoutPage({
     const [tempWards, setTempWards] = useState([]);
     const [isLoadingTempDistricts, setIsLoadingTempDistricts] = useState(false);
     const [isLoadingTempWards, setIsLoadingTempWards] = useState(false);
-
-    useEffect(() => () => {
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    }, []);
-
-    const triggerToast = useCallback((message, type = 'info') => {
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        setToast({ message, type });
-        toastTimerRef.current = setTimeout(() => {
-            setToast(null);
-            toastTimerRef.current = null;
-        }, 3200);
-    }, []);
 
     useEffect(() => {
         let isCurrent = true;
@@ -200,7 +185,7 @@ function CheckoutPage({
 
     useEffect(() => {
         let isCurrent = true;
-        if (localStorage.getItem('accessToken')) {
+        if (getAccessToken()) {
             userService.getProfile()
                 .then((res) => {
                     if (!isCurrent) return;
@@ -642,7 +627,7 @@ function CheckoutPage({
 
         let defaultAddressError = '';
         if (tempAddress.isDefault) {
-            if (localStorage.getItem('accessToken')) {
+            if (getAccessToken()) {
                 try {
                     await userService.updateProfile({
                         fullName: trimmedName,
@@ -725,7 +710,7 @@ function CheckoutPage({
             return;
         }
 
-        if (!localStorage.getItem('accessToken')) {
+        if (!getAccessToken()) {
             triggerToast('Vui lòng đăng nhập tài khoản trước khi đặt hàng.', 'warning');
             return;
         }

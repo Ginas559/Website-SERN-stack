@@ -7,6 +7,7 @@ const {
     calculateShippingFee,
     getPromotionScope
 } = require("../utils/pricing");
+const { normalizePagination } = require("../utils/pagination");
 
 function formatDiscountResponse(discount) {
     if (!discount) return null;
@@ -103,8 +104,7 @@ function validateDiscountData(discountData, isUpdate = false, existing = null) {
 }
 
 async function getActiveDiscounts({ page = 1, limit = 10, search = "" } = {}) {
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 10));
+    const { page: safePage, limit: safeLimit } = normalizePagination({ page, limit }, { mode: "clamp", maxLimit: 50 });
 
     const result = await discountModel.findAll({
         page: safePage,
@@ -137,15 +137,8 @@ async function getDiscountById(id) {
     return formatDiscountResponse(discount);
 }
 
-async function getDiscountByCode(code) {
-    if (!code || typeof code !== "string" || !code.trim()) {
-        throw new AppError("Mã khuyến mãi không hợp lệ.", 400);
-    }
-
-    const discount = await discountModel.findByCode(
-        code.trim().toUpperCase(),
-        { includeDeleted: false }
-    );
+async function findUsableDiscountByCode(cleanCode) {
+    const discount = await discountModel.findByCode(cleanCode, { includeDeleted: false });
     if (!discount) {
         throw new AppError("Mã khuyến mãi không tồn tại hoặc đã hết hiệu lực.", 404);
     }
@@ -154,14 +147,22 @@ async function getDiscountByCode(code) {
     if (discount.startDate && new Date(discount.startDate) > now) {
         throw new AppError("Mã khuyến mãi chưa đến thời gian áp dụng.", 400);
     }
-
     if (discount.expiredAt && new Date(discount.expiredAt) < now) {
         throw new AppError("Mã khuyến mãi đã hết hạn sử dụng.", 400);
     }
-
     if (discount.usedCount >= discount.quantity) {
         throw new AppError("Mã khuyến mãi đã hết lượt sử dụng.", 400);
     }
+
+    return discount;
+}
+
+async function getDiscountByCode(code) {
+    if (!code || typeof code !== "string" || !code.trim()) {
+        throw new AppError("Mã khuyến mãi không hợp lệ.", 400);
+    }
+
+    const discount = await findUsableDiscountByCode(code.trim().toUpperCase());
 
     return formatDiscountResponse(discount);
 }
@@ -347,21 +348,7 @@ async function validateAndCalculatePromotion({
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const discount = await discountModel.findByCode(cleanCode, { includeDeleted: false });
-    if (!discount) {
-        throw new AppError("Mã khuyến mãi không tồn tại hoặc đã hết hiệu lực.", 404);
-    }
-
-    const now = new Date();
-    if (discount.startDate && new Date(discount.startDate) > now) {
-        throw new AppError("Mã khuyến mãi chưa đến thời gian áp dụng.", 400);
-    }
-    if (discount.expiredAt && new Date(discount.expiredAt) < now) {
-        throw new AppError("Mã khuyến mãi đã hết hạn sử dụng.", 400);
-    }
-    if (discount.usedCount >= discount.quantity) {
-        throw new AppError("Mã khuyến mãi đã hết lượt sử dụng.", 400);
-    }
+    const discount = await findUsableDiscountByCode(cleanCode);
     if (discount.minimumOrderValue > 0 && numSubtotal < discount.minimumOrderValue) {
         const formattedMin = Number(discount.minimumOrderValue).toLocaleString("vi-VN");
         throw new AppError(`Đơn hàng phải từ ${formattedMin} đ để áp dụng mã khuyến mãi này.`, 400);

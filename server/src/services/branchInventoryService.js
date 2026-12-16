@@ -3,8 +3,9 @@ const branchInventoryModel = require("../models/branchInventoryModel");
 const bookModel = require("../models/bookModel");
 const auditLogService = require("./auditLogService");
 const AppError = require("../utils/AppError");
-
-const MAX_INT32 = 2147483647;
+const { MAX_INT32 } = require("../constants/sqlFragments");
+const { validatePositiveInt } = require("../utils/validators");
+const { normalizePagination } = require("../utils/pagination");
 
 function branchStockSnapshot(branchId, bookId, bookTitle, quantity) {
     return {
@@ -16,11 +17,7 @@ function branchStockSnapshot(branchId, bookId, bookTitle, quantity) {
 }
 
 function parsePositiveInt(value, label) {
-    const parsed = Number(value);
-    if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_INT32) {
-        throw new AppError(`${label} không hợp lệ.`, 400);
-    }
-    return parsed;
+    return validatePositiveInt(value, `${label} không hợp lệ.`);
 }
 
 async function getBranchInventory(branchId, options = {}) {
@@ -30,14 +27,14 @@ async function getBranchInventory(branchId, options = {}) {
         throw new AppError("Không tìm thấy chi nhánh.", 404);
     }
 
-    const page = options.page === undefined || options.page === "" ? 1 : Number(options.page);
-    const limit = options.limit === undefined || options.limit === "" ? 20 : Number(options.limit);
-    if (!Number.isInteger(page) || page <= 0) {
-        throw new AppError("Số trang không hợp lệ.", 400);
-    }
-    if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
-        throw new AppError("Số lượng mỗi trang phải từ 1 đến 100.", 400);
-    }
+    const { page, limit } = normalizePagination(options, {
+        defaultLimit: 20,
+        maxPage: Infinity,
+        pageSentinels: [undefined, ""],
+        limitSentinels: [undefined, ""],
+        pageMessage: "Số trang không hợp lệ.",
+        limitMessage: "Số lượng mỗi trang phải từ 1 đến 100."
+    });
 
     const lowStockOnly = options.lowStock === "1" || options.lowStock === "true" || options.lowStock === true;
     const result = await branchInventoryModel.findInventoryByBranch(normalizedBranchId, {

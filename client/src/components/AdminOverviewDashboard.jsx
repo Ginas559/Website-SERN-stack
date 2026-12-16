@@ -16,11 +16,7 @@ import {
   MaterialCommunityIcon,
 } from './common/Icons'
 import './AdminOverviewDashboard.css'
-
-function formatVND(value) {
-  const num = Number(value) || 0
-  return `${num.toLocaleString('vi-VN')} đ`
-}
+import { formatCurrency } from '../utils/formatters'
 
 function formatCompactMoney(value) {
   const num = Number(value) || 0
@@ -57,6 +53,39 @@ function getStatusBadge(status) {
     default:
       return { label: 'Không xác định', cls: 'status-0' }
   }
+}
+
+function PaymentDonutCard({ total, slices, ringRadius, ringCirc, centerValue, centerSub, title, codMeta, vnpayMeta }) {
+  return (
+    <div className="payment-donut-card">
+      <svg viewBox="0 0 92 92" className="payment-donut-svg">
+        <circle cx="46" cy="46" r={ringRadius} fill="none" stroke="#e2e8f0" strokeWidth="12" />
+        {total > 0 ? slices.map((sl) => (
+          sl.segLen > 0 ? (
+            <circle
+              key={sl.key}
+              cx="46"
+              cy="46"
+              r={ringRadius}
+              fill="none"
+              stroke={sl.color}
+              strokeWidth="12"
+              strokeDasharray={`${sl.segLen} ${Math.max(0, ringCirc - sl.segLen)}`}
+              strokeDashoffset={-sl.offset}
+              transform="rotate(-90 46 46)"
+            />
+          ) : null
+        )) : null}
+        <text x="46" y="44" textAnchor="middle" className="payment-donut-num">{centerValue}</text>
+        <text x="46" y="57" textAnchor="middle" className="payment-donut-sub">{centerSub}</text>
+      </svg>
+      <div className="payment-donut-meta">
+        <span className="payment-donut-title">{title}</span>
+         <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#eab308' }} /> COD: {codMeta}</span>
+         <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#22c55e' }} /> VNPAY: {vnpayMeta}</span>
+      </div>
+    </div>
+  )
 }
 
 function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }) {
@@ -322,11 +351,11 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
               <WalletIcon size={20} />
             </div>
           </div>
-          <div className="kpi-value">{loading && !dashboardData ? '...' : formatVND(revenue.total)}</div>
+          <div className="kpi-value">{loading && !dashboardData ? '...' : formatCurrency(revenue.total)}</div>
           <div className="kpi-subtext">
-            <span>COD: <strong className="kpi-sub-highlight">{formatVND(revenue.cod)}</strong></span>
+            <span>COD: <strong className="kpi-sub-highlight">{formatCurrency(revenue.cod)}</strong></span>
             <span>•</span>
-            <span>VNPAY: <strong className="kpi-sub-highlight">{formatVND(revenue.vnpay)}</strong></span>
+            <span>VNPAY: <strong className="kpi-sub-highlight">{formatCurrency(revenue.vnpay)}</strong></span>
           </div>
         </div>
 
@@ -501,69 +530,35 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
           </div>
 
           <div className="payment-duals-grid">
-            <div className="payment-donut-card">
-              <svg viewBox="0 0 92 92" className="payment-donut-svg">
-                <circle cx="46" cy="46" r={payRingRadius} fill="none" stroke="#e2e8f0" strokeWidth="12" />
-                {(codOrdersCount + vnpayOrdersCount) > 0 ? orderMethodSlices.map((sl) => (
-                  sl.segLen > 0 ? (
-                    <circle
-                      key={sl.key}
-                      cx="46"
-                      cy="46"
-                      r={payRingRadius}
-                      fill="none"
-                      stroke={sl.color}
-                      strokeWidth="12"
-                      strokeDasharray={`${sl.segLen} ${Math.max(0, payRingCirc - sl.segLen)}`}
-                      strokeDashoffset={-sl.offset}
-                      transform="rotate(-90 46 46)"
-                    />
-                  ) : null
-                )) : null}
-                <text x="46" y="44" textAnchor="middle" className="payment-donut-num">{codOrdersCount + vnpayOrdersCount}</text>
-                <text x="46" y="57" textAnchor="middle" className="payment-donut-sub">đơn</text>
-              </svg>
-              <div className="payment-donut-meta">
-                <span className="payment-donut-title">Số lượng đơn</span>
-                 <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#eab308' }} /> COD: <strong>{codOrdersCount}</strong> ({orderMethodSlices[0]?.percentage || 0}%)</span>
-                 <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#22c55e' }} /> VNPAY: <strong>{vnpayOrdersCount}</strong> ({orderMethodSlices[1]?.percentage || 0}%)</span>
-              </div>
-            </div>
+            <PaymentDonutCard
+              total={codOrdersCount + vnpayOrdersCount}
+              slices={orderMethodSlices}
+              ringRadius={payRingRadius}
+              ringCirc={payRingCirc}
+              centerValue={codOrdersCount + vnpayOrdersCount}
+              centerSub="đơn"
+              title="Số lượng đơn"
+              codMeta={<><strong>{codOrdersCount}</strong> ({orderMethodSlices[0]?.percentage || 0}%)</>}
+              vnpayMeta={<><strong>{vnpayOrdersCount}</strong> ({orderMethodSlices[1]?.percentage || 0}%)</>}
+            />
 
-            <div className="payment-donut-card">
-              <svg viewBox="0 0 92 92" className="payment-donut-svg">
-                <circle cx="46" cy="46" r={payRingRadius} fill="none" stroke="#e2e8f0" strokeWidth="12" />
-                {(codRevVal + vnpayRevVal) > 0 ? revMethodSlices.map((sl) => (
-                  sl.segLen > 0 ? (
-                    <circle
-                      key={sl.key}
-                      cx="46"
-                      cy="46"
-                      r={payRingRadius}
-                      fill="none"
-                      stroke={sl.color}
-                      strokeWidth="12"
-                      strokeDasharray={`${sl.segLen} ${Math.max(0, payRingCirc - sl.segLen)}`}
-                      strokeDashoffset={-sl.offset}
-                      transform="rotate(-90 46 46)"
-                    />
-                  ) : null
-                )) : null}
-                <text x="46" y="44" textAnchor="middle" className="payment-donut-num">{formatCompactMoney(codRevVal + vnpayRevVal)}</text>
-                <text x="46" y="57" textAnchor="middle" className="payment-donut-sub">VNĐ</text>
-              </svg>
-              <div className="payment-donut-meta">
-                <span className="payment-donut-title">Doanh thu đã chốt</span>
-                 <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#eab308' }} /> COD: <strong>{revMethodSlices[0]?.percentage || 0}%</strong></span>
-                 <span><MaterialCommunityIcon name="circle" size={10} style={{ color: '#22c55e' }} /> VNPAY: <strong>{revMethodSlices[1]?.percentage || 0}%</strong></span>
-              </div>
-            </div>
+            <PaymentDonutCard
+              total={codRevVal + vnpayRevVal}
+              slices={revMethodSlices}
+              ringRadius={payRingRadius}
+              ringCirc={payRingCirc}
+              centerValue={formatCompactMoney(codRevVal + vnpayRevVal)}
+              centerSub="VNĐ"
+              title="Doanh thu đã chốt"
+              codMeta={<strong>{revMethodSlices[0]?.percentage || 0}%</strong>}
+              vnpayMeta={<strong>{revMethodSlices[1]?.percentage || 0}%</strong>}
+            />
           </div>
 
           <div className="payment-aov-strip">
             <div className="payment-aov-box">
               <span>Giá trị đơn TB (AOV)</span>
-              <strong style={{ color: '#b45309' }}>{formatVND(avgCompletedOrderValue)}</strong>
+              <strong style={{ color: '#b45309' }}>{formatCurrency(avgCompletedOrderValue)}</strong>
             </div>
             <div className="payment-aov-box">
               <span>Tỷ lệ hoàn thành</span>
@@ -571,7 +566,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
             </div>
             <div className="payment-aov-box">
               <span>Giá trị đơn đã hủy</span>
-              <strong style={{ color: '#ef4444' }}>{formatVND(revenue.cancelled)}</strong>
+              <strong style={{ color: '#ef4444' }}>{formatCurrency(revenue.cancelled)}</strong>
             </div>
           </div>
         </div>
@@ -624,7 +619,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
 
                   <div className="top-book-right">
                     <span className="top-book-sold">{b.totalSold} đã bán</span>
-                    <span className="top-book-rev">{formatVND(b.totalRevenue)}</span>
+                    <span className="top-book-rev">{formatCurrency(b.totalRevenue)}</span>
                   </div>
                 </div>
               ))
@@ -670,7 +665,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                      <span className="recent-order-total">{formatVND(ord.total)}</span>
+                      <span className="recent-order-total">{formatCurrency(ord.total)}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontSize: '0.72rem', color: '#64748b' }}>{formatDate(ord.createdAt)}</span>
                         <span className={`recent-order-badge ${b.cls}`}>{b.label}</span>

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearSession, getAccessToken, saveSession, USER_KEY } from '../utils/authStorage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
@@ -11,12 +12,6 @@ const axiosClient = axios.create({
 })
 
 let refreshPromise = null
-
-function clearStoredAuth() {
-  localStorage.removeItem('accessToken')
-  sessionStorage.removeItem('accessToken')
-  localStorage.removeItem('user')
-}
 
 function dispatchAuthEvent(eventName, detail) {
   if (typeof window !== 'undefined') {
@@ -47,7 +42,7 @@ function isProtectedTokenFailure(error, baseMessage) {
   if (typeof baseMessage === 'string' && baseMessage.includes('Mật khẩu hiện tại')) {
     return false
   }
-  return Boolean(localStorage.getItem('accessToken') || localStorage.getItem('user'))
+  return Boolean(getAccessToken() || localStorage.getItem(USER_KEY))
 }
 
 async function refreshSessionToken() {
@@ -59,11 +54,7 @@ async function refreshSessionToken() {
         if (!data?.accessToken) {
           throw new Error('Không thể làm mới phiên đăng nhập.')
         }
-        localStorage.setItem('accessToken', data.accessToken)
-        sessionStorage.setItem('accessToken', data.accessToken)
-        if (data.user) {
-          localStorage.setItem('user', JSON.stringify(data.user))
-        }
+        saveSession({ accessToken: data.accessToken, user: data.user })
         dispatchAuthEvent('sern:session-refreshed', { user: data.user || null })
         return data.accessToken
       })
@@ -76,7 +67,7 @@ async function refreshSessionToken() {
 
 axiosClient.interceptors.request.use(
   (config) => {
-    const token = sessionStorage.getItem('accessToken')
+    const token = getAccessToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -93,7 +84,7 @@ axiosClient.interceptors.response.use(
     const formattedMessage = extractErrorMessage(error)
 
     if (status === 403 && typeof baseMessage === 'string' && (baseMessage.includes('bị khóa') || baseMessage.includes('khóa'))) {
-      clearStoredAuth()
+      clearSession()
       dispatchAuthEvent('sern:account-blocked', { message: baseMessage })
       const rejectionError = new Error(formattedMessage)
       rejectionError.status = status
@@ -102,7 +93,7 @@ axiosClient.interceptors.response.use(
     }
 
     if (status === 403 && error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
-      clearStoredAuth()
+      clearSession()
       dispatchAuthEvent('sern:session-expired', { message: baseMessage })
       const rejectionError = new Error(formattedMessage)
       rejectionError.status = status
@@ -126,7 +117,7 @@ axiosClient.interceptors.response.use(
         } catch (refreshError) {
           const refreshStatus = refreshError.response?.status
           const refreshMsg = refreshError.response?.data?.message || 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.'
-          clearStoredAuth()
+          clearSession()
           if (refreshStatus === 403 && typeof refreshMsg === 'string' && refreshMsg.includes('khóa')) {
             dispatchAuthEvent('sern:account-blocked', { message: refreshMsg })
           } else {
@@ -138,7 +129,7 @@ axiosClient.interceptors.response.use(
           return Promise.reject(refreshErrObj)
         }
       }
-      clearStoredAuth()
+      clearSession()
       dispatchAuthEvent('sern:session-expired', { message: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.' })
     }
 

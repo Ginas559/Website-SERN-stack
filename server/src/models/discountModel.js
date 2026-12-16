@@ -1,14 +1,14 @@
 const { sql, connectDB } = require("../config/connectDB");
-const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
+const { normalizePagination, buildPage } = require("../utils/pagination");
 
 const discountColumns = "id, code, discount_type, promotion_scope, value, maxDiscountValue, minimumOrderValue, description, quantity, usedCount, startDate, expiredAt, isDelete, createdAt, updatedAt";
 const insertedColumns = "INSERTED.id, INSERTED.code, INSERTED.discount_type, INSERTED.promotion_scope, INSERTED.value, INSERTED.maxDiscountValue, INSERTED.minimumOrderValue, INSERTED.description, INSERTED.quantity, INSERTED.usedCount, INSERTED.startDate, INSERTED.expiredAt, INSERTED.isDelete, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleDiscountWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        throw new AppError("Mã khuyến mãi này đã tồn tại và đang hoạt động.", 409, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Mã khuyến mãi này đã tồn tại và đang hoạt động."
+    });
 }
 
 async function create(discountData, transaction = null) {
@@ -75,9 +75,7 @@ async function findAll({ page = 1, limit = 10, search = "", isDelete = null, sta
     const pool = await connectDB();
     const executor = transaction || pool;
 
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     const whereClauses = [];
     const countReq = new sql.Request(executor);
@@ -118,13 +116,7 @@ async function findAll({ page = 1, limit = 10, search = "", isDelete = null, sta
                                          ORDER BY createdAt DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
-    return {
-        discounts: listRes.recordset,
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: Math.ceil(total / safeLimit) || 1
-    };
+    return buildPage(listRes.recordset, total, safePage, safeLimit, { rowsKey: "discounts", minTotalPages: 1 });
 }
 
 async function update(id, discountData, transaction = null) {

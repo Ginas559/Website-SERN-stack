@@ -2,6 +2,7 @@ import { useState, memo } from 'react'
 import { buildCircularSegments } from '../utils/chartGeometry'
 import { TagIcon, BookIcon, TicketIcon, MaterialCommunityIcon } from './common/Icons'
 import './AdminCatalogAnalyticsCharts.css'
+import { formatCurrency } from '../utils/formatters'
 
 const CATEGORY_COLORS = [
   '#0088a9',
@@ -13,10 +14,6 @@ const CATEGORY_COLORS = [
   '#14b8a6',
   '#f97316'
 ]
-
-function formatVND(val) {
-  return Number(val || 0).toLocaleString('vi-VN') + ' đ'
-}
 
 function formatCompactVND(val) {
   const num = Number(val) || 0
@@ -383,7 +380,7 @@ function AdminCatalogAnalyticsCharts({
                 <>
                   <strong className="catalog-detail-title">{hoveredBook.title}</strong>
                   <span className="catalog-detail-meta">
-                    {hoveredBook.totalSold || 0} cuốn • {formatVND(hoveredBook.totalRevenue)} • Tồn: {hoveredBook.currentStock ?? hoveredBook.quantity ?? hoveredBook.stock ?? 0}
+                    {hoveredBook.totalSold || 0} cuốn • {formatCurrency(hoveredBook.totalRevenue)} • Tồn: {hoveredBook.currentStock ?? hoveredBook.quantity ?? hoveredBook.stock ?? 0}
                   </span>
                 </>
               ) : (
@@ -427,7 +424,7 @@ function AdminCatalogAnalyticsCharts({
                 const rowY = bookPad.top + idx * bookRowH
                 const barY = rowY + 8
                 const barColor = CATEGORY_COLORS[idx % CATEGORY_COLORS.length]
-                const valLabel = bookMetric === 'sold' ? `${book.totalSold || 0} cuốn` : formatVND(book.totalRevenue)
+                const valLabel = bookMetric === 'sold' ? `${book.totalSold || 0} cuốn` : formatCurrency(book.totalRevenue)
                 return (
                   <g
                     key={book.id}

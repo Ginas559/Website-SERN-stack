@@ -1,31 +1,23 @@
 const wishlistModel = require("../models/wishlistModel");
 const bookModel = require("../models/bookModel");
 const AppError = require("../utils/AppError");
+const { requireUserId, validatePositiveInt } = require("../utils/validators");
+const { handleSqlWriteError } = require("../utils/dbErrors");
+const { calculateDiscountedUnitPrice } = require("../utils/pricing");
 
 function validateBookId(id) {
-    const bookId = Number(id);
-    if (!bookId || !Number.isInteger(bookId) || bookId <= 0) {
-        throw new AppError("ID sách không hợp lệ.", 400);
-    }
-    return bookId;
-}
-
-function calculateUnitPrice(price, discount = 0) {
-    const rawPrice = Math.max(0, Number(price) || 0);
-    const rate = Math.max(0, Math.min(100, Number(discount) || 0));
-    if (rate <= 0) return rawPrice;
-    return Math.round(rawPrice * (1 - rate / 100));
+    return validatePositiveInt(id, "ID sách không hợp lệ.");
 }
 
 function handleWishlistWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627 || error.number === 1205)) {
-        throw new AppError("Trạng thái danh sách yêu thích đã thay đổi, vui lòng thử lại.", 409, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Trạng thái danh sách yêu thích đã thay đổi, vui lòng thử lại.",
+        includeDeadlock: true
+    });
 }
 
 async function getWishlist(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const wishlist = await wishlistModel.getOrCreateWishlist(userId);
     const details = await wishlistModel.getWishlistDetails(wishlist.id);
 
@@ -35,7 +27,7 @@ async function getWishlist(userId) {
         author: item.author,
         price: item.price,
         discount: item.discount,
-        unitPrice: calculateUnitPrice(item.price, item.discount),
+        unitPrice: calculateDiscountedUnitPrice(item.price, item.discount),
         image: item.image,
         stockQuantity: Math.max(0, Number(item.stock_quantity) || 0),
         stock: Math.max(0, Number(item.stock_quantity) || 0),
@@ -55,7 +47,7 @@ async function getWishlist(userId) {
 }
 
 async function addBookToWishlist(userId, bookId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const validBookId = validateBookId(bookId);
 
     const book = await bookModel.findById(validBookId);
@@ -86,7 +78,7 @@ async function addBookToWishlist(userId, bookId) {
 }
 
 async function removeBookFromWishlist(userId, bookId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
     const validBookId = validateBookId(bookId);
 
     const wishlist = await wishlistModel.findByUserId(userId);
@@ -120,7 +112,7 @@ async function removeBookFromWishlist(userId, bookId) {
 }
 
 async function clearUserWishlist(userId) {
-    if (!userId) throw new AppError("Người dùng không hợp lệ.", 401);
+    requireUserId(userId);
 
     const wishlist = await wishlistModel.findByUserId(userId);
     if (!wishlist) {

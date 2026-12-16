@@ -1,4 +1,5 @@
 const { sql, connectDB } = require("../config/connectDB");
+const { isDuplicateKeyError } = require("../utils/dbErrors");
 
 const wishlistColumns = "id, user_id, createdAt, updatedAt";
 const insertedWishlistColumns = "INSERTED.id, INSERTED.user_id, INSERTED.createdAt, INSERTED.updatedAt";
@@ -27,7 +28,7 @@ async function getOrCreateWishlist(userId) {
     try {
         return await createWishlist(userId);
     } catch (error) {
-        if (error && (error.number === 2601 || error.number === 2627)) {
+        if (isDuplicateKeyError(error)) {
             return await findByUserId(userId);
         }
         throw error;
@@ -67,6 +68,13 @@ async function findBookInWishlist(wishlistId, bookId) {
     return result.recordset[0] || null;
 }
 
+async function touchWishlist(transaction, wishlistId) {
+    const touchReq = new sql.Request(transaction);
+    await touchReq
+        .input("wishlist_id", sql.Int, wishlistId)
+        .query("UPDATE dbo.wishlists SET updatedAt = GETDATE() WHERE id = @wishlist_id");
+}
+
 async function addBook(wishlistId, bookId) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
@@ -92,10 +100,7 @@ async function addBook(wishlistId, bookId) {
             record = insertResult.recordset[0];
         }
 
-        const touchReq = new sql.Request(transaction);
-        await touchReq
-            .input("wishlist_id", sql.Int, wishlistId)
-            .query("UPDATE dbo.wishlists SET updatedAt = GETDATE() WHERE id = @wishlist_id");
+        await touchWishlist(transaction, wishlistId);
 
         await transaction.commit();
         return record;
@@ -120,10 +125,7 @@ async function removeBook(wishlistId, bookId) {
             .input("book_id", sql.Int, bookId)
             .query("DELETE FROM dbo.wishlist_books WHERE wishlist_id = @wishlist_id AND book_id = @book_id");
 
-        const touchReq = new sql.Request(transaction);
-        await touchReq
-            .input("wishlist_id", sql.Int, wishlistId)
-            .query("UPDATE dbo.wishlists SET updatedAt = GETDATE() WHERE id = @wishlist_id");
+        await touchWishlist(transaction, wishlistId);
 
         await transaction.commit();
         return deleteResult.rowsAffected[0] || 0;
@@ -144,10 +146,7 @@ async function clearWishlist(wishlistId) {
             .input("wishlist_id", sql.Int, wishlistId)
             .query("DELETE FROM dbo.wishlist_books WHERE wishlist_id = @wishlist_id");
 
-        const touchReq = new sql.Request(transaction);
-        await touchReq
-            .input("wishlist_id", sql.Int, wishlistId)
-            .query("UPDATE dbo.wishlists SET updatedAt = GETDATE() WHERE id = @wishlist_id");
+        await touchWishlist(transaction, wishlistId);
 
         await transaction.commit();
         return deleteResult.rowsAffected[0] || 0;

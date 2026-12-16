@@ -1,24 +1,18 @@
-import { memo, useState, useEffect, useMemo } from 'react'
-import debounce from 'lodash.debounce'
+import { memo, useState } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
 import AdminConfirmModal from './AdminConfirmModal'
+import SortHeader from './common/SortHeader'
+import { useClientSort } from '../hooks/useClientSort'
+import { useDebouncedSearch } from '../hooks/useDebouncedSearch'
+import { formatDateTimeSlash } from '../utils/formatters'
 
-function formatDate(dateStr) {
-  if (!dateStr) return '—'
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/)
-    if (match) {
-      const [, year, month, day, hours, minutes] = match
-      return `${hours}:${minutes} ${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
+const formatDate = formatDateTimeSlash
+
+const SORT_ASCENDING_FIELDS = ['book_title', 'user_name']
+const SORT_TEXT_FIELDS = ['book_title', 'user_name']
+const SORT_DATE_FIELDS = ['createdAt']
+const SORT_NULLABLE_NUMBER_FIELDS = ['rate']
+const SORT_BOOLEAN_FIELDS = ['isDelete']
 
 function AdminReviewTable({
   reviews = [],
@@ -36,53 +30,25 @@ function AdminReviewTable({
   onPageChange,
   onToggleStatus,
 }) {
-  const [localSearch, setLocalSearch] = useState(search)
-  const [prevSearch, setPrevSearch] = useState(search)
-  const [sortBy, setSortBy] = useState('id')
-  const [sortOrder, setSortOrder] = useState('desc')
   const [selectedReview, setSelectedReview] = useState(null)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [pendingStatusReview, setPendingStatusReview] = useState(null)
-
-  if (search !== prevSearch) {
-    setPrevSearch(search)
-    setLocalSearch(search)
-  }
-
-  const debouncedSearch = useMemo(
-    () =>
-      debounce((val) => {
-        onSearchChange(val)
-      }, 400),
-    [onSearchChange]
-  )
-
-  useEffect(() => {
-    return () => {
-      debouncedSearch.cancel()
-    }
-  }, [debouncedSearch])
-
-  const handleInputChange = (e) => {
-    const val = e.target.value
-    setLocalSearch(val)
-    debouncedSearch(val)
-  }
-
-  const handleSort = (field) => {
-    if (sortBy === field) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortBy(field)
-      setSortOrder(field === 'book_title' || field === 'user_name' ? 'asc' : 'desc')
-    }
-  }
+  const { localSearch, handleInputChange, resetSearch } = useDebouncedSearch(search, onSearchChange)
+  const { sortBy, sortOrder, handleSort, resetSort, sortedItems: sortedReviews } = useClientSort({
+    items: reviews,
+    defaultField: 'id',
+    defaultOrder: 'desc',
+    ascendingFields: SORT_ASCENDING_FIELDS,
+    textFields: SORT_TEXT_FIELDS,
+    dateFields: SORT_DATE_FIELDS,
+    nullableNumberFields: SORT_NULLABLE_NUMBER_FIELDS,
+    booleanFields: SORT_BOOLEAN_FIELDS,
+  })
+  const sortHeaderProps = { sortBy, sortOrder, onSort: handleSort }
 
   const handleResetFilters = () => {
-    setLocalSearch('')
-    debouncedSearch.cancel()
-    setSortBy('id')
-    setSortOrder('desc')
+    resetSearch()
+    resetSort()
     if (onResetFilters) {
       onResetFilters()
     } else {
@@ -91,17 +57,6 @@ function AdminReviewTable({
       if (rateFilter !== 'all' && onRateFilterChange) onRateFilterChange('all')
       if (page !== 1 && onPageChange) onPageChange(1)
     }
-  }
-
-  const renderSortIndicator = (field) => {
-    if (sortBy === field) {
-      return (
-        <span className="admin-sort-indicator active">
-          {sortOrder === 'asc' ? '▲' : '▼'}
-        </span>
-      )
-    }
-    return <span className="admin-sort-indicator">↕</span>
   }
 
   const handleActionToggle = async (rev) => {
@@ -118,38 +73,6 @@ function AdminReviewTable({
       setIsUpdatingStatus(false)
     }
   }
-
-  const sortedReviews = useMemo(() => {
-    if (!reviews || !Array.isArray(reviews)) return []
-    const list = [...reviews]
-    return list.sort((a, b) => {
-      let valA = a[sortBy]
-      let valB = b[sortBy]
-      if (sortBy === 'book_title' || sortBy === 'user_name') {
-        return sortOrder === 'asc'
-          ? String(valA || '').localeCompare(String(valB || ''), 'vi')
-          : String(valB || '').localeCompare(String(valA || ''), 'vi')
-      }
-      if (sortBy === 'createdAt') {
-        const timeA = valA ? new Date(valA).getTime() : 0
-        const timeB = valB ? new Date(valB).getTime() : 0
-        return sortOrder === 'asc' ? timeA - timeB : timeB - timeA
-      }
-      if (sortBy === 'rate') {
-        const numA = valA !== null && valA !== undefined ? Number(valA) : -1
-        const numB = valB !== null && valB !== undefined ? Number(valB) : -1
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      if (sortBy === 'isDelete') {
-        const numA = a.isDelete ? 1 : 0
-        const numB = b.isDelete ? 1 : 0
-        return sortOrder === 'asc' ? numA - numB : numB - numA
-      }
-      const numA = Number(valA) || 0
-      const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
-    })
-  }, [reviews, sortBy, sortOrder])
 
   return (
     <div className="admin-table-container">
@@ -201,54 +124,48 @@ function AdminReviewTable({
         <table className="admin-table admin-review-table">
           <thead>
             <tr>
-              <th
-                className={`admin-th-sortable ${sortBy === 'id' ? 'sorted' : ''}`}
+              <SortHeader
+                {...sortHeaderProps}
+                field="id"
+                label="Mã"
                 style={{ width: '70px', textAlign: 'center' }}
-                onClick={() => handleSort('id')}
                 title="Nhấn để sắp xếp theo Mã"
-              >
-                Mã {renderSortIndicator('id')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'book_title' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="book_title"
+                label="Tên ấn phẩm"
                 style={{ width: '210px' }}
-                onClick={() => handleSort('book_title')}
                 title="Nhấn để sắp xếp theo Tên ấn phẩm"
-              >
-                Tên ấn phẩm {renderSortIndicator('book_title')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'user_name' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="user_name"
+                label="Người gửi"
                 style={{ width: '170px' }}
-                onClick={() => handleSort('user_name')}
                 title="Nhấn để sắp xếp theo Độc giả"
-              >
-                Người gửi {renderSortIndicator('user_name')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'rate' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="rate"
+                label="Đánh giá"
                 style={{ width: '130px', textAlign: 'center' }}
-                onClick={() => handleSort('rate')}
                 title="Nhấn để sắp xếp theo Điểm đánh giá sao"
-              >
-                Đánh giá {renderSortIndicator('rate')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'isDelete' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="isDelete"
+                label="Trạng thái"
                 style={{ width: '130px', textAlign: 'center' }}
-                onClick={() => handleSort('isDelete')}
                 title="Nhấn để sắp xếp theo Trạng thái"
-              >
-                Trạng thái {renderSortIndicator('isDelete')}
-              </th>
-              <th
-                className={`admin-th-sortable ${sortBy === 'createdAt' ? 'sorted' : ''}`}
+              />
+              <SortHeader
+                {...sortHeaderProps}
+                field="createdAt"
+                label="Thời gian"
                 style={{ width: '130px' }}
-                onClick={() => handleSort('createdAt')}
                 title="Nhấn để sắp xếp theo Thời gian (Mới nhất / Cũ nhất)"
-              >
-                Thời gian {renderSortIndicator('createdAt')}
-              </th>
+              />
               <th style={{ width: '120px', textAlign: 'center' }}>Thao tác</th>
             </tr>
           </thead>

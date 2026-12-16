@@ -39,8 +39,8 @@
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #0088a9 0%, #0d9488 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--color-teal) 0%, #0d9488 100%);
+  color: var(--text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,7 +111,7 @@
 }
 
 .footer-link-btn:hover {
-  color: #0088a9;
+  color: var(--color-teal);
   transform: translateX(3px);
 }
 
@@ -125,7 +125,7 @@
 .newsletter-input-group {
   display: flex;
   align-items: center;
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1.5px solid #cbdde6;
   border-radius: 999px;
   padding: 3px 4px 3px 16px;
@@ -133,7 +133,7 @@
 }
 
 .newsletter-input-group:focus-within {
-  border-color: #0088a9;
+  border-color: var(--color-teal);
   box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.15);
 }
 
@@ -153,8 +153,8 @@
 }
 
 .newsletter-btn {
-  background: #0088a9;
-  color: #ffffff;
+  background: var(--color-teal);
+  color: var(--text-inverse);
   border: none;
   border-radius: 999px;
   padding: 8px 18px;
@@ -165,7 +165,7 @@
 }
 
 .newsletter-btn:hover {
-  background: #007390;
+  background: var(--color-teal-hover);
 }
 
 .newsletter-success-msg {

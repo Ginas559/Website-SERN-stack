@@ -6,29 +6,11 @@ import { fetchCart } from '../store/slices/cartSlice'
 import { invalidateBooks } from '../store/slices/bookSlice'
 import shippingService from '../services/shippingService'
 import { getPaymentMethodLabel } from '../utils/pricing'
+import { formatCurrency, formatDateTimeSlash } from '../utils/formatters'
 import { MaterialCommunityIcon } from './common/Icons'
 import './OrderHistory.css'
 
-function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  try {
-    const raw = String(dateStr).trim()
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/)
-    if (match) {
-      const [, year, month, day, hours, minutes] = match
-      return `${hours}:${minutes} ${day}/${month}/${year}`
-    }
-    const d = new Date(raw)
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
-  } catch {
-    return dateStr
-  }
-}
+const formatDate = (value) => formatDateTimeSlash(value, { empty: '' })
 
 function parseOrderTime(dateStr) {
   if (!dateStr) return 0

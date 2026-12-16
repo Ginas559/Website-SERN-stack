@@ -1,6 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 const branchModel = require("./branchModel");
 const AppError = require("../utils/AppError");
+const { buildPage } = require("../utils/pagination");
 
 async function getStockByBranch(branchId, bookId) {
     const pool = await connectDB();
@@ -188,13 +189,7 @@ async function findInventoryByBranch(branchId, { search = "", page = 1, limit = 
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `);
 
-    return {
-        items: dataResult.recordset,
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 1
-    };
+    return buildPage(dataResult.recordset, total, page, limit, { rowsKey: "items", minTotalPages: 1 });
 }
 
 async function syncBookTotalQuantity(transaction, bookId) {

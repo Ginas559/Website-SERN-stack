@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import reviewService from '../services/reviewService'
 import { MaterialCommunityIcon } from './common/Icons'
+import { getAccessToken } from '../utils/authStorage'
 import './BookReviews.css'
 
 const STAR_LABELS = {
@@ -204,7 +205,7 @@ function BookReviews({
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
 
-  const isAuthenticated = Boolean(localStorage.getItem('accessToken'))
+  const isAuthenticated = Boolean(getAccessToken())
   const currentUserId = currentUser?.id || null
   const hasAdminRole = Boolean(
     isAuthenticated &&

@@ -25,6 +25,8 @@ const {
     calculateOrderAmounts,
     getPromotionScope
 } = require("../utils/pricing");
+const { requireUserId } = require("../utils/validators");
+const { normalizePagination } = require("../utils/pagination");
 
 function isInternalDeliveryType(value) {
     const normalized = String(value || "").trim().toUpperCase();
@@ -84,9 +86,7 @@ function assertActiveBranch(branch) {
 }
 
 async function createOrderFromCart(userId, orderPayload = {}) {
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
     const receiverName = validateReceiverName(orderPayload.receiverName || orderPayload.fullName || orderPayload.recipientName || orderPayload.recipient_name || orderPayload.customerName);
     const phone = validatePhoneNumber(orderPayload.phone || orderPayload.phoneNumber || orderPayload.recipientPhone || orderPayload.recipient_phone);
@@ -840,12 +840,9 @@ function parseOrderJsonFields(order) {
 }
 
 async function getUserOrders(userId, { page = 1, limit = 10, status = null } = {}) {
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
+    const { page: safePage, limit: safeLimit } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     let parsedStatus = null;
     if (status !== null && status !== undefined && status !== "") {
@@ -954,8 +951,7 @@ async function getOrderDetails(orderId, userId, { actorRole = null } = {}) {
 }
 
 async function getAllOrdersForAdmin(filters = {}) {
-    const safePage = Math.max(1, Number(filters.page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(filters.limit) || 10));
+    const { page: safePage, limit: safeLimit } = normalizePagination(filters, { mode: "clamp" });
 
     let parsedStatus = null;
     if (filters.status !== null && filters.status !== undefined && filters.status !== "") {
@@ -1030,9 +1026,7 @@ async function reorder(orderId, userId) {
     if (!orderId) {
         throw new AppError("Mã đơn hàng không hợp lệ.", 400);
     }
-    if (!userId) {
-        throw new AppError("Người dùng không hợp lệ.", 401);
-    }
+    requireUserId(userId);
 
     const order = await orderModel.findById(orderId, { includeItems: true });
     if (!order) {

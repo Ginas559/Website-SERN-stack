@@ -1,5 +1,6 @@
 const { sql, connectDB } = require("../config/connectDB");
-const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
+const { normalizePagination, buildPage } = require("../utils/pagination");
 
 const commentColumns = "c.id, c.user_id, c.book_id, c.parent_id, c.rate, c.value, c.isDelete, c.createdAt, c.updatedAt";
 const insertedCommentColumns = "INSERTED.id, INSERTED.user_id, INSERTED.book_id, INSERTED.parent_id, INSERTED.rate, INSERTED.value, INSERTED.isDelete, INSERTED.createdAt, INSERTED.updatedAt";
@@ -8,13 +9,10 @@ function handleCommentWriteError(
     error,
     conflictMessage = "Bạn đã có bài đánh giá cho cuốn sách này rồi."
 ) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        throw new AppError(conflictMessage, 409, error);
-    }
-    if (error && error.number === 547) {
-        throw new AppError("Dữ liệu phản hồi không hợp lệ hoặc bình luận gốc không tồn tại.", 400, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: conflictMessage,
+        fkMsg: "Dữ liệu phản hồi không hợp lệ hoặc bình luận gốc không tồn tại."
+    });
 }
 
 async function create({ userId, bookId, parentId = null, rate = null, value = null }, transaction = null) {
@@ -376,9 +374,7 @@ async function changeStatus(id, isDelete, transaction = null) {
 
 async function findAllAdmin({ page = 1, limit = 10, bookId = null, rate = null, isDelete = null, search = null, type = null } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     const whereClauses = [];
     const countReq = new sql.Request(pool);
@@ -454,15 +450,8 @@ async function findAllAdmin({ page = 1, limit = 10, bookId = null, rate = null, 
     ]);
 
     const total = countRes.recordset[0]?.total || 0;
-    const totalPages = Math.ceil(total / safeLimit) || 1;
 
-    return {
-        comments: listRes.recordset,
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages
-    };
+    return buildPage(listRes.recordset, total, safePage, safeLimit, { rowsKey: "comments", minTotalPages: 1 });
 }
 
 module.exports = {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEscapeClose } from '../utils/listSyncHooks'
 
 function CategoryModalContent({ mode, category, onClose, onSave }) {
   const [formData, setFormData] = useState({
@@ -93,6 +94,8 @@ function CategoryModalContent({ mode, category, onClose, onSave }) {
 }
 
 function AdminCategoryModal({ isOpen, mode, category, onClose, onSave }) {
+  useEscapeClose(isOpen, onClose)
+
   if (!isOpen) return null
 
   return (

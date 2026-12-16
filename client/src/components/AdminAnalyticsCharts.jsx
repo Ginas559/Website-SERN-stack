@@ -2,10 +2,7 @@ import { useState, memo } from 'react'
 import { buildMonotoneSplinePath, buildMonotoneAreaPath } from '../utils/chartGeometry'
 import { TrendingUpIcon, PackageIcon, UsersIcon } from './common/Icons'
 import './AdminAnalyticsCharts.css'
-
-function formatVND(value) {
-  return `${(Number(value) || 0).toLocaleString('vi-VN')} đ`
-}
+import { formatCurrency } from '../utils/formatters'
 
 function formatCompactVND(value) {
   const num = Number(value) || 0
@@ -160,7 +157,7 @@ function AdminAnalyticsCharts({ revenueChart, loading, branchScoped = false }) {
             <span>Biến Động Doanh Thu Theo {groupBy === 'month' ? 'Tháng' : 'Ngày'}</span>
           </h3>
             <p className="chart-panel-subtitle">
-              Tổng doanh thu kỳ: <strong style={{ color: '#0088a9' }}>{formatVND(periodSummary.totalRevenue)}</strong> (đã bù ngày trống liên tục){branchScoped ? ' · theo chi nhánh' : ' · toàn hệ thống'}
+              Tổng doanh thu kỳ: <strong style={{ color: '#0088a9' }}>{formatCurrency(periodSummary.totalRevenue)}</strong> (đã bù ngày trống liên tục){branchScoped ? ' · theo chi nhánh' : ' · toàn hệ thống'}
             </p>
           </div>
 
@@ -195,7 +192,7 @@ function AdminAnalyticsCharts({ revenueChart, loading, branchScoped = false }) {
           <div className="cashflow-box shipping">
             <span className="cashflow-box-label">Đơn đang xử lý / giao</span>
             <span className="cashflow-box-value" style={{ color: '#60a5fa' }}>
-              {formatVND(periodSummary.shippingRevenue)}
+              {formatCurrency(periodSummary.shippingRevenue)}
             </span>
             <span className="cashflow-box-hint">Giá trị đơn chưa hoàn thành</span>
           </div>
@@ -203,7 +200,7 @@ function AdminAnalyticsCharts({ revenueChart, loading, branchScoped = false }) {
           <div className="cashflow-box pending">
             <span className="cashflow-box-label">Đơn mới (chờ duyệt)</span>
             <span className="cashflow-box-value" style={{ color: '#c084fc' }}>
-              {formatVND(periodSummary.pendingRevenue)}
+              {formatCurrency(periodSummary.pendingRevenue)}
             </span>
             <span className="cashflow-box-hint">Khách mới đặt, chưa thu tiền</span>
           </div>
@@ -250,29 +247,29 @@ function AdminAnalyticsCharts({ revenueChart, loading, branchScoped = false }) {
               <div className="chart-tooltip-row">
                 <span>Đã chốt thành công:</span>
                 <span className="chart-tooltip-val" style={{ color: '#0088a9' }}>
-                  {formatVND(activeRevItem.revenue)} ({activeRevItem.completedOrdersCount || 0} đơn)
+                  {formatCurrency(activeRevItem.revenue)} ({activeRevItem.completedOrdersCount || 0} đơn)
                 </span>
               </div>
               <div className="chart-tooltip-row">
                 <span>• VNPAY (đã hoàn thành):</span>
                 <span className="chart-tooltip-val" style={{ color: '#10b981' }}>
-                  {formatVND(activeRevItem.vnpayRevenue)}
+                  {formatCurrency(activeRevItem.vnpayRevenue)}
                 </span>
               </div>
               <div className="chart-tooltip-row">
                 <span>• COD (đã hoàn thành):</span>
-                <span className="chart-tooltip-val">{formatVND(activeRevItem.codRevenue)}</span>
+                <span className="chart-tooltip-val">{formatCurrency(activeRevItem.codRevenue)}</span>
               </div>
               <div className="chart-tooltip-row">
                 <span>Đang xử lý / giao:</span>
                 <span className="chart-tooltip-val" style={{ color: '#60a5fa' }}>
-                  {formatVND(activeRevItem.shippingRevenue)}
+                  {formatCurrency(activeRevItem.shippingRevenue)}
                 </span>
               </div>
               <div className="chart-tooltip-row">
                 <span>Đơn chờ duyệt:</span>
                 <span className="chart-tooltip-val" style={{ color: '#c084fc' }}>
-                  {formatVND(activeRevItem.pendingRevenue)}
+                  {formatCurrency(activeRevItem.pendingRevenue)}
                 </span>
               </div>
             </div>

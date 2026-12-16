@@ -1,6 +1,9 @@
 const { v4: uuidv4 } = require("uuid");
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
+const { normalizePagination, buildPage } = require("../utils/pagination");
+const { BRANCH_SCOPE_EXISTS } = require("../constants/sqlFragments");
 const orderItemModel = require("./orderItemModel");
 
 const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
@@ -8,13 +11,10 @@ const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBran
 const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
 
 function handleOrderWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        throw new AppError("Mã đơn hàng đã tồn tại.", 409, error);
-    }
-    if (error && error.number === 547) {
-        throw new AppError("Ràng buộc dữ liệu đơn hàng không hợp lệ (người dùng không tồn tại).", 400, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Mã đơn hàng đã tồn tại.",
+        fkMsg: "Ràng buộc dữ liệu đơn hàng không hợp lệ (người dùng không tồn tại)."
+    });
 }
 
 async function create(orderData, transaction = null) {
@@ -111,18 +111,7 @@ async function findById(id, { includeItems = true, employeeId = null } = {}) {
     const pool = await connectDB();
     const request = pool.request().input("id", sql.Char(36), id);
     const employeeScope = employeeId ? `
-        AND EXISTS (
-            SELECT 1
-            FROM dbo.Users AS employee
-            INNER JOIN dbo.branches AS branch ON branch.id = employee.branch_id
-            WHERE employee.id = @employeeId
-              AND employee.role = 'Employee'
-              AND employee.isDelete = 0
-              AND employee.isVerified = 1
-              AND employee.branch_id = dbo.orders.branch_id
-              AND branch.isDelete = 0
-              AND branch.is_active = 1
-        )` : "";
+        AND ${BRANCH_SCOPE_EXISTS}` : "";
     if (employeeId) request.input("employeeId", sql.Char(36), employeeId);
     const result = await request.query(`SELECT ${qualifiedOrderColumns},
                        ${currentBranchColumns},
@@ -163,9 +152,7 @@ async function findNonterminalByBranchId(branchId, transaction) {
 
 async function findByUserId(userId, { page = 1, limit = 10, status = null } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     let whereSql = "WHERE dbo.orders.user_id = @user_id";
     if (status !== null && status !== undefined && status !== "") whereSql += " AND dbo.orders.status = @status";
@@ -200,7 +187,7 @@ async function findByUserId(userId, { page = 1, limit = 10, status = null } = {}
                                          ORDER BY dbo.orders.createdAt DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
-    return { orders: listRes.recordset, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
+    return buildPage(listRes.recordset, total, safePage, safeLimit, { rowsKey: "orders" });
 }
 
 async function updateStatus(id, nextStatus, expectedCurrentStatus = null, transaction = null, employeeId = null) {
@@ -225,18 +212,7 @@ async function updateStatus(id, nextStatus, expectedCurrentStatus = null, transa
         req.input("expectedCurrentStatus", sql.Int, Number(expectedCurrentStatus));
     }
     if (employeeId) {
-        query += ` AND EXISTS (
-            SELECT 1
-            FROM dbo.Users AS employee
-            INNER JOIN dbo.branches AS branch ON branch.id = employee.branch_id
-            WHERE employee.id = @employeeId
-              AND employee.role = 'Employee'
-              AND employee.isDelete = 0
-              AND employee.isVerified = 1
-              AND employee.branch_id = dbo.orders.branch_id
-              AND branch.isDelete = 0
-              AND branch.is_active = 1
-        )`;
+        query += ` AND ${BRANCH_SCOPE_EXISTS}`;
         req.input("employeeId", sql.Char(36), employeeId);
     }
 
@@ -250,9 +226,7 @@ async function updateStatus(id, nextStatus, expectedCurrentStatus = null, transa
 
 async function findForEmployee(employeeId, branchId, { page = 1, limit = 10, status = null } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
     let whereSql = `WHERE dbo.orders.branch_id = @branchId
         AND dbo.orders.branch_id IS NOT NULL
         AND EXISTS (
@@ -299,7 +273,7 @@ async function findForEmployee(employeeId, branchId, { page = 1, limit = 10, sta
         ${whereSql}
         ORDER BY dbo.orders.createdAt DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
-    return { orders: listResult.recordset, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
+    return buildPage(listResult.recordset, total, safePage, safeLimit, { rowsKey: "orders" });
 }
 
 async function updatePaymentUrl(id, payUrl, transaction = null) {
@@ -395,9 +369,7 @@ async function findAllForAdmin({
     sortOrder = "DESC"
 } = {}) {
     const pool = await connectDB();
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 10));
-    const offset = (safePage - 1) * safeLimit;
+    const { page: safePage, limit: safeLimit, offset } = normalizePagination({ page, limit }, { mode: "clamp" });
 
     const conditions = [];
     const countReq = pool.request();
@@ -530,13 +502,7 @@ async function findAllForAdmin({
     `;
     const listResult = await listReq.query(listQuery);
 
-    return {
-        orders: listResult.recordset,
-        total,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: Math.ceil(total / safeLimit)
-    };
+    return buildPage(listResult.recordset, total, safePage, safeLimit, { rowsKey: "orders" });
 }
 
 module.exports = {

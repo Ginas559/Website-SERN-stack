@@ -1,16 +1,14 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
+const { handleSqlWriteError } = require("../utils/dbErrors");
 
 const policyColumns = "id, policy_key, policy_value, value_type, description, updated_by, createdAt, updatedAt";
 
 function handlePolicyWriteError(error) {
-    if (error && (error.number === 2601 || error.number === 2627)) {
-        throw new AppError("Khóa chính sách cửa hàng đã tồn tại.", 409, error);
-    }
-    if (error && error.number === 547) {
-        throw new AppError("Dữ liệu liên kết chính sách cửa hàng không hợp lệ.", 400, error);
-    }
-    throw error;
+    handleSqlWriteError(error, {
+        duplicateMsg: "Khóa chính sách cửa hàng đã tồn tại.",
+        fkMsg: "Dữ liệu liên kết chính sách cửa hàng không hợp lệ."
+    });
 }
 
 async function findByKeys(keys = [], transaction = null) {

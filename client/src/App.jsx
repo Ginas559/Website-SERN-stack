@@ -21,6 +21,7 @@ import { fetchPublicCategories } from './store/slices/categorySlice'
 import { addToCart, fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
 import { fetchWishlist, syncGuestWishlist, clearWishlistState } from './store/slices/wishlistSlice'
 import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl } from './utils/navigationHistory'
+import { clearSession, getAccessToken, isAuthenticated, mirrorTokenFromStorage, saveSession } from './utils/authStorage'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 const MAX_PRICE_FILTER = 2147483647
@@ -53,7 +54,7 @@ function formatCountdown(seconds) {
 
 function readStoredUser() {
   try {
-    if (!localStorage.getItem('accessToken') && !sessionStorage.getItem('accessToken')) return null
+    if (!isAuthenticated()) return null
     return JSON.parse(localStorage.getItem('user') || 'null')
   } catch {
     return null
@@ -96,7 +97,7 @@ function getInitialRoute(storedUser) {
 
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) }
-  const accessToken = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken')
+  const accessToken = getAccessToken()
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   const response = await fetch(`${API_URL}${path}`, { ...options, headers, credentials: 'include' })
   const data = response.status === 204 ? null : await response.json()
@@ -184,9 +185,7 @@ function App() {
   }, [])
 
   const clearAuthenticatedSession = useCallback(() => {
-    localStorage.removeItem('accessToken')
-    sessionStorage.removeItem('accessToken')
-    localStorage.removeItem('user')
+    clearSession()
     setUser(null)
     setCheckoutData({ items: [], total: 0 })
     completedCheckoutRef.current = false
@@ -434,11 +433,7 @@ function App() {
     const handleStorageSync = (event) => {
       if (event.key !== null && event.key !== 'accessToken' && event.key !== 'user') return
       if (event.key === 'accessToken') {
-        if (event.newValue) {
-          sessionStorage.setItem('accessToken', event.newValue)
-        } else {
-          sessionStorage.removeItem('accessToken')
-        }
+        mirrorTokenFromStorage(event.newValue)
       }
       const liveUser = readStoredUser()
       if (!liveUser || liveUser.id !== user?.id) {
@@ -474,7 +469,7 @@ function App() {
   }, [activeTab, selectedBookId, adminTab, user, dispatch, applyRouteState, clearAuthenticatedSession])
 
   useEffect(() => {
-    if (localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')) {
+    if (isAuthenticated()) {
       dispatch(fetchCart())
       dispatch(fetchWishlist())
     }
@@ -542,9 +537,7 @@ function App() {
       if (mode === 'forgot') {
         setMessage(data.message)
       } else if (mode === 'reset' || mode === 'change') {
-        sessionStorage.removeItem('accessToken')
-        localStorage.removeItem('accessToken')
-        localStorage.removeItem('user')
+        clearSession()
         setUser(null)
         setMode('login')
         setForm({ ...form, password: '', confirmPassword: '', currentPassword: '', newPassword: '', token: '' })
@@ -572,9 +565,7 @@ function App() {
         setMessage(data.message)
       } else {
         setUser(data.user)
-        sessionStorage.setItem('accessToken', data.accessToken)
-        localStorage.setItem('accessToken', data.accessToken)
-        localStorage.setItem('user', JSON.stringify(data.user))
+        saveSession({ accessToken: data.accessToken, user: data.user })
         setForm(createEmptyAuthForm())
         dispatch(syncGuestCart())
         dispatch(syncGuestWishlist())
@@ -721,7 +712,7 @@ function App() {
           onOrderCompleted={() => {
             completedCheckoutRef.current = true
             dispatch(invalidateBooks())
-            if (localStorage.getItem('accessToken')) {
+            if (isAuthenticated()) {
               dispatch(fetchCart())
             }
           }}
