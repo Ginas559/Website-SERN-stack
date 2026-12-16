@@ -146,6 +146,51 @@ describe('Client UI/Component Flow Tests', () => {
     expect(screen.getByText('2 Võ Văn Tần')).toBeInTheDocument()
   })
 
+  it('BookDetail giữ snapshot số lượng đã thêm khi selector thay đổi trong lúc request chờ', async () => {
+    const user = userEvent.setup()
+    let resolveAdd
+    const onAddToCart = vi.fn(() => new Promise((resolve) => { resolveAdd = resolve }))
+    const store = configureStore({ reducer: { wishlist: (state = { items: [] }) => state } })
+    const book = {
+      id: 305,
+      title: 'Quantity Snapshot Book',
+      author: 'Test Author',
+      price: 100000,
+      quantity: 10,
+      categories: [],
+      relatedBooks: [],
+      branchStocks: [],
+    }
+
+    render(
+      <Provider store={store}>
+        <BookDetail book={book} onAddToCart={onAddToCart} />
+      </Provider>
+    )
+
+    const increaseButton = screen.getByRole('button', { name: 'Tăng số lượng' })
+    for (let count = 1; count < 5; count += 1) {
+      await user.click(increaseButton)
+    }
+    await user.click(screen.getByRole('button', { name: 'Thêm vào giỏ hàng' }))
+    expect(onAddToCart).toHaveBeenCalledWith(book, 5)
+
+    await user.click(increaseButton)
+    expect(screen.getByRole('spinbutton', { name: 'Số lượng sản phẩm' })).toHaveValue(6)
+
+    resolveAdd()
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm 5 cuốn vào giỏ hàng thành công!')
+
+    await user.click(increaseButton)
+    expect(screen.getByRole('status')).toHaveTextContent('Đã thêm 5 cuốn vào giỏ hàng thành công!')
+
+    onAddToCart.mockImplementationOnce(() => Promise.resolve())
+    await user.click(increaseButton)
+    await user.click(screen.getByRole('button', { name: 'Thêm vào giỏ hàng' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm 8 cuốn vào giỏ hàng thành công!')
+    expect(onAddToCart).toHaveBeenLastCalledWith(book, 8)
+  })
+
   it('TC-FE-BRANCH-STOCK-02: BookDetail thong bao khi khong co thong tin chi nhanh dang hoat dong', () => {
     const store = configureStore({ reducer: { wishlist: (state = { items: [] }) => state } })
     render(
