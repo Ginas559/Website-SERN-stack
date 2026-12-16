@@ -17,17 +17,49 @@ function formatCurrency(amount) {
     return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
 
+function getProfileFormData(user) {
+    return {
+        fullName: user?.fullName || user?.full_name || '',
+        phone: user?.phone || user?.phoneNumber || user?.phone_number || '',
+        avatar: user?.avatar || ''
+    };
+}
+
+function createProfileSnapshot(formData, address, hasAvatarFile = false) {
+    return {
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim(),
+        provinceId: String(address.provinceId || ''),
+        districtId: String(address.districtId || ''),
+        wardCode: String(address.wardCode || ''),
+        streetAddress: address.streetAddress.trim(),
+        avatar: formData.avatar.trim(),
+        hasAvatarFile
+    };
+}
+
+function areProfileSnapshotsEqual(left, right) {
+    return left && right &&
+        left.fullName === right.fullName &&
+        left.phone === right.phone &&
+        left.provinceId === right.provinceId &&
+        left.districtId === right.districtId &&
+        left.wardCode === right.wardCode &&
+        left.streetAddress === right.streetAddress &&
+        left.avatar === right.avatar &&
+        left.hasAvatarFile === right.hasAvatarFile;
+}
+
 const UserProfile = memo(function UserProfile({
     user,
     onLogout,
     onProfileUpdated
 }) {
     const [activeTab, setActiveTab] = useState('info');
-    const [formData, setFormData] = useState({
-        fullName: user?.fullName || user?.full_name || '',
-        phone: user?.phone || user?.phoneNumber || user?.phone_number || '',
-        avatar: user?.avatar || ''
-    });
+    const [formData, setFormData] = useState(() => getProfileFormData(user));
+    const initialProfileSnapshot = useRef(null);
+    const savedProfileUpdate = useRef(null);
+    const [isProfileFormReady, setIsProfileFormReady] = useState(false);
 
     const [passwordForm, setPasswordForm] = useState({
         currentPassword: '',
@@ -59,6 +91,7 @@ const UserProfile = memo(function UserProfile({
     const [isLoadingProvinces, setIsLoadingProvinces] = useState(true);
     const [isLoadingDistricts, setIsLoadingDistricts] = useState(false);
     const [isLoadingWards, setIsLoadingWards] = useState(false);
+    const addressRequestId = useRef(0);
 
     const triggerFeedback = useCallback((text, type = 'success') => {
         setFeedback({ text, type });
@@ -67,53 +100,62 @@ const UserProfile = memo(function UserProfile({
         }, 3500);
     }, []);
 
-    const loadDistricts = useCallback(async (pId) => {
+    const loadDistricts = useCallback(async (pId, isCurrent = () => true) => {
         if (!pId) {
-            setDistricts([]);
-            setWards([]);
+            if (isCurrent()) {
+                setDistricts([]);
+                setWards([]);
+            }
             return [];
         }
-        setIsLoadingDistricts(true);
+        if (isCurrent()) setIsLoadingDistricts(true);
         try {
             const res = await shippingService.getDistricts(pId);
             const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-            setDistricts(list);
+            if (isCurrent()) setDistricts(list);
             return list;
         } catch (err) {
-            setDistricts([]);
-            triggerFeedback(err.message || 'Không thể tải danh sách quận/huyện GHN.', 'error');
-            return [];
+            if (isCurrent()) {
+                setDistricts([]);
+                triggerFeedback(err.message || 'Không thể tải danh sách quận/huyện GHN.', 'error');
+            }
+            return null;
         } finally {
-            setIsLoadingDistricts(false);
+            if (isCurrent()) setIsLoadingDistricts(false);
         }
     }, [triggerFeedback]);
 
-    const loadWards = useCallback(async (dId) => {
+    const loadWards = useCallback(async (dId, isCurrent = () => true) => {
         if (!dId) {
-            setWards([]);
+            if (isCurrent()) setWards([]);
             return [];
         }
-        setIsLoadingWards(true);
+        if (isCurrent()) setIsLoadingWards(true);
         try {
             const res = await shippingService.getWards(dId);
             const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-            setWards(list);
+            if (isCurrent()) setWards(list);
             return list;
         } catch (err) {
-            setWards([]);
-            triggerFeedback(err.message || 'Không thể tải danh sách phường/xã GHN.', 'error');
-            return [];
+            if (isCurrent()) {
+                setWards([]);
+                triggerFeedback(err.message || 'Không thể tải danh sách phường/xã GHN.', 'error');
+            }
+            return null;
         } finally {
-            setIsLoadingWards(false);
+            if (isCurrent()) setIsLoadingWards(false);
         }
     }, [triggerFeedback]);
 
     useEffect(() => {
-        setFormData({
-            fullName: user?.fullName || user?.full_name || '',
-            phone: user?.phone || user?.phoneNumber || user?.phone_number || '',
-            avatar: user?.avatar || ''
-        });
+        if (savedProfileUpdate.current === user) {
+            return;
+        }
+
+        const nextFormData = getProfileFormData(user);
+        initialProfileSnapshot.current = null;
+        setIsProfileFormReady(false);
+        setFormData(nextFormData);
         if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
         avatarPreviewUrl.current = null;
         setAvatarFile(null);
@@ -123,29 +165,67 @@ const UserProfile = memo(function UserProfile({
 
     useEffect(() => {
         let isCurrent = true;
+        if (savedProfileUpdate.current === user) {
+            savedProfileUpdate.current = null;
+            setIsProfileFormReady(true);
+            return () => {
+                isCurrent = false;
+            };
+        }
+        const requestId = ++addressRequestId.current;
+        const isAddressRequestCurrent = () => isCurrent && requestId === addressRequestId.current;
+        const initialFormData = getProfileFormData(user);
+        const emptyAddress = {
+            provinceId: '',
+            districtId: '',
+            wardCode: '',
+            streetAddress: ''
+        };
+        let initialAddress = emptyAddress;
+        setIsProfileFormReady(false);
+        initialProfileSnapshot.current = null;
+        setSelectedProvinceId('');
+        setSelectedDistrictId('');
+        setSelectedWardCode('');
+        setStreetAddress('');
+        setDistricts([]);
+        setWards([]);
+
         shippingService.getProvinces()
             .then(async (res) => {
-                if (!isCurrent) return;
+                if (!isAddressRequestCurrent()) return;
                 const provList = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
                 setProvinces(provList);
                 setIsLoadingProvinces(false);
 
                 const savedLoc = getSavedShippingLocation();
                 if (savedLoc?.provinceId) {
+                    initialAddress = {
+                        provinceId: String(savedLoc.provinceId),
+                        districtId: String(savedLoc.districtId || ''),
+                        wardCode: String(savedLoc.wardCode || ''),
+                        streetAddress: savedLoc.streetAddress || ''
+                    };
                     setSelectedProvinceId(String(savedLoc.provinceId));
                     setSelectedDistrictId(String(savedLoc.districtId || ''));
                     setSelectedWardCode(String(savedLoc.wardCode || ''));
                     setStreetAddress(savedLoc.streetAddress || '');
-                    if (savedLoc.provinceId) {
-                        await loadDistricts(savedLoc.provinceId);
-                    }
+                    await loadDistricts(savedLoc.provinceId, isAddressRequestCurrent);
+                    if (!isAddressRequestCurrent()) return;
                     if (savedLoc.districtId) {
-                        await loadWards(savedLoc.districtId);
+                        await loadWards(savedLoc.districtId, isAddressRequestCurrent);
                     }
+                    if (!isAddressRequestCurrent()) return;
                 } else if (user?.address) {
                     const resolved = await resolveAddressToGhn(user.address, provList, shippingService);
-                    if (!isCurrent) return;
+                    if (!isAddressRequestCurrent()) return;
                     if (resolved?.provinceId) {
+                        initialAddress = {
+                            provinceId: String(resolved.provinceId),
+                            districtId: String(resolved.districtId || ''),
+                            wardCode: String(resolved.wardCode || ''),
+                            streetAddress: resolved.streetAddress || ''
+                        };
                         setSelectedProvinceId(String(resolved.provinceId));
                         setSelectedDistrictId(String(resolved.districtId || ''));
                         setSelectedWardCode(String(resolved.wardCode || ''));
@@ -161,25 +241,36 @@ const UserProfile = memo(function UserProfile({
                             fullName: user?.fullName || user?.full_name || '',
                             phone: user?.phone || user?.phoneNumber || user?.phone_number || ''
                         });
-                        if (resolved.provinceId) {
-                            await loadDistricts(resolved.provinceId);
-                        }
+                        await loadDistricts(resolved.provinceId, isAddressRequestCurrent);
+                        if (!isAddressRequestCurrent()) return;
                         if (resolved.districtId) {
-                            await loadWards(resolved.districtId);
+                            await loadWards(resolved.districtId, isAddressRequestCurrent);
                         }
+                        if (!isAddressRequestCurrent()) return;
                     }
                 }
+                if (!isAddressRequestCurrent()) return;
+                initialProfileSnapshot.current = createProfileSnapshot(
+                    initialFormData,
+                    initialAddress
+                );
+                setIsProfileFormReady(true);
             })
             .catch((err) => {
-                if (!isCurrent) return;
+                if (!isAddressRequestCurrent()) return;
                 setProvinces([]);
                 setIsLoadingProvinces(false);
+                initialProfileSnapshot.current = createProfileSnapshot(
+                    initialFormData,
+                    emptyAddress
+                );
+                setIsProfileFormReady(true);
                 triggerFeedback(err.message || 'Không thể tải danh sách tỉnh/thành phố GHN.', 'error');
             });
         return () => {
             isCurrent = false;
         };
-    }, [user?.address, user?.fullName, user?.full_name, user?.phone, user?.phoneNumber, user?.phone_number, loadDistricts, loadWards, triggerFeedback]);
+    }, [user, loadDistricts, loadWards, triggerFeedback]);
 
     useEffect(() => {
         if (!user?.id) return;
@@ -272,35 +363,94 @@ const UserProfile = memo(function UserProfile({
 
     const handleProvinceChange = useCallback(async (e) => {
         const pId = e.target.value;
+        const requestId = ++addressRequestId.current;
+        const isCurrent = () => requestId === addressRequestId.current;
         setSelectedProvinceId(pId);
         setSelectedDistrictId('');
         setSelectedWardCode('');
+        setDistricts([]);
         setWards([]);
         if (pId) {
-            await loadDistricts(pId);
+            await loadDistricts(pId, isCurrent);
         } else {
-            setDistricts([]);
+            setIsLoadingDistricts(false);
         }
     }, [loadDistricts]);
 
     const handleDistrictChange = useCallback(async (e) => {
         const dId = e.target.value;
+        const requestId = ++addressRequestId.current;
+        const isCurrent = () => requestId === addressRequestId.current;
         setSelectedDistrictId(dId);
         setSelectedWardCode('');
+        setWards([]);
         if (dId) {
-            await loadWards(dId);
+            await loadWards(dId, isCurrent);
         } else {
-            setWards([]);
+            setIsLoadingWards(false);
         }
     }, [loadWards]);
 
     const handleWardChange = useCallback((e) => {
+        addressRequestId.current += 1;
         setSelectedWardCode(e.target.value);
     }, []);
 
     const handleStreetChange = useCallback((e) => {
         setStreetAddress(e.target.value);
     }, []);
+
+    const handleResetProfile = useCallback(async () => {
+        setAvatarFile(null);
+        setAvatarFileError('');
+        if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+        avatarPreviewUrl.current = null;
+        setAvatarPreview('');
+
+        const snapshot = initialProfileSnapshot.current;
+        if (!snapshot) {
+            setFormData(getProfileFormData(user));
+            setSelectedProvinceId('');
+            setSelectedDistrictId('');
+            setSelectedWardCode('');
+            setStreetAddress('');
+            setDistricts([]);
+            setWards([]);
+            return;
+        }
+
+        const requestId = ++addressRequestId.current;
+        const isCurrent = () => requestId === addressRequestId.current;
+        setFormData({
+            fullName: snapshot.fullName,
+            phone: snapshot.phone,
+            avatar: snapshot.avatar
+        });
+        setSelectedProvinceId(snapshot.provinceId);
+        setSelectedDistrictId('');
+        setSelectedWardCode('');
+        setStreetAddress(snapshot.streetAddress);
+        setDistricts([]);
+        setWards([]);
+
+        if (!snapshot.provinceId) return;
+
+        const districts = await loadDistricts(snapshot.provinceId, isCurrent);
+        if (!isCurrent() || districts === null) return;
+        if (snapshot.districtId && !districts.some(
+            (district) => String(district.districtId) === snapshot.districtId
+        )) return;
+        setSelectedDistrictId(snapshot.districtId);
+
+        if (!snapshot.districtId) return;
+
+        const wards = await loadWards(snapshot.districtId, isCurrent);
+        if (!isCurrent() || wards === null) return;
+        if (snapshot.wardCode && !wards.some(
+            (ward) => String(ward.wardCode) === snapshot.wardCode
+        )) return;
+        setSelectedWardCode(snapshot.wardCode);
+    }, [loadDistricts, loadWards, user]);
 
     const handleChangePasswordForm = useCallback((e) => {
         const { name, value } = e.target;
@@ -323,8 +473,18 @@ const UserProfile = memo(function UserProfile({
         return composeFullAddress(streetAddress, ward?.wardName, dist?.districtName, prov?.provinceName);
     }, [streetAddress, selectedWardCode, selectedDistrictId, selectedProvinceId, provinces, districts, wards]);
 
+    const currentProfileSnapshot = createProfileSnapshot(formData, {
+        provinceId: selectedProvinceId,
+        districtId: selectedDistrictId,
+        wardCode: selectedWardCode,
+        streetAddress
+    }, Boolean(avatarFile));
+    const hasProfileChanges = isProfileFormReady &&
+        !areProfileSnapshotsEqual(initialProfileSnapshot.current, currentProfileSnapshot);
+
     const handleSaveProfile = useCallback(async (e) => {
         e.preventDefault();
+        if (!isProfileFormReady || !hasProfileChanges) return;
         if (avatarFileError) {
             triggerFeedback(avatarFileError, 'error');
             return;
@@ -382,6 +542,12 @@ const UserProfile = memo(function UserProfile({
 
         setLoading(true);
         try {
+            const submittedSnapshot = createProfileSnapshot(formData, {
+                provinceId: selectedProvinceId,
+                districtId: selectedDistrictId,
+                wardCode: selectedWardCode,
+                streetAddress
+            }, Boolean(avatarFile));
             const res = await userService.updateProfile({
                 fullName: trimmedName,
                 phoneNumber: trimmedPhone || null,
@@ -391,9 +557,24 @@ const UserProfile = memo(function UserProfile({
 
             const updatedUser = res.data || res;
             const merged = { ...user, ...updatedUser, address: canonicalAddress };
+            const savedFormData = {
+                fullName: trimmedName,
+                phone: trimmedPhone,
+                avatar: Object.prototype.hasOwnProperty.call(updatedUser, 'avatar')
+                    ? updatedUser.avatar || ''
+                    : formData.avatar.trim()
+            };
+            initialProfileSnapshot.current = createProfileSnapshot(savedFormData, submittedSnapshot, false);
+            setFormData(savedFormData);
+            setAvatarFile(null);
+            setAvatarFileError('');
+            if (avatarPreviewUrl.current) URL.revokeObjectURL(avatarPreviewUrl.current);
+            avatarPreviewUrl.current = null;
+            setAvatarPreview('');
             localStorage.setItem('user', JSON.stringify(merged));
             setSavedShippingLocation(savedLocation);
             if (onProfileUpdated) {
+                savedProfileUpdate.current = merged;
                 onProfileUpdated(merged);
             }
             triggerFeedback('Cập nhật hồ sơ thành công!', 'success');
@@ -402,7 +583,7 @@ const UserProfile = memo(function UserProfile({
         } finally {
             setLoading(false);
         }
-    }, [formData, avatarFile, avatarFileError, user, onProfileUpdated, triggerFeedback, selectedProvinceId, selectedDistrictId, selectedWardCode, streetAddress, provinces, districts, wards]);
+    }, [isProfileFormReady, hasProfileChanges, formData, avatarFile, avatarFileError, user, onProfileUpdated, triggerFeedback, selectedProvinceId, selectedDistrictId, selectedWardCode, streetAddress, provinces, districts, wards]);
 
     const handleChangePassword = useCallback(async (e) => {
         e.preventDefault();
@@ -560,7 +741,7 @@ const UserProfile = memo(function UserProfile({
                                             className="user-select"
                                             value={selectedProvinceId}
                                             onChange={handleProvinceChange}
-                                            disabled={isLoadingProvinces}
+                                            disabled={!isProfileFormReady || isLoadingProvinces}
                                         >
                                             <option value="">-- Chọn Tỉnh / Thành phố --</option>
                                             {provinces.map((p) => (
@@ -577,7 +758,7 @@ const UserProfile = memo(function UserProfile({
                                             className="user-select"
                                             value={selectedDistrictId}
                                             onChange={handleDistrictChange}
-                                            disabled={!selectedProvinceId || isLoadingDistricts}
+                                            disabled={!isProfileFormReady || !selectedProvinceId || isLoadingDistricts}
                                         >
                                             <option value="">
                                                 {isLoadingDistricts ? 'Đang tải...' : '-- Chọn Quận / Huyện --'}
@@ -596,7 +777,7 @@ const UserProfile = memo(function UserProfile({
                                             className="user-select"
                                             value={selectedWardCode}
                                             onChange={handleWardChange}
-                                            disabled={!selectedDistrictId || isLoadingWards}
+                                            disabled={!isProfileFormReady || !selectedDistrictId || isLoadingWards}
                                         >
                                             <option value="">
                                                 {isLoadingWards ? 'Đang tải...' : '-- Chọn Phường / Xã --'}
@@ -618,6 +799,7 @@ const UserProfile = memo(function UserProfile({
                                             maxLength={150}
                                             placeholder="Ví dụ: 77 Đ. Tân Lập 2 hoặc 1 Võ Văn Ngân"
                                             onChange={handleStreetChange}
+                                            disabled={!isProfileFormReady}
                                         />
                                     </div>
                                 </div>
@@ -661,34 +843,15 @@ const UserProfile = memo(function UserProfile({
                                 <button
                                     type="button"
                                     className="user-reset-btn"
-                                    onClick={() => {
-                                        setAvatarFile(null);
-                                        setAvatarFileError('');
-                                        setFormData({
-                                            fullName: user?.fullName || user?.full_name || '',
-                                            phone: user?.phone || user?.phoneNumber || user?.phone_number || '',
-                                            avatar: user?.avatar || ''
-                                        });
-                                        const savedLoc = getSavedShippingLocation();
-                                        if (savedLoc?.provinceId) {
-                                            setSelectedProvinceId(String(savedLoc.provinceId));
-                                            setSelectedDistrictId(String(savedLoc.districtId || ''));
-                                            setSelectedWardCode(String(savedLoc.wardCode || ''));
-                                            setStreetAddress(savedLoc.streetAddress || '');
-                                        } else {
-                                            setSelectedProvinceId('');
-                                            setSelectedDistrictId('');
-                                            setSelectedWardCode('');
-                                            setStreetAddress('');
-                                        }
-                                    }}
+                                    onClick={handleResetProfile}
+                                    disabled={!isProfileFormReady || loading || isLoadingDistricts || isLoadingWards}
                                 >
                                     Khôi phục
                                 </button>
                                 <button
                                     type="submit"
                                     className="user-save-btn"
-                                    disabled={loading}
+                                    disabled={loading || !isProfileFormReady || !hasProfileChanges}
                                 >
                                     {loading ? 'Đang lưu...' : 'Lưu thay đổi'}
                                 </button>
