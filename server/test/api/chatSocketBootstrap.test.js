@@ -1,16 +1,19 @@
-const { after, before, describe, it } = require("node:test");
+const { after, afterEach, before, describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { once } = require("node:events");
 const { io: createClient } = require("socket.io-client");
-const { setupTestEnv } = require("../helpers/testEnv");
+const { setupTestEnv, createStubManager } = require("../helpers/testEnv");
 
 process.env.CLIENT_URL = "http://localhost:5173";
 setupTestEnv();
 
 const app = require("../../src/app");
 const { clientUrl } = require("../../src/config/config");
+const jwtUtils = require("../../src/utils/jwt");
+const userModel = require("../../src/models/userModel");
 const createChatSocket = require("../../src/realtime/chatSocket");
+const stubs = createStubManager();
 
 const httpServer = http.createServer(app);
 const io = createChatSocket(httpServer);
@@ -35,6 +38,62 @@ before(async () => {
 });
 
 after(closeSocketServer);
+afterEach(() => stubs.restoreAll());
+
+function accessToken(user = { id: "socket-user", email: "socket@example.com", role: "Customer" }) {
+    return jwtUtils.generateAccessToken(user);
+}
+
+function stubActiveUser(role) {
+    stubs.stub(userModel, "findStatusById", async (id) => ({
+        id,
+        role,
+        isDelete: 0,
+        isVerified: 1
+    }));
+}
+
+function connectWithAuth(auth) {
+    const socket = createClient(baseUrl, {
+        extraHeaders: { Origin: clientUrl },
+        auth,
+        reconnection: false,
+        timeout: 3000
+    });
+    return socket;
+}
+
+async function expectAuthenticationFailure(auth, expectedCode) {
+    const socket = connectWithAuth(auth);
+    try {
+        const error = await new Promise((resolve, reject) => {
+            socket.once("connect_error", resolve);
+            socket.once("connect", () => reject(new Error("Expected Socket.IO authentication to fail.")));
+        });
+        assert.equal(error.data.code, expectedCode);
+    } finally {
+        socket.disconnect();
+    }
+}
+
+async function connectAndGetAuthenticatedUser(auth) {
+    const socket = connectWithAuth(auth);
+    let onServerConnection;
+    try {
+        const serverUser = new Promise((resolve) => {
+            onServerConnection = (connectedSocket) => resolve(connectedSocket.data.user);
+            io.once("connection", onServerConnection);
+        });
+        await new Promise((resolve, reject) => {
+            socket.once("connect", resolve);
+            socket.once("connect_error", reject);
+        });
+        return await serverUser;
+    } finally {
+        if (onServerConnection) io.off("connection", onServerConnection);
+        socket.disconnect();
+    }
+}
 
 describe("Socket.IO bootstrap", () => {
     it("keeps the Express health endpoint available on the shared HTTP server", async () => {
@@ -61,19 +120,104 @@ describe("Socket.IO bootstrap", () => {
         assert.equal(response.headers.get("access-control-allow-credentials"), "true");
     });
 
-    it("accepts a Socket.IO handshake from the configured origin", async () => {
-        const socket = createClient(baseUrl, {
-            extraHeaders: { Origin: clientUrl },
-            reconnection: false,
-            timeout: 3000
+    for (const role of ["Customer", "Employee", "Manager", "Admin"]) {
+        it(`accepts a Socket.IO handshake for ${role}`, async () => {
+            stubActiveUser(role);
+            const user = await connectAndGetAuthenticatedUser({ token: accessToken({ id: "socket-user", email: "socket@example.com", role }) });
+
+            assert.equal(user.id, "socket-user");
+            assert.equal(user.email, "socket@example.com");
+            assert.equal(user.role, role);
+            assert.ok(Number.isInteger(user.iat));
+        });
+    }
+
+    it("rejects a handshake without an access token", async () => {
+        await expectAuthenticationFailure(undefined, "AUTH_REQUIRED");
+    });
+
+    it("rejects a malformed or invalid access token", async () => {
+        await expectAuthenticationFailure({ token: "not-a-jwt" }, "AUTHENTICATION_FAILED");
+
+        const jwt = require("jsonwebtoken");
+        const invalidSignature = jwt.sign(
+            { id: "socket-user" },
+            "not-the-access-token-secret"
+        );
+        await expectAuthenticationFailure({ token: invalidSignature }, "AUTHENTICATION_FAILED");
+    });
+
+    it("uses the current database role instead of the role claim in the access token", async () => {
+        stubActiveUser("Customer");
+        const user = await connectAndGetAuthenticatedUser({
+            token: accessToken({ id: "socket-user", email: "socket@example.com", role: "Shipper" })
         });
 
+        assert.equal(user.role, "Customer");
+    });
+
+    it("rejects a Shipper based on the current database role", async () => {
+        stubActiveUser("Shipper");
+        await expectAuthenticationFailure(
+            { token: accessToken({ id: "socket-user", email: "socket@example.com", role: "Customer" }) },
+            "CHAT_ROLE_FORBIDDEN"
+        );
+    });
+
+    it("rejects an unknown role from the database", async () => {
+        stubActiveUser("UnknownRole");
+        await expectAuthenticationFailure({ token: accessToken() }, "CHAT_ROLE_FORBIDDEN");
+    });
+
+    it("rejects an expired access token", async () => {
+        const jwt = require("jsonwebtoken");
+        const { accessTokenSecret } = require("../../src/config/config");
+        const expiredToken = jwt.sign({ id: "socket-user" }, accessTokenSecret, { expiresIn: -1 });
+
+        await expectAuthenticationFailure({ token: expiredToken }, "AUTHENTICATION_FAILED");
+    });
+
+    it("rejects an account that no longer exists", async () => {
+        stubs.stub(userModel, "findStatusById", async () => null);
+        await expectAuthenticationFailure({ token: accessToken() }, "AUTHENTICATION_FAILED");
+    });
+
+    it("rejects deleted and unverified accounts", async () => {
+        stubs.stub(userModel, "findStatusById", async () => ({
+            id: "socket-user",
+            role: "Customer",
+            isDelete: 1,
+            isVerified: 1
+        }));
+        await expectAuthenticationFailure({ token: accessToken() }, "AUTHENTICATION_FAILED");
+
+        stubs.restoreAll();
+        stubs.stub(userModel, "findStatusById", async () => ({
+            id: "socket-user",
+            role: "Customer",
+            isDelete: 0,
+            isVerified: 0
+        }));
+        await expectAuthenticationFailure({ token: accessToken() }, "AUTHENTICATION_FAILED");
+    });
+
+    it("does not expose database errors to the Socket.IO client", async () => {
+        const token = accessToken();
+        const databaseError = new Error("sensitive database connection details");
+        stubs.stub(userModel, "findStatusById", async () => { throw databaseError; });
+        stubs.stub(console, "error", () => {});
+
+        const socket = connectWithAuth({ token });
         try {
-            await new Promise((resolve, reject) => {
-                socket.once("connect", resolve);
-                socket.once("connect_error", reject);
+            const error = await new Promise((resolve, reject) => {
+                socket.once("connect_error", resolve);
+                socket.once("connect", () => reject(new Error("Expected Socket.IO authentication to fail.")));
             });
-            assert.equal(socket.connected, true);
+
+            assert.equal(error.data.code, "AUTHENTICATION_UNAVAILABLE");
+            assert.equal(error.message, "Authentication is temporarily unavailable.");
+            assert.equal(error.message.includes(token), false);
+            assert.equal(error.message.includes("sensitive database"), false);
         } finally {
             socket.disconnect();
         }

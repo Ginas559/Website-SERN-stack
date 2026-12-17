@@ -3,10 +3,11 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/chatController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { CHAT_ROLES } = require("../services/chatPolicy");
 
 const router = express.Router();
 
-router.use(protect, restrictTo("Customer", "Employee", "Manager", "Admin"));
+router.use(protect, restrictTo(...CHAT_ROLES));
 
 router.post(
     "/branches/:branchId/conversations",

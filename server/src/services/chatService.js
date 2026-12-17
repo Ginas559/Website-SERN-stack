@@ -1,18 +1,11 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
-
-const CHAT_ROLES = new Set(["Customer", "Employee", "Manager", "Admin"]);
+const { assertChatRole } = require("./chatPolicy");
 
 function assertActiveUser(user) {
     if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
         throw new AppError("Tài khoản không đủ điều kiện sử dụng Chat.", 403);
-    }
-}
-
-function assertChatRole(user) {
-    if (!CHAT_ROLES.has(user.role)) {
-        throw new AppError("Bạn không có quyền sử dụng Chat.", 403);
     }
 }
 
@@ -28,7 +21,7 @@ function assertStaffBranch(user) {
 async function loadUser(userId, executor = null, lockMode = "none") {
     const user = await chatModel.getUserContext(userId, executor, lockMode);
     assertActiveUser(user);
-    assertChatRole(user);
+    assertChatRole(user.role);
     assertStaffBranch(user);
     return user;
 }
@@ -161,8 +154,8 @@ async function openDirectConversation(userId, targetUserId) {
 
             assertActiveUser(currentUser);
             assertActiveUser(targetUser);
-            assertChatRole(currentUser);
-            assertChatRole(targetUser);
+            assertChatRole(currentUser.role);
+            assertChatRole(targetUser.role);
             assertStaffBranch(currentUser);
             assertStaffBranch(targetUser);
 
