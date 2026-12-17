@@ -1,4 +1,4 @@
-const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'employee-orders', 'account'])
+const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'employee-orders', 'account', 'chat'])
 const VALID_ADMIN_TABS = new Set(['overview', 'books', 'categories', 'orders', 'promotions', 'users', 'branches', 'reviews', 'audit-logs'])
 const MAX_INT32 = 2147483647
 
@@ -34,6 +34,7 @@ export function parseRouteFromSearch(search = '') {
 
 export function sanitizeRoute(route, {
   hasAdminRole = false,
+  isCustomer = false,
   isShipper = false,
   isManager = false,
   isEmployee = false,
@@ -43,6 +44,14 @@ export function sanitizeRoute(route, {
   const tab = VALID_TABS.has(route?.tab) ? route.tab : 'books'
   if (tab === 'admin' && !hasAdminRole) {
     return { tab: 'books', bookId: null, adminTab: 'overview' }
+  }
+  if (tab === 'chat' && !(
+    isCustomer
+    || isEmployee
+    || isManager
+    || hasAdminRole
+  )) {
+    return { tab: hasUser ? 'account' : 'books', bookId: null, adminTab: 'overview' }
   }
   if (tab === 'orders' && !hasUser) {
     return { tab: 'account', bookId: null, adminTab: 'overview' }

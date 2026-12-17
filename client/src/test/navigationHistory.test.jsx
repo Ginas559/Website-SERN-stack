@@ -49,6 +49,46 @@ describe('Manager staff navigation', () => {
     })
   })
 
+  describe('Chat navigation', () => {
+    it('allows Customer, Employee, Manager, and Admin to open the chat route', () => {
+      expect(sanitizeRoute({ tab: 'chat' }, { isCustomer: true, hasUser: true })).toEqual({
+        tab: 'chat',
+        bookId: null,
+        adminTab: 'overview',
+      })
+      expect(sanitizeRoute({ tab: 'chat' }, { isEmployee: true, hasUser: true }).tab).toBe('chat')
+      expect(sanitizeRoute({ tab: 'chat' }, { isManager: true, hasUser: true }).tab).toBe('chat')
+      expect(sanitizeRoute({ tab: 'chat' }, { hasAdminRole: true, hasUser: true }).tab).toBe('chat')
+      expect(sanitizeRoute({ tab: 'chat' }, { hasUser: true })).toEqual({
+        tab: 'account',
+        bookId: null,
+        adminTab: 'overview',
+      })
+      expect(sanitizeRoute({ tab: 'chat' })).toEqual({
+        tab: 'books',
+        bookId: null,
+        adminTab: 'overview',
+      })
+    })
+
+    it('shows the Chat entry only to a supported signed-in role', async () => {
+      const user = userEvent.setup()
+      const navigateTo = vi.fn()
+      const { rerender } = render(<Header activeTab="books" navigateTo={navigateTo} />)
+
+      expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+      rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Shipper' }} isShipper />)
+      expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+
+      for (const role of ['Customer', 'Employee', 'Manager', 'Admin']) {
+        rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role }} />)
+        await user.click(screen.getByRole('button', { name: 'Chat' }))
+      }
+      expect(navigateTo).toHaveBeenCalledTimes(4)
+      expect(navigateTo).toHaveBeenCalledWith({ tab: 'chat' })
+    })
+  })
+
   it('preserves the Manager route through URL parsing and building', () => {
     const route = parseRouteFromSearch('?tab=manager-staff')
     expect(route.tab).toBe('manager-staff')

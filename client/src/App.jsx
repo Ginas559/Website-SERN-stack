@@ -15,6 +15,7 @@ import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
 import ManagerStaffPage from './components/ManagerStaffPage'
 import EmployeeOrdersPage from './components/EmployeeOrdersPage'
+import ChatWorkspace from './components/ChatWorkspace'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
@@ -68,6 +69,10 @@ function isUserShipper(userObj) {
   return Boolean(userObj && userObj.role === 'Shipper')
 }
 
+function isUserCustomer(userObj) {
+  return Boolean(userObj && userObj.role === 'Customer')
+}
+
 function isUserManager(userObj) {
   return Boolean(userObj && userObj.role === 'Manager')
 }
@@ -86,6 +91,7 @@ function getInitialRoute(storedUser) {
   }
   return sanitizeRoute(parsed, {
     hasAdminRole: hasAdminRole(storedUser),
+    isCustomer: isUserCustomer(storedUser),
     isShipper: isUserShipper(storedUser),
     isManager: isUserManager(storedUser),
     isEmployee: isUserEmployee(storedUser),
@@ -217,6 +223,7 @@ function App() {
     const effectiveUser = liveUser || null
     const authorized = sanitizeRoute(nextRoute, {
       hasAdminRole: hasAdminRole(effectiveUser),
+      isCustomer: isUserCustomer(effectiveUser),
       isShipper: isUserShipper(effectiveUser),
       isManager: isUserManager(effectiveUser),
       isEmployee: isUserEmployee(effectiveUser),
@@ -408,6 +415,7 @@ function App() {
       const parsed = parseRouteFromSearch(window.location.search)
       const authorized = sanitizeRoute(parsed, {
         hasAdminRole: hasAdminRole(liveUser),
+        isCustomer: isUserCustomer(liveUser),
         isShipper: isUserShipper(liveUser),
         isManager: isUserManager(liveUser),
         isEmployee: isUserEmployee(liveUser),
@@ -453,6 +461,7 @@ function App() {
         }
         const sanitized = sanitizeRoute({ tab: activeTab, bookId: selectedBookId, adminTab }, {
           hasAdminRole: hasAdminRole(liveUser),
+          isCustomer: isUserCustomer(liveUser),
           isShipper: isUserShipper(liveUser),
           isManager: isUserManager(liveUser),
           isEmployee: isUserEmployee(liveUser),
@@ -711,6 +720,10 @@ function App() {
         <ManagerStaffPage />
       ) : activeTab === 'employee-orders' && isEmployee ? (
         <EmployeeOrdersPage />
+      ) : activeTab === 'chat' && (
+        isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
+      ) ? (
+        <ChatWorkspace currentUser={user} />
       ) : activeTab === 'checkout' ? (
         <CheckoutPage 
           checkoutItems={checkoutData.items}
