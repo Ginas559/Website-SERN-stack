@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookIcon, CartIcon, HeartIcon, PackageIcon, ShieldCheckIcon, UserIcon, MaterialCommunityIcon } from '../common/Icons'
+import { BookIcon, CartIcon, HeartIcon, MessageSquareIcon, PackageIcon, ShieldCheckIcon, UserIcon, MaterialCommunityIcon } from '../common/Icons'
 import './Header.css'
 
 export default function Header({
@@ -124,6 +124,18 @@ export default function Header({
               <span className="pill-label">Yêu thích</span>
               <span className="pill-badge wishlist-badge">{wishlistBadgeCount}</span>
             </button>
+
+            {['Customer', 'Employee', 'Manager', 'Admin'].includes(user?.role) && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn chat-pill ${activeTab === 'chat' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'chat' })}
+                title="Chat tư vấn"
+              >
+                <MessageSquareIcon className="pill-icon" size={16} />
+                <span className="pill-label">Chat</span>
+              </button>
+            )}
 
             {user && !isEmployee && (
               <button

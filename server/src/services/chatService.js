@@ -1,0 +1,357 @@
+const { sql, connectDB } = require("../config/connectDB");
+const AppError = require("../utils/AppError");
+const chatModel = require("../models/chatModel");
+
+const CHAT_ROLES = new Set(["Customer", "Employee", "Manager", "Admin"]);
+
+function assertActiveUser(user) {
+    if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
+        throw new AppError("Tài khoản không đủ điều kiện sử dụng Chat.", 403);
+    }
+}
+
+function assertChatRole(user) {
+    if (!CHAT_ROLES.has(user.role)) {
+        throw new AppError("Bạn không có quyền sử dụng Chat.", 403);
+    }
+}
+
+function assertStaffBranch(user) {
+    if ((user.role === "Employee" || user.role === "Manager")
+        && (!Number.isInteger(Number(user.branchId)) || Number(user.branchId) <= 0
+            || Number(user.branchIsDeleted) !== 0
+            || (user.role === "Employee" && Number(user.branchIsActive) !== 1))) {
+        throw new AppError("Tài khoản nhân viên chưa được gán vào chi nhánh hợp lệ.", 403);
+    }
+}
+
+async function loadUser(userId, executor = null, lockMode = "none") {
+    const user = await chatModel.getUserContext(userId, executor, lockMode);
+    assertActiveUser(user);
+    assertChatRole(user);
+    assertStaffBranch(user);
+    return user;
+}
+
+async function withTransaction(operation) {
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+        const result = await operation(transaction);
+        await transaction.commit();
+        return result;
+    } catch (error) {
+        try {
+            await transaction.rollback();
+        } catch (rollbackError) {
+            rollbackError.cause = error;
+            throw rollbackError;
+        }
+        throw error;
+    }
+}
+
+function canonicalPair(firstId, secondId) {
+    return [String(firstId).toLowerCase(), String(secondId).toLowerCase()]
+        .sort((first, second) => first.localeCompare(second));
+}
+
+function resolveDirectType(first, second) {
+    const roles = new Set([first.role, second.role]);
+    if (roles.size !== 2) {
+        throw new AppError("Chỉ cho phép Employee–Manager hoặc Admin–Manager chat trực tiếp.", 403);
+    }
+
+    if (roles.has("Employee") && roles.has("Manager")) {
+        if (Number(first.branchId) !== Number(second.branchId)
+            || Number(first.branchIsDeleted) !== 0
+            || Number(second.branchIsDeleted) !== 0) {
+            throw new AppError("Employee và Manager phải thuộc cùng chi nhánh hợp lệ.", 403);
+        }
+        return "EMPLOYEE_MANAGER";
+    }
+
+    if (roles.has("Admin") && roles.has("Manager")) {
+        return "ADMIN_MANAGER";
+    }
+
+    throw new AppError("Chỉ cho phép Employee–Manager hoặc Admin–Manager chat trực tiếp.", 403);
+}
+
+function assertSameMessage(existing, content) {
+    if (existing.content !== content) {
+        throw new AppError("clientMessageId đã được dùng cho nội dung khác.", 409, undefined, {
+            code: "CHAT_IDEMPOTENCY_CONFLICT"
+        });
+    }
+}
+
+function addSenderDetails(message, user) {
+    return {
+        ...message,
+        senderName: message.senderName || user.fullName || user.username || null,
+        senderUsername: message.senderUsername || user.username || null,
+        senderRole: message.senderRole || user.role
+    };
+}
+
+async function openBranchConversation(customerId, branchId) {
+    try {
+        return await withTransaction(async (transaction) => {
+            const customer = await loadUser(customerId, transaction, "update");
+            if (customer.role !== "Customer") {
+                throw new AppError("Chỉ Customer được mở hội thoại tư vấn với chi nhánh.", 403);
+            }
+
+            const branch = await chatModel.getBranch(branchId, transaction, {
+                includeDeleted: true,
+                lockRow: true
+            });
+            if (!branch) {
+                throw new AppError("Không tìm thấy chi nhánh.", 404);
+            }
+
+            const existing = await chatModel.findCustomerBranchConversation(customerId, branchId, transaction);
+            if (existing) {
+                return { conversation: existing, created: false };
+            }
+            if (Number(branch.isDelete) !== 0 || Number(branch.isActive) !== 1) {
+                throw new AppError("Không tìm thấy chi nhánh đang hoạt động.", 404);
+            }
+
+            const conversation = await chatModel.createConversation({
+                conversationType: "CUSTOMER_BRANCH",
+                branchId,
+                customerId
+            }, transaction);
+            await chatModel.addMember(conversation.id, customerId, transaction);
+            return { conversation, created: true };
+        });
+    } catch (error) {
+        if (!chatModel.isUniqueViolation(error)) throw error;
+        const branch = await chatModel.getBranch(branchId, null, { includeDeleted: true });
+        const existing = await chatModel.findCustomerBranchConversation(customerId, branchId);
+        if (existing) return { conversation: existing, created: false };
+        if (!branch || Number(branch.isDelete) !== 0 || Number(branch.isActive) !== 1) {
+            throw new AppError("Không tìm thấy chi nhánh đang hoạt động.", 404);
+        }
+        throw error;
+    }
+}
+
+async function openDirectConversation(userId, targetUserId) {
+    if (String(userId).toLowerCase() === String(targetUserId).toLowerCase()) {
+        throw new AppError("Không thể tạo hội thoại với chính mình.", 400);
+    }
+
+    let resolvedConversationType;
+    try {
+        return await withTransaction(async (transaction) => {
+            const orderedIds = canonicalPair(userId, targetUserId);
+            const first = await chatModel.getUserContext(orderedIds[0], transaction, "update");
+            const second = await chatModel.getUserContext(orderedIds[1], transaction, "update");
+            const usersById = new Map(
+                [first, second]
+                    .filter(Boolean)
+                    .map((user) => [String(user.id).toLowerCase(), user])
+            );
+            const currentUser = usersById.get(String(userId).toLowerCase());
+            const targetUser = usersById.get(String(targetUserId).toLowerCase());
+
+            assertActiveUser(currentUser);
+            assertActiveUser(targetUser);
+            assertChatRole(currentUser);
+            assertChatRole(targetUser);
+            assertStaffBranch(currentUser);
+            assertStaffBranch(targetUser);
+
+            const conversationType = resolveDirectType(currentUser, targetUser);
+            resolvedConversationType = conversationType;
+            const [directUserOneId, directUserTwoId] = canonicalPair(currentUser.id, targetUser.id);
+            const existing = await chatModel.findDirectConversation(
+                conversationType,
+                directUserOneId,
+                directUserTwoId,
+                transaction
+            );
+            if (existing) return { conversation: existing, created: false };
+
+            const conversation = await chatModel.createConversation({
+                conversationType,
+                branchId: conversationType === "EMPLOYEE_MANAGER" ? currentUser.branchId : null,
+                directUserOneId,
+                directUserTwoId
+            }, transaction);
+            await chatModel.addMember(conversation.id, directUserOneId, transaction);
+            await chatModel.addMember(conversation.id, directUserTwoId, transaction);
+            return { conversation, created: true };
+        });
+    } catch (error) {
+        if (!chatModel.isUniqueViolation(error) || !resolvedConversationType) throw error;
+        const [directUserOneId, directUserTwoId] = canonicalPair(userId, targetUserId);
+        const existing = await chatModel.findDirectConversation(
+            resolvedConversationType,
+            directUserOneId,
+            directUserTwoId
+        );
+        if (existing) return { conversation: existing, created: false };
+        throw error;
+    }
+}
+
+async function listConversations(userId, { page = 1, limit = 30 } = {}) {
+    const user = await loadUser(userId);
+    const rows = await chatModel.listConversations(user, { page, limit });
+    const hasMore = rows.length > limit;
+    return {
+        items: rows.slice(0, limit),
+        page,
+        limit,
+        hasMore
+    };
+}
+
+async function listBranchManagers(userId) {
+    const user = await loadUser(userId);
+    if (user.role !== "Employee") {
+        throw new AppError("Chỉ Employee được tra cứu Manager trong chi nhánh.", 403);
+    }
+
+    return {
+        items: await chatModel.listBranchManagers(user.branchId)
+    };
+}
+
+async function listChatAdmins(userId) {
+    const user = await loadUser(userId);
+    if (user.role !== "Manager") {
+        throw new AppError("Chỉ Manager được tra cứu Admin để chat.", 403);
+    }
+
+    return {
+        items: await chatModel.listChatAdmins()
+    };
+}
+
+async function listMessages(userId, conversationId, { beforeId = null, limit = 30 } = {}) {
+    return withTransaction(async (transaction) => {
+        const user = await loadUser(userId, transaction, "shared");
+        const conversation = await chatModel.findAccessibleConversation(
+            user,
+            conversationId,
+            transaction,
+            "shared"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+
+        const rows = await chatModel.listMessages(conversationId, { beforeId, limit }, transaction);
+        const hasMore = rows.length > limit;
+        const messages = rows.slice(0, limit).reverse().map((message) => {
+            if (user.role !== "Customer" || message.senderRole === "Customer") {
+                return message;
+            }
+            return { ...message, senderName: null, senderUsername: null };
+        });
+        return {
+            messages,
+            nextBeforeId: messages.length ? messages[0].id : null,
+            hasMore
+        };
+    });
+}
+
+async function markRead(userId, conversationId) {
+    return withTransaction(async (transaction) => {
+        const user = await loadUser(userId, transaction, "shared");
+        const conversation = await chatModel.findAccessibleConversation(
+            user,
+            conversationId,
+            transaction,
+            "shared"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+
+        const lastReadAt = await chatModel.updateLastRead(conversationId, userId, transaction);
+        return { conversationId, lastReadAt };
+    });
+}
+
+async function sendMessage(userId, conversationId, { content, clientMessageId }) {
+    const normalizedContent = content.trim();
+    if (!normalizedContent || normalizedContent.length > 2000) {
+        throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự sau khi trim.", 400);
+    }
+
+    let sender;
+    try {
+        return await withTransaction(async (transaction) => {
+            const user = await loadUser(userId, transaction, "update");
+            sender = user;
+            const conversation = await chatModel.findAccessibleConversation(
+                user,
+                conversationId,
+                transaction,
+                "update"
+            );
+            if (!conversation) {
+                throw new AppError("Không tìm thấy hội thoại.", 404);
+            }
+
+            const existing = await chatModel.findMessageByClientId(
+                conversationId,
+                userId,
+                clientMessageId,
+                transaction
+            );
+            if (existing) {
+                assertSameMessage(existing, normalizedContent);
+                return { message: addSenderDetails(existing, user), created: false };
+            }
+
+            if (conversation.conversationType === "CUSTOMER_BRANCH"
+                && user.role === "Customer"
+                && (Number(conversation.branchIsActive) !== 1
+                    || Number(conversation.branchIsDeleted) !== 0)) {
+                throw new AppError("Không thể gửi tin nhắn đến chi nhánh không hoạt động.", 409, undefined, {
+                    code: "CHAT_BRANCH_INACTIVE"
+                });
+            }
+
+            const message = await chatModel.createMessage({
+                conversationId,
+                senderId: userId,
+                content: normalizedContent,
+                clientMessageId
+            }, transaction);
+            await chatModel.touchConversation(conversationId, transaction);
+            return { message: addSenderDetails(message, user), created: true };
+        });
+    } catch (error) {
+        if (!chatModel.isUniqueViolation(error)) throw error;
+        const existing = await chatModel.findMessageByClientId(
+            conversationId,
+            userId,
+            clientMessageId
+        );
+        if (!existing) throw error;
+        assertSameMessage(existing, normalizedContent);
+        const currentSender = sender || await loadUser(userId);
+        return { message: addSenderDetails(existing, currentSender), created: false };
+    }
+}
+
+module.exports = {
+    openBranchConversation,
+    openDirectConversation,
+    listConversations,
+    listBranchManagers,
+    listChatAdmins,
+    listMessages,
+    markRead,
+    sendMessage
+};
