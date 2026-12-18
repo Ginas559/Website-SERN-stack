@@ -7,6 +7,7 @@ import {
   emitChatEvent,
   isChatSocketTransportError,
 } from '../services/chatSocket'
+import { mergeReadReceipt } from '../utils/chatReadReceipt'
 import userService from '../services/userService'
 import { MaterialCommunityIcon } from './common/Icons'
 import './CustomerChatPage.css'
@@ -263,13 +264,12 @@ export default function ChatWorkspace({ currentUser = null }) {
     }
 
     if (result?.lastReadAt) {
-      setReadReceipts((current) => ({
-        ...current,
-        [String(conversationId)]: {
-          ...current[String(conversationId)],
-          [String(currentUser?.id)]: result.lastReadAt,
-        },
-      }))
+      setReadReceipts((current) => mergeReadReceipt(
+        current,
+        conversationId,
+        currentUser?.id,
+        result.lastReadAt
+      ))
     }
     return result
   }, [currentUser?.id])
@@ -412,13 +412,12 @@ export default function ChatWorkspace({ currentUser = null }) {
       if (!active?.id || String(receipt?.conversationId) !== String(active.id)) return
       if (!receipt.readerId || !receipt.lastReadAt) return
 
-      setReadReceipts((current) => ({
-        ...current,
-        [String(receipt.conversationId)]: {
-          ...current[String(receipt.conversationId)],
-          [String(receipt.readerId)]: receipt.lastReadAt,
-        },
-      }))
+      setReadReceipts((current) => mergeReadReceipt(
+        current,
+        receipt.conversationId,
+        receipt.readerId,
+        receipt.lastReadAt
+      ))
     }
 
     client.on('connect', handleConnect)

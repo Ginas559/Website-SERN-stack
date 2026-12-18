@@ -1,5 +1,5 @@
+const chatApplicationService = require("../services/chatApplicationService");
 const chatService = require("../services/chatService");
-const chatEventPublisher = require("../realtime/chatEventPublisher");
 
 async function openBranchConversation(req, res, next) {
     try {
@@ -73,11 +73,7 @@ async function listMessages(req, res, next) {
 
 async function markRead(req, res, next) {
     try {
-        const result = await chatService.markRead(req.user.id, req.params.conversationId);
-        await chatEventPublisher.publishReadUpdated({
-            ...result,
-            readerId: req.user.id
-        });
+        const result = await chatApplicationService.markRead(req.user.id, req.params.conversationId);
         return res.status(200).json({ status: "success", data: result });
     } catch (error) {
         return next(error);
@@ -86,7 +82,7 @@ async function markRead(req, res, next) {
 
 async function sendMessage(req, res, next) {
     try {
-        const result = await chatService.sendMessage(
+        const result = await chatApplicationService.sendMessage(
             req.user.id,
             req.params.conversationId,
             {
@@ -94,9 +90,6 @@ async function sendMessage(req, res, next) {
                 clientMessageId: req.body.clientMessageId
             }
         );
-        if (result.created) {
-            await chatEventPublisher.publishMessage(result.message);
-        }
         return res.status(result.created ? 201 : 200).json({
             status: "success",
             data: result

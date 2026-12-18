@@ -3,7 +3,6 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import branchService from '../services/branchService'
 import chatService, { createClientMessageId } from '../services/chatService'
-import CustomerChatPage from '../components/CustomerChatPage'
 import ChatWorkspace from '../components/ChatWorkspace'
 import userService from '../services/userService'
 
@@ -50,7 +49,7 @@ const employeeMessage = {
 }
 
 function renderChat() {
-  return render(<CustomerChatPage currentUser={{ id: 'customer-1', role: 'Customer' }} />)
+  return render(<ChatWorkspace currentUser={{ id: 'customer-1', role: 'Customer' }} />)
 }
 
 beforeEach(() => {
@@ -79,7 +78,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('CustomerChatPage', () => {
+describe('ChatWorkspace', () => {
   it('opens a branch conversation, loads history, and marks it read', async () => {
     const user = userEvent.setup()
     renderChat()

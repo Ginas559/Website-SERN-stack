@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import branchService from '../services/branchService'
 import chatService, { createClientMessageId } from '../services/chatService'
 import ChatWorkspace from '../components/ChatWorkspace'
+import { mergeReadReceipt } from '../utils/chatReadReceipt'
 import userService from '../services/userService'
 
 const {
@@ -478,7 +479,88 @@ describe('ChatWorkspace Socket.IO integration', () => {
       readerId: 'employee-2',
       lastReadAt: '2026-06-10T09:20:00.000Z',
     })
-    expect(await screen.findByText(/Thành viên đã đọc lúc/)).toBeInTheDocument()
+    const receipt = await screen.findByText(/Thành viên đã đọc lúc/)
+    const expectedReadTime = new Date('2026-06-10T09:20:00.000Z').toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+    })
+    expect(receipt).toHaveTextContent(expectedReadTime)
+
+    dispatchSocketEvent('chat:read-updated', {
+      conversationId: conversation.id,
+      readerId: 'employee-2',
+      lastReadAt: '2026-06-10T09:10:00.000Z',
+    })
+    expect(receipt).toHaveTextContent(expectedReadTime)
+  })
+
+  it('merges REST and Socket receipts monotonically by normalized timestamp', () => {
+    const restReceipt = mergeReadReceipt(
+      {},
+      conversation.id,
+      'employee-2',
+      '2026-06-10T12:20:00+03:00'
+    )
+    const staleSocketReceipt = mergeReadReceipt(
+      restReceipt,
+      conversation.id,
+      'employee-2',
+      '2026-06-10T09:10:00.000Z'
+    )
+    expect(staleSocketReceipt).toBe(restReceipt)
+
+    const newerSocketReceipt = mergeReadReceipt(
+      staleSocketReceipt,
+      conversation.id,
+      'employee-2',
+      '2026-06-10T09:30:00.000Z'
+    )
+    const lateRestReceipt = mergeReadReceipt(
+      newerSocketReceipt,
+      conversation.id,
+      'employee-2',
+      '2026-06-10T09:20:00.000Z'
+    )
+
+    expect(newerSocketReceipt['12']['employee-2']).toBe('2026-06-10T09:30:00.000Z')
+    expect(lateRestReceipt).toBe(newerSocketReceipt)
+  })
+
+  it('keeps newer receipts on stale events and accepts a newer receipt after an older one', () => {
+    const newest = '2026-06-10T09:20:00.000Z'
+    const oldest = '2026-06-10T09:10:00.000Z'
+    const latestFirst = mergeReadReceipt({}, conversation.id, 'employee-2', newest)
+    expect(mergeReadReceipt(latestFirst, conversation.id, 'employee-2', oldest)).toBe(latestFirst)
+
+    const oldestFirst = mergeReadReceipt({}, conversation.id, 'employee-2', oldest)
+    const updated = mergeReadReceipt(oldestFirst, conversation.id, 'employee-2', newest)
+    expect(updated['12']['employee-2']).toBe(newest)
+  })
+
+  it('does not replace equal timestamps or mix receipts between conversations', () => {
+    const first = mergeReadReceipt(
+      {},
+      conversation.id,
+      'employee-2',
+      '2026-06-10T12:20:00+03:00'
+    )
+    expect(mergeReadReceipt(
+      first,
+      conversation.id,
+      'employee-2',
+      '2026-06-10T09:20:00.000Z'
+    )).toBe(first)
+
+    const second = mergeReadReceipt(
+      first,
+      secondConversation.id,
+      'employee-2',
+      '2026-06-10T09:30:00.000Z'
+    )
+    expect(second['12']['employee-2']).toBe('2026-06-10T09:20:00.000Z')
+    expect(second['22']['employee-2']).toBe('2026-06-10T09:30:00.000Z')
   })
 
   it('falls back to REST for a read transport timeout, but not for a server rejection', async () => {
