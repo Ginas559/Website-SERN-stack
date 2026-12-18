@@ -93,6 +93,27 @@ function AdminOrderTable({
   const [assignmentError, setAssignmentError] = useState('')
   const [isAssigning, setIsAssigning] = useState(false)
 
+  const assignmentOrderBranchId = Number(assignmentModalOrder?.branch_id ?? assignmentModalOrder?.branchInfo?.id ?? 0)
+  const assignmentOrderBranchName = assignmentModalOrder?.branchInfo?.name || assignmentModalOrder?.current_branch_name || ''
+  const assignmentOrderBranchCode = assignmentModalOrder?.branchInfo?.code || assignmentModalOrder?.current_branch_code || ''
+  const assignmentOrderBranchLabel = assignmentOrderBranchName
+    ? `${assignmentOrderBranchName}${assignmentOrderBranchCode ? ` · ${assignmentOrderBranchCode}` : ''}`
+    : ''
+
+  const describeShipperBranch = (shipper) => {
+    const name = shipper.branch?.name || shipper.branch_name || shipper.branchName || ''
+    const code = shipper.branch?.code || shipper.branch_code || shipper.branchCode || ''
+    return name ? `${name}${code ? ` (${code})` : ''}` : ''
+  }
+
+  const eligibleShippers = assignmentModalOrder ? shippers.filter((shipper) => {
+    if (Number(shipper.isVerified ?? 1) !== 1) return false
+    if (assignmentOrderBranchId > 0) {
+      return Number(shipper.branch_id ?? shipper.branchId ?? shipper.branch?.id ?? 0) === assignmentOrderBranchId
+    }
+    return true
+  }) : []
+
   const renderSortIndicator = (field) => {
     if (sortBy === field) {
       return (
@@ -795,15 +816,18 @@ function AdminOrderTable({
               <button type="button" className="admin-modal-close" onClick={handleCloseAssignmentModal}>&times;</button>
             </div>
             <form onSubmit={handleSubmitAssignment} className="admin-modal-form">
-              <div className="admin-order-status-current-box">Đơn hàng <strong>#{assignmentModalOrder.id.slice(0, 8)}...</strong></div>
+              <div className="admin-order-status-current-box">Đơn hàng <strong>#{assignmentModalOrder.id.slice(0, 8)}...</strong>{assignmentOrderBranchLabel ? ` · Chi nhánh: ${assignmentOrderBranchLabel}` : ' · Chưa gán chi nhánh'}</div>
               {assignmentError && <div className="admin-form-error">{assignmentError}</div>}
               <div className="admin-form-group">
                 <label className="admin-form-label">Chọn shipper <span className="req">*</span></label>
                 <select className="admin-form-select" value={assignmentShipperId} onChange={(event) => setAssignmentShipperId(event.target.value)} required disabled={shippersLoading || isAssigning}>
                   <option value="">{shippersLoading ? 'Đang tải danh sách shipper...' : 'Chọn shipper đang hoạt động'}</option>
-                  {shippers.map((shipper) => <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.username} — {shipper.email}</option>)}
+                  {eligibleShippers.map((shipper) => {
+                    const shipperBranch = describeShipperBranch(shipper)
+                    return <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.username} — {shipper.email}{shipperBranch ? ` (${shipperBranch})` : ''}</option>
+                  })}
                 </select>
-                {!shippersLoading && shippers.length === 0 && <small>Chưa có shipper đang hoạt động.</small>}
+                {!shippersLoading && eligibleShippers.length === 0 && <small>Chi nhánh này hiện chưa có shipper nào đang hoạt động.</small>}
               </div>
               <div className="admin-form-group">
                 <label className="admin-form-label">Ghi chú phân công (Tùy chọn)</label>
@@ -811,7 +835,7 @@ function AdminOrderTable({
               </div>
               <div className="admin-modal-actions">
                 <button type="button" className="admin-btn-secondary" onClick={handleCloseAssignmentModal} disabled={isAssigning}>Hủy bỏ</button>
-                <button type="submit" className="admin-btn-primary" disabled={isAssigning || shippersLoading || !assignmentShipperId}>{isAssigning ? 'Đang phân công...' : 'Xác nhận phân công'}</button>
+                <button type="submit" className="admin-btn-primary" disabled={isAssigning || shippersLoading || !assignmentShipperId || eligibleShippers.length === 0}>{isAssigning ? 'Đang phân công...' : 'Xác nhận phân công'}</button>
               </div>
             </form>
           </div>

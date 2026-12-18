@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminOrderTable from '../components/AdminOrderTable'
@@ -127,5 +127,65 @@ describe('Admin order list branch attribution', () => {
     const statusSelect = screen.getByRole('option', { name: 'Chờ xác nhận' })
     expect(statusSelect).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Đã xác nhận \/ sẵn sàng giao \(1\)/ })).not.toBeInTheDocument()
+  })
+})
+
+const internalOrder = {
+  ...orderBase,
+  status: 1,
+  branch_id: 4,
+  current_branch_name: 'Chi nhánh Củ Chi',
+  current_branch_code: 'CN02',
+  ghn_info: { ...orderBase.ghn_info, deliveryType: 'INTERNAL' },
+}
+
+const sameBranchShipper = {
+  id: 'shipper-1', full_name: 'Nguyễn Văn A', email: 'a@example.com',
+  branch_id: 4, isVerified: 1, branch: { name: 'Chi nhánh Củ Chi', code: 'CN02' },
+}
+
+const otherBranchShipper = {
+  id: 'shipper-2', full_name: 'Trần Văn B', email: 'b@example.com',
+  branch_id: 9, isVerified: 1, branch: { name: 'Chi nhánh Hà Nội', code: 'HN01' },
+}
+
+async function openAssignmentModal(order, shippers) {
+  const user = userEvent.setup()
+  render(
+    <AdminOrderTable
+      orders={[order]}
+      total={1}
+      page={1}
+      totalPages={1}
+      shippers={shippers}
+      shippersLoading={false}
+      onLoadShippers={vi.fn()}
+      onAssignOrder={vi.fn()}
+    />
+  )
+  await user.click(screen.getByRole('button', { name: 'Phân công' }))
+  return screen.findByText('Phân công shipper nội thành')
+}
+
+describe('Admin shipper assignment modal branch handling', () => {
+  it('shows the order branch inside the assignment modal', async () => {
+    await openAssignmentModal(internalOrder, [sameBranchShipper])
+
+    expect(screen.getByText(/Chi nhánh: Chi nhánh Củ Chi · CN02/)).toBeInTheDocument()
+  })
+
+  it('lists only verified shippers from the order branch with their branch label', async () => {
+    await openAssignmentModal(internalOrder, [sameBranchShipper, otherBranchShipper])
+
+    const sameBranchOption = await screen.findByRole('option', { name: /Nguyễn Văn A/ })
+    expect(sameBranchOption).toHaveTextContent('Chi nhánh Củ Chi (CN02)')
+    expect(screen.queryByRole('option', { name: /Trần Văn B/ })).not.toBeInTheDocument()
+  })
+
+  it('warns and disables confirmation when the order branch has no usable shipper', async () => {
+    await openAssignmentModal(internalOrder, [otherBranchShipper])
+
+    expect(screen.getByText('Chi nhánh này hiện chưa có shipper nào đang hoạt động.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Xác nhận phân công' })).toBeDisabled()
   })
 })

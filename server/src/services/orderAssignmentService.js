@@ -125,10 +125,8 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
     await transaction.begin();
 
     try {
-        const [shipperSnapshot, orderSnapshot] = await Promise.all([
-            orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction),
-            orderAssignmentModel.findOrderSnapshot(normalizedOrderId, transaction)
-        ]);
+        const shipperSnapshot = await orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction);
+        const orderSnapshot = await orderAssignmentModel.findOrderSnapshot(normalizedOrderId, transaction);
         if (!orderSnapshot) {
             throw new AppError("Không tìm thấy đơn hàng.", 404);
         }
