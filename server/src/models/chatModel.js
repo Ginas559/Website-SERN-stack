@@ -289,9 +289,20 @@ async function listConversations(user, { page, limit }) {
                     branch.code AS branchCode,
                     customer.full_name AS customerName,
                     customer.username AS customerUsername,
+                    CASE
+                        WHEN @role = 'Employee' AND c.conversation_type = 'CUSTOMER_BRANCH'
+                        THEN customer.avatar
+                        ELSE NULL
+                    END AS customerAvatar,
                     peer.id AS peerUserId,
                     peer.full_name AS peerName,
-                    peer.role AS peerRole
+                    peer.role AS peerRole,
+                    CASE
+                        WHEN @role IN ('Employee', 'Manager', 'Admin')
+                             AND c.conversation_type IN ('EMPLOYEE_MANAGER', 'ADMIN_MANAGER')
+                        THEN peer.avatar
+                        ELSE NULL
+                    END AS peerAvatar
                 FROM dbo.Conversations AS c
                 LEFT JOIN dbo.branches AS branch ON branch.id = c.branch_id
                 LEFT JOIN dbo.Users AS customer ON customer.id = c.customer_id

@@ -33,6 +33,10 @@ async function queryForRole(role, branchId = null) {
     return queries[0].queryText;
 }
 
+function conversationQueryFromClause(queryText) {
+    return queryText.slice(queryText.indexOf("FROM dbo.Conversations AS c"));
+}
+
 async function accessibleQueryForRole(role, branchId = null) {
     queries.length = 0;
     await chatModel.findAccessibleConversation(
@@ -46,9 +50,10 @@ async function accessibleQueryForRole(role, branchId = null) {
 
 test("Customer list scope is limited to owned branch conversations", async () => {
     const queryText = await queryForRole("Customer");
-    assert.match(queryText, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
-    assert.match(queryText, /c\.customer_id = @userId/);
-    assert.doesNotMatch(queryText, /EMPLOYEE_MANAGER|ADMIN_MANAGER/);
+    const fromClause = conversationQueryFromClause(queryText);
+    assert.match(fromClause, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
+    assert.match(fromClause, /c\.customer_id = @userId/);
+    assert.doesNotMatch(fromClause, /EMPLOYEE_MANAGER|ADMIN_MANAGER/);
 });
 
 test("Employee list scope includes current-branch support and same-branch Employee–Manager only", async () => {
@@ -95,15 +100,29 @@ test("conversation lookup keeps Manager and Admin direct-chat predicates", async
 
 test("Manager and Admin list predicates are restricted to direct member relationships", async () => {
     const managerQuery = await queryForRole("Manager", 7);
-    assert.match(managerQuery, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
-    assert.match(managerQuery, /c\.conversation_type = 'ADMIN_MANAGER'/);
-    assert.doesNotMatch(managerQuery, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
+    const managerFromClause = conversationQueryFromClause(managerQuery);
+    assert.match(managerFromClause, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
+    assert.match(managerFromClause, /c\.conversation_type = 'ADMIN_MANAGER'/);
+    assert.doesNotMatch(managerFromClause, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
 
     const adminQuery = await queryForRole("Admin");
-    assert.match(adminQuery, /c\.conversation_type = 'ADMIN_MANAGER'/);
-    assert.match(adminQuery, /peer\.role = 'Manager'/);
-    assert.doesNotMatch(adminQuery, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
-    assert.doesNotMatch(adminQuery, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
+    const adminFromClause = conversationQueryFromClause(adminQuery);
+    assert.match(adminFromClause, /c\.conversation_type = 'ADMIN_MANAGER'/);
+    assert.match(adminFromClause, /peer\.role = 'Manager'/);
+    assert.doesNotMatch(adminFromClause, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
+    assert.doesNotMatch(adminFromClause, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
+});
+
+test("conversation list selects one role-relevant avatar without changing joins or pagination", async () => {
+    const queryText = await queryForRole("Employee", 7);
+
+    assert.match(queryText, /WHEN @role = 'Employee' AND c\.conversation_type = 'CUSTOMER_BRANCH'[\s\S]*?THEN customer\.avatar[\s\S]*?END AS customerAvatar/);
+    assert.match(queryText, /WHEN @role IN \('Employee', 'Manager', 'Admin'\)[\s\S]*?THEN peer\.avatar[\s\S]*?END AS peerAvatar/);
+    assert.match(queryText, /peer\.id = CASE\s+WHEN @userId = c\.direct_user_one_id THEN c\.direct_user_two_id\s+ELSE c\.direct_user_one_id\s+END/);
+    assert.equal((queryText.match(/LEFT JOIN dbo\.Users AS customer/g) || []).length, 1);
+    assert.equal((queryText.match(/LEFT JOIN dbo\.Users AS peer/g) || []).length, 1);
+    assert.doesNotMatch(queryText, /GROUP BY/);
+    assert.match(queryText, /ORDER BY c\.updated_at DESC, c\.id DESC\s+OFFSET @offset ROWS FETCH NEXT @take ROWS ONLY/);
 });
 
 test("Shipper access predicate cannot match conversations", async () => {

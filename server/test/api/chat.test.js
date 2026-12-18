@@ -106,7 +106,7 @@ describe("API: Chat REST endpoints", () => {
             { content: " \t ", expectedMessage: "Nội dung tin nhắn không được để trống." },
             {
                 content: ` ${"x".repeat(2001)} `,
-                expectedMessage: "Tin nhắn không được vượt quá 2000 ký tự sau khi trim."
+                expectedMessage: "Tin nhắn không được vượt quá 2000 ký tự."
             }
         ]) {
             const invalidContent = await request(app)
@@ -167,9 +167,15 @@ describe("API: Chat REST endpoints", () => {
         stubUser("Employee", 7);
         const employeeToken = token("employee-1", "Employee");
         let listArgs;
+        const conversationPage = {
+            items: [{ id: 8, customerAvatar: null, peerAvatar: "/peer-avatar.png" }],
+            page: 2,
+            limit: 15,
+            hasMore: false
+        };
         stubs.stub(chatService, "listConversations", async (...args) => {
             listArgs = args;
-            return { items: [], page: 2, limit: 15, hasMore: false };
+            return conversationPage;
         });
         stubs.stub(chatService, "listMessages", async (...args) => {
             return { messages: [], nextBeforeId: null, hasMore: false, captured: args };
@@ -180,6 +186,7 @@ describe("API: Chat REST endpoints", () => {
             .set("Authorization", `Bearer ${employeeToken}`);
         assert.equal(list.status, 200);
         assert.deepEqual(listArgs, ["employee-1", { page: 2, limit: 15 }]);
+        assert.deepEqual(list.body.data, conversationPage);
 
         const messages = await request(app)
             .get("/api/chat/conversations/8/messages?beforeId=120&limit=10")
