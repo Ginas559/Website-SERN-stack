@@ -2,6 +2,7 @@ const { v4: uuidv4 } = require("uuid");
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
+const { statsCache } = require("../utils/statsCache");
 
 const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
 const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone";
@@ -95,6 +96,7 @@ async function create(orderData, transaction = null) {
                     OUTPUT ${insertedOrderColumns}
                     VALUES (@id, @user_id, @branch_id, @inventory_branch_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, SYSUTCDATETIME(), SYSUTCDATETIME())`);
 
+        statsCache.invalidateAll();
         return result.recordset[0];
     } catch (error) {
         handleOrderWriteError(error);
@@ -246,6 +248,7 @@ async function updateStatus(id, nextStatus, expectedCurrentStatus = null, transa
     if (!updated) {
         throw new AppError("Trạng thái đơn hàng đã thay đổi hoặc không tìm thấy đơn hàng, vui lòng thử lại.", 409);
     }
+    statsCache.invalidateAll();
     return updated;
 }
 
@@ -350,6 +353,7 @@ async function updatePaymentSuccess(id, { ghnResponse = null, ghnInfo = null } =
     if (!updated) {
         throw new AppError("Trạng thái đơn hàng đã thay đổi hoặc không tìm thấy đơn hàng, vui lòng thử lại.", 409);
     }
+    statsCache.invalidateAll();
     return updated;
 }
 
