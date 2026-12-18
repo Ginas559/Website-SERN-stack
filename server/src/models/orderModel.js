@@ -6,6 +6,21 @@ const orderItemModel = require("./orderItemModel");
 const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
 const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone";
 const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
+const ordersPageSelect = `SELECT ${qualifiedOrderColumns},
+            ${currentBranchColumns},
+            currentAssignment.id AS assignment_id,
+            currentAssignment.status AS assignment_status,
+            currentAssignment.isActive AS assignment_is_active,
+            currentAssignment.note AS assignment_note,
+            currentAssignment.completion_note AS assignment_completion_note
+        FROM dbo.orders
+        LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
+        OUTER APPLY (
+            SELECT TOP 1 oa.id, oa.status, oa.isActive, oa.note, oa.completion_note
+            FROM dbo.order_assignments oa
+            WHERE oa.order_id = dbo.orders.id
+            ORDER BY oa.createdAt DESC, oa.id DESC
+        ) currentAssignment`;
 
 function handleOrderWriteError(error) {
     if (error && (error.number === 2601 || error.number === 2627)) {
@@ -181,24 +196,10 @@ async function findByUserId(userId, { page = 1, limit = 10, status = null } = {}
         .input("limit", sql.Int, safeLimit);
     if (status !== null && status !== undefined && status !== "") listReq.input("status", sql.Int, Number(status));
 
-    const listRes = await listReq.query(`SELECT ${qualifiedOrderColumns},
-                                               ${currentBranchColumns},
-                                               currentAssignment.id AS assignment_id,
-             currentAssignment.status AS assignment_status,
-             currentAssignment.isActive AS assignment_is_active,
-             currentAssignment.note AS assignment_note,
-             currentAssignment.completion_note AS assignment_completion_note
-                                         FROM dbo.orders
-                                         LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
-                                         OUTER APPLY (
-                                              SELECT TOP 1 oa.id, oa.status, oa.isActive, oa.note, oa.completion_note
-                                             FROM dbo.order_assignments oa
-                                             WHERE oa.order_id = dbo.orders.id
-                                             ORDER BY oa.createdAt DESC, oa.id DESC
-                                         ) currentAssignment
-                                         ${whereSql}
-                                         ORDER BY dbo.orders.createdAt DESC
-                                         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
+    const listRes = await listReq.query(`${ordersPageSelect}
+        ${whereSql}
+        ORDER BY dbo.orders.createdAt DESC
+        OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return { orders: listRes.recordset, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
 }
@@ -281,21 +282,7 @@ async function findForEmployee(employeeId, branchId, { page = 1, limit = 10, sta
     }
     const countResult = await countRequest.query(`SELECT COUNT(*) AS total FROM dbo.orders ${whereSql}`);
     const total = countResult.recordset[0].total;
-    const listResult = await listRequest.query(`SELECT ${qualifiedOrderColumns},
-            ${currentBranchColumns},
-            currentAssignment.id AS assignment_id,
-            currentAssignment.status AS assignment_status,
-            currentAssignment.isActive AS assignment_is_active,
-            currentAssignment.note AS assignment_note,
-            currentAssignment.completion_note AS assignment_completion_note
-        FROM dbo.orders
-        LEFT JOIN dbo.branches AS orderBranch ON orderBranch.id = dbo.orders.branch_id
-        OUTER APPLY (
-            SELECT TOP 1 oa.id, oa.status, oa.isActive, oa.note, oa.completion_note
-            FROM dbo.order_assignments oa
-            WHERE oa.order_id = dbo.orders.id
-            ORDER BY oa.createdAt DESC, oa.id DESC
-        ) currentAssignment
+    const listResult = await listRequest.query(`${ordersPageSelect}
         ${whereSql}
         ORDER BY dbo.orders.createdAt DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
