@@ -6,6 +6,24 @@ const { connectDB, sql } = require("../config/connectDB");
 
 const migrationDirectory = __dirname;
 const migrationTable = "dbo.DatabaseMigrations";
+const NEW_DUPLICATE_GUARD_FROM = 37;
+
+function assertNoNewDuplicatePrefixes(files) {
+    const byPrefix = new Map();
+    for (const file of files) {
+        const number = Number(file.slice(0, 3));
+        if (Number.isNaN(number) || number < NEW_DUPLICATE_GUARD_FROM) continue;
+        if (!byPrefix.has(number)) byPrefix.set(number, []);
+        byPrefix.get(number).push(file);
+    }
+    const conflicts = [...byPrefix.values()].filter((group) => group.length > 1);
+    if (conflicts.length > 0) {
+        throw new Error(
+            `Duplicate migration number prefixes are not allowed for ${NEW_DUPLICATE_GUARD_FROM}+.\n` +
+            conflicts.map((group) => `  ${group.join(" vs ")}`).join("\n")
+        );
+    }
+}
 
 function splitBatches(script) {
     return script
@@ -75,6 +93,7 @@ async function runMigration(pool, file) {
 async function runPendingMigrations(pool) {
     await ensureMigrationTable(pool);
     const files = await getMigrationFiles();
+    assertNoNewDuplicatePrefixes(files);
     const applied = await getAppliedMigrations(pool);
     const pending = files.filter((file) => !applied.has(file));
 
@@ -91,6 +110,7 @@ async function runPendingMigrations(pool) {
 async function runSingleMigration(pool, file) {
     await ensureMigrationTable(pool);
     const files = await getMigrationFiles();
+    assertNoNewDuplicatePrefixes(files);
     if (!files.includes(file)) {
         throw new Error(`Unknown migration file: ${file}`);
     }
