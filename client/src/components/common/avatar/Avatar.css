@@ -1,0 +1,17 @@
+.shared-avatar {
+  display: inline-flex;
+  width: var(--shared-avatar-size, 40px);
+  height: var(--shared-avatar-size, 40px);
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #e2e8f0;
+  color: #0f172a;
+  object-fit: cover;
+}
+
+.shared-avatar-fallback {
+  font-weight: 700;
+}

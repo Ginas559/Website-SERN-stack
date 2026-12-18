@@ -9,6 +9,7 @@ import {
 } from '../services/chatSocket'
 import { mergeReadReceipt } from '../utils/chatReadReceipt'
 import userService from '../services/userService'
+import Avatar from './common/avatar/Avatar'
 import { MaterialCommunityIcon } from './common/Icons'
 import './CustomerChatPage.css'
 
@@ -62,6 +63,22 @@ function getConversationSubtitle(conversation, role) {
       : [conversation.branchName, conversation.branchCode].filter(Boolean).join(' · ')
   }
   return conversation.peerRole || 'Hội thoại trực tiếp'
+}
+
+function getConversationAvatar(conversation, role) {
+  const isEmployeeCustomerBranch = (
+    role === 'Employee' && conversation.conversationType === 'CUSTOMER_BRANCH'
+  )
+
+  return isEmployeeCustomerBranch
+    ? {
+        src: conversation.customerAvatar,
+        name: conversation.customerName || conversation.customerUsername || 'Khách hàng',
+      }
+    : {
+        src: conversation.peerAvatar,
+        name: conversation.peerName || conversation.peerUsername || conversation.peerRole || 'Người tham gia',
+      }
 }
 
 function getContactName(contact) {
@@ -603,10 +620,10 @@ export default function ChatWorkspace({ currentUser = null }) {
       attempt = retryingSameMessage
         ? retryAttempt
         : {
-            conversationId: requestConversationId,
-            content: normalizedDraft,
-            clientMessageId: createClientMessageId(),
-          }
+          conversationId: requestConversationId,
+          content: normalizedDraft,
+          clientMessageId: createClientMessageId(),
+        }
     } catch (error) {
       setSendError(getErrorMessage(error, 'Không thể tạo mã tin nhắn an toàn.'))
       return
@@ -677,29 +694,15 @@ export default function ChatWorkspace({ currentUser = null }) {
     <section className="customer-chat-page" aria-labelledby="customer-chat-title">
       <header className="customer-chat-heading">
         <div>
-          <p className="customer-chat-eyebrow">BOOKSTORE · CHAT</p>
-          <h1 id="customer-chat-title">{isCustomer ? 'Trò chuyện với chúng tôi' : 'Hộp thư hội thoại'}</h1>
-          <p>
-            {isCustomer
-              ? 'Chọn chi nhánh để bắt đầu hoặc mở lại cuộc trò chuyện trước đây.'
-              : 'Xem và trả lời các hội thoại bạn được phép truy cập.'}
-          </p>
+          <h1 id="customer-chat-title">{isCustomer ? 'Trò chuyện với chúng tôi' : 'Trò chuyện'}</h1>
+          {isCustomer && <p>Chọn chi nhánh để bắt đầu hoặc mở lại cuộc trò chuyện trước đây.</p>}
         </div>
-        <MaterialCommunityIcon name="message" size={28} className="customer-chat-heading-icon" />
       </header>
 
       <div className="customer-chat-workspace">
         <aside className="customer-chat-sidebar" aria-label="Danh sách hội thoại">
           <div className="customer-chat-sidebar-title">
-            <h2>Hội thoại</h2>
-            <button
-              type="button"
-              className="customer-chat-text-button"
-              onClick={() => loadConversations(1)}
-              disabled={conversationsLoading}
-            >
-              Làm mới
-            </button>
+            <h2>Hãy lịch sự khi trò chuyện nhé</h2>
           </div>
 
           {conversationsError && (
@@ -715,28 +718,37 @@ export default function ChatWorkspace({ currentUser = null }) {
             <p className="customer-chat-empty">Bạn chưa có hội thoại nào.</p>
           ) : (
             <ul className="customer-chat-conversation-list">
-              {conversations.map((conversation) => (
-                <li key={conversation.id}>
-                  <button
-                    type="button"
-                    className={`customer-chat-conversation${String(activeConversation?.id) === String(conversation.id) ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setSendError('')
-                      selectConversation(conversation)
-                    }}
-                    aria-current={String(activeConversation?.id) === String(conversation.id) ? 'true' : undefined}
-                  >
-                    <span className="customer-chat-conversation-icon" aria-hidden="true">
-                      <MaterialCommunityIcon name="store-marker-outline" size={17} />
-                    </span>
-                    <span className="customer-chat-conversation-copy">
-                      <strong>{getConversationTitle(conversation, role)}</strong>
-                      <small>{getConversationSubtitle(conversation, role)}</small>
-                    </span>
-                    <span className="customer-chat-conversation-date">{formatMessageTime(conversation.updatedAt)}</span>
-                  </button>
-                </li>
-              ))}
+              {conversations.map((conversation) => {
+                const avatar = isCustomer ? null : getConversationAvatar(conversation, role)
+                return (
+                  <li key={conversation.id}>
+                    <button
+                      type="button"
+                      className={`customer-chat-conversation${String(activeConversation?.id) === String(conversation.id) ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setSendError('')
+                        selectConversation(conversation)
+                      }}
+                      aria-current={String(activeConversation?.id) === String(conversation.id) ? 'true' : undefined}
+                    >
+                      {avatar && (
+                        <Avatar
+                          src={avatar.src}
+                          name={avatar.name}
+                          alt=""
+                          size={34}
+                          className="customer-chat-conversation-avatar"
+                        />
+                      )}
+                      <span className="customer-chat-conversation-copy">
+                        <strong>{getConversationTitle(conversation, role)}</strong>
+                        <small>{getConversationSubtitle(conversation, role)}</small>
+                      </span>
+                      <span className="customer-chat-conversation-date">{formatMessageTime(conversation.updatedAt)}</span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
 
@@ -791,7 +803,7 @@ export default function ChatWorkspace({ currentUser = null }) {
 
           {(isEmployee || isManager || isAdmin) && (
             <form className="customer-chat-branch-picker" onSubmit={handleOpenDirectConversation}>
-              <label htmlFor="chat-contact">
+              <label className="customer-chat-sr-only" htmlFor="chat-contact">
                 {isEmployee
                   ? 'Chat với Manager cùng chi nhánh'
                   : isManager
@@ -849,15 +861,6 @@ export default function ChatWorkspace({ currentUser = null }) {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="customer-chat-text-button"
-                  onClick={() => loadMessages(activeConversation.id)}
-                  disabled={messagesLoading}
-                  aria-label="Làm mới tin nhắn"
-                >
-                  Làm mới
-                </button>
               </header>
 
               {activeBranchIsUnavailable && (
@@ -928,7 +931,7 @@ export default function ChatWorkspace({ currentUser = null }) {
                 />
                 <div className="customer-chat-composer-footer">
                   <span className={isDraftTooLong ? 'is-invalid' : ''}>
-                    {normalizedDraft.length}/2000 ký tự sau khi bỏ khoảng trắng đầu/cuối
+                    {normalizedDraft.length}/2000
                   </span>
                   <button
                     type="submit"
@@ -945,8 +948,7 @@ export default function ChatWorkspace({ currentUser = null }) {
               <span className="customer-chat-welcome-icon" aria-hidden="true">
                 <MaterialCommunityIcon name="message" size={32} />
               </span>
-              <h2>Chúng tôi sẵn sàng hỗ trợ</h2>
-              <p>Chọn hội thoại cũ hoặc một chi nhánh để bắt đầu tư vấn.</p>
+              <h2>Chúc ngày mới vui vẻ</h2>
             </div>
           )}
         </section>

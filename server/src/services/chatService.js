@@ -299,7 +299,7 @@ async function markRead(userId, conversationId) {
 async function sendMessage(userId, conversationId, { content, clientMessageId }) {
     const contentValidation = validateChatMessageContent(content);
     if (contentValidation.error) {
-        throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự sau khi trim.", 400);
+        throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự.", 400);
     }
     const { normalizedContent } = contentValidation;
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MaterialCommunityIcon } from '../common/Icons'
+import BookStoreMark from '../common/BookStoreMark'
 import './Footer.css'
 
 export default function Footer({ onNavigate = null }) {
@@ -37,10 +38,7 @@ export default function Footer({ onNavigate = null }) {
           <div className="footer-col brand-col">
             <div className="footer-brand">
               <div className="footer-logo-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                </svg>
+                <BookStoreMark size={20} />
               </div>
               <div className="footer-brand-text">
                 <span className="footer-brand-title">BookStore</span>

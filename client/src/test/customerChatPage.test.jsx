@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import branchService from '../services/branchService'
 import chatService, { createClientMessageId } from '../services/chatService'
@@ -87,6 +87,7 @@ describe('ChatWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Bắt đầu tư vấn' }))
 
     await screen.findByRole('heading', { name: activeBranch.name })
+    expect(screen.getByText('0/2000')).toBeInTheDocument()
     await waitFor(() => {
       expect(chatService.openBranchConversation).toHaveBeenCalledWith(7)
       expect(chatService.getMessages).toHaveBeenCalledWith(12, { beforeId: null, limit: 30 })
@@ -123,24 +124,32 @@ describe('ChatWorkspace', () => {
     expect(screen.getByText(employeeMessage.content)).toBeInTheDocument()
   })
 
-  it('keeps the visible history when refreshing messages fails', async () => {
+  it('removes manual refresh controls and the staff subtitle while keeping an accessible contact label', async () => {
     const user = userEvent.setup()
     chatService.getConversations.mockResolvedValue({
       items: [conversation], page: 1, limit: 30, hasMore: false,
     })
-    chatService.getMessages
-      .mockResolvedValueOnce({
-        messages: [employeeMessage], nextBeforeId: employeeMessage.id, hasMore: false,
-      })
-      .mockRejectedValueOnce(new Error('Network unavailable'))
-    renderChat()
+    chatService.getMessages.mockResolvedValue({
+      messages: [employeeMessage], nextBeforeId: employeeMessage.id, hasMore: false,
+    })
+    userService.getAdminUsers.mockResolvedValue({
+      users: [{ id: 'manager-1', full_name: 'Quản lý', role: 'Manager', isVerified: 1 }],
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{ id: 'admin-1', role: 'Admin' }} />
+    )
+
+    await screen.findByRole('heading', { name: 'Trò chuyện' })
+    expect(screen.queryByText('Xem và trả lời các hội thoại bạn được phép truy cập.')).not.toBeInTheDocument()
+    expect(container.querySelector('.customer-chat-heading-icon')).toBeNull()
+    expect(container.querySelector('.customer-chat-conversation-icon')).toBeNull()
+    expect(container.querySelector('label[for="chat-contact"]')).toHaveClass('customer-chat-sr-only')
+    expect(screen.getByLabelText('Chat với Manager')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Làm mới' })).not.toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: /Chi nhánh Quận 1/ }))
     expect(await screen.findByText(employeeMessage.content)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Làm mới tin nhắn' }))
-
-    expect(await screen.findByText('Network unavailable')).toBeInTheDocument()
-    expect(screen.getByText(employeeMessage.content)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Làm mới tin nhắn' })).not.toBeInTheDocument()
   })
 
   it('retries a failed send with the same clientMessageId and updates the thread on success', async () => {
@@ -290,5 +299,153 @@ describe('ChatWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'Bắt đầu chat' }))
 
     expect(chatService.openDirectConversation).toHaveBeenCalledWith('manager-1')
+  })
+
+  it('shows only the branch name for Customer and preserves sidebar selection', async () => {
+    const user = userEvent.setup()
+    chatService.getConversations.mockResolvedValue({
+      items: [{
+        ...conversation,
+        customerAvatar: '/customer-self.png',
+        peerAvatar: '/employee-avatar.png',
+      }],
+      page: 1,
+      limit: 30,
+      hasMore: false,
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{ id: 'customer-1', role: 'Customer', avatar: '/customer-self.png' }} />
+    )
+
+    const conversationButton = await screen.findByRole('button', { name: /Chi nhánh Quận 1/ })
+    expect(conversationButton).toHaveTextContent('Chi nhánh Quận 1')
+    expect(conversationButton.querySelector('.shared-avatar')).toBeNull()
+    expect(conversationButton.querySelector('svg')).toBeNull()
+    expect(container.querySelector('.customer-chat-sidebar img')).toBeNull()
+    expect(container.querySelector('.customer-chat-messages .shared-avatar')).toBeNull()
+    expect(container.querySelector('.customer-chat-thread-header .shared-avatar')).toBeNull()
+    expect(chatService.getConversations).toHaveBeenCalledTimes(1)
+
+    await user.click(conversationButton)
+    await waitFor(() => {
+      expect(chatService.getMessages).toHaveBeenCalledWith(conversation.id, { beforeId: null, limit: 30 })
+    })
+    expect(chatService.getConversations).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the Customer avatar for Employee branch conversations and initials when it is missing', async () => {
+    chatService.getConversations.mockResolvedValue({
+      items: [
+        {
+          ...conversation,
+          customerName: 'Khách hàng A',
+          customerAvatar: '/customer-a.png',
+          peerAvatar: '/another-employee.png',
+        },
+        {
+          ...conversation,
+          id: 13,
+          customerName: 'Nora',
+          customerAvatar: null,
+          peerAvatar: '/employee-self.png',
+        },
+      ],
+      page: 1,
+      limit: 30,
+      hasMore: false,
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{ id: 'employee-1', role: 'Employee', branchId: 7, avatar: '/employee-self.png' }} />
+    )
+
+    const customerRow = await screen.findByRole('button', { name: /Khách hàng A/ })
+    const noAvatarRow = await screen.findByRole('button', { name: /Nora/ })
+    expect(customerRow.querySelector('img')).toHaveAttribute('src', '/customer-a.png')
+    expect(noAvatarRow.querySelector('.shared-avatar-fallback')).toHaveTextContent('N')
+    expect(container.querySelector('img[src="/another-employee.png"]')).toBeNull()
+    expect(container.querySelector('img[src="/employee-self.png"]')).toBeNull()
+    expect(chatService.getConversations).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    {
+      role: 'Employee',
+      conversationType: 'EMPLOYEE_MANAGER',
+      peerName: 'Manager peer',
+      peerRole: 'Manager',
+      peerAvatar: '/manager-peer.png',
+    },
+    {
+      role: 'Manager',
+      conversationType: 'ADMIN_MANAGER',
+      peerName: 'Admin peer',
+      peerRole: 'Admin',
+      peerAvatar: '/admin-peer.png',
+    },
+    {
+      role: 'Admin',
+      conversationType: 'ADMIN_MANAGER',
+      peerName: 'Manager peer',
+      peerRole: 'Manager',
+      peerAvatar: '/manager-peer.png',
+    },
+  ])('shows the peer avatar for $role direct conversations', async ({
+    role,
+    conversationType,
+    peerName,
+    peerRole,
+    peerAvatar,
+  }) => {
+    chatService.getConversations.mockResolvedValue({
+      items: [{
+        id: 31,
+        conversationType,
+        customerAvatar: '/wrong-customer.png',
+        peerName,
+        peerRole,
+        peerAvatar,
+      }],
+      page: 1,
+      limit: 30,
+      hasMore: false,
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{
+        id: `${role.toLowerCase()}-self`,
+        role,
+        branchId: 7,
+        avatar: '/current-user.png',
+      }} />
+    )
+
+    await screen.findByRole('button', { name: new RegExp(peerName) })
+    expect(container.querySelector('.customer-chat-conversation img')).toHaveAttribute('src', peerAvatar)
+    expect(container.querySelector('img[src="/wrong-customer.png"]')).toBeNull()
+    expect(container.querySelector('img[src="/current-user.png"]')).toBeNull()
+    expect(chatService.getConversations).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses the Shared Avatar fallback for a broken Chat sidebar image', async () => {
+    chatService.getConversations.mockResolvedValue({
+      items: [{
+        id: 32,
+        conversationType: 'EMPLOYEE_MANAGER',
+        peerName: 'Linh Manager',
+        peerAvatar: '/broken-peer.png',
+      }],
+      page: 1,
+      limit: 30,
+      hasMore: false,
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{ id: 'employee-1', role: 'Employee', branchId: 7 }} />
+    )
+
+    const conversationButton = await screen.findByRole('button', { name: /Linh Manager/ })
+    fireEvent.error(conversationButton.querySelector('img[src="/broken-peer.png"]'))
+
+    expect(conversationButton.querySelector('img[src="/broken-peer.png"]')).toBeNull()
+    expect(conversationButton.querySelector('.shared-avatar-fallback')).toHaveTextContent('L')
+    expect(container.querySelector('.customer-chat-messages .shared-avatar')).toBeNull()
   })
 })

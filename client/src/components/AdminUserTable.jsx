@@ -1,6 +1,7 @@
 import { memo, useState, useEffect, useMemo, useRef } from 'react'
 import debounce from 'lodash.debounce'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
+import Avatar from './common/avatar/Avatar'
 import AdminConfirmModal from './AdminConfirmModal'
 
 function formatShortUserId(id) {
@@ -336,6 +337,7 @@ function AdminUserTable({
                   Employee: 'Employee',
                 }
                 const rawUserId = String(user.id || '').trim()
+                const avatarName = user.full_name || user.fullName || 'U'
                 const isCopied = copiedUserId === rawUserId
 
                 return (
@@ -347,9 +349,12 @@ function AdminUserTable({
                   >
                     <td>
                       <div className="admin-user-cell">
-                        <div className="admin-user-avatar-small">
-                          {(user.full_name || user.fullName) ? (user.full_name || user.fullName).charAt(0).toUpperCase() : 'U'}
-                        </div>
+                        <Avatar
+                          name={avatarName}
+                          alt=""
+                          size={38}
+                          className="admin-user-avatar-small"
+                        />
                         <div>
                           <div className="admin-user-name">{user.full_name || user.fullName || 'Chưa đặt tên'}</div>
                           <div className="admin-user-id-row">

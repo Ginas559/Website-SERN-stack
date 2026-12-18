@@ -1,4 +1,5 @@
 import { MaterialCommunityIcon } from './common/Icons'
+import Avatar from './common/avatar/Avatar'
 
 function formatDate(dateStr) {
   if (!dateStr) return '—'
@@ -28,13 +29,13 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
       <div className="admin-modal-box user-detail">
         <div className="admin-modal-header">
           <div className="admin-user-detail-header-info">
-            <div className="admin-user-avatar-large">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.username} />
-              ) : (
-                <span>{(user.full_name || user.fullName || user.username || 'U')[0].toUpperCase()}</span>
-              )}
-            </div>
+            <Avatar
+              src={user.avatar}
+              name={user.full_name || user.fullName || user.username || 'U'}
+              alt={user.username}
+              size={60}
+              className="admin-user-avatar-large"
+            />
             <div>
               <h2 className="admin-modal-title">
                 {user.full_name || user.fullName || user.username}

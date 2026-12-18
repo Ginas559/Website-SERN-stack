@@ -494,16 +494,6 @@
 }
 
 .author-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #e2e8f0;
-  color: #0f172a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
   font-size: 1.1rem;
 }
 
@@ -768,16 +758,7 @@
 }
 
 .reply-avatar {
-  width: 30px;
-  height: 30px;
   font-size: 0.82rem;
-  border-radius: 50%;
-  background: #e2e8f0;
-  color: #0f172a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
 }
 
 .admin-reply-badge {
