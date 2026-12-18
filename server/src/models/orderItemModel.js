@@ -107,11 +107,7 @@ async function createMany(orderId, items = [], transaction = null) {
     return createdItems;
 }
 
-async function findByOrderId(orderId) {
-    const pool = await connectDB();
-    const result = await pool.request()
-        .input("order_id", sql.Char(36), orderId)
-        .query(`SELECT 
+const orderItemSnapshotColumns = `
                     od.order_id,
                     od.book_id,
                     od.quantity,
@@ -138,9 +134,16 @@ async function findByOrderId(orderId) {
                     COALESCE(od.book_image, b.image) AS image,
                     b.discount AS book_discount,
                     b.quantity AS stock_quantity,
-                    b.isDelete AS book_is_deleted
-                FROM dbo.order_details od
-                LEFT JOIN dbo.books b ON od.book_id = b.id
+                    b.isDelete AS book_is_deleted`;
+const orderItemSnapshotFrom = `FROM dbo.order_details od
+                LEFT JOIN dbo.books b ON od.book_id = b.id`;
+
+async function findByOrderId(orderId) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("order_id", sql.Char(36), orderId)
+        .query(`SELECT ${orderItemSnapshotColumns}
+                ${orderItemSnapshotFrom}
                 WHERE od.order_id = @order_id
                 ORDER BY od.createdAt ASC`);
     return result.recordset;
@@ -176,36 +179,8 @@ async function findByOrderIds(orderIds = []) {
         req.input(pName, sql.Char(36), id);
         return `@${pName}`;
     });
-    const result = await req.query(`SELECT 
-                                        od.order_id,
-                                        od.book_id,
-                                        od.quantity,
-                                        od.total,
-                                        od.book_title,
-                                        od.book_author,
-                                        od.book_isbn,
-                                        od.book_publisher,
-                                        od.book_publication_year,
-                                        od.book_edition,
-                                        od.book_image,
-                                        od.book_unit_price,
-                                        od.book_original_unit_price,
-                                        od.book_applied_discount_percent,
-                                        od.book_promotion_type,
-                                        od.createdAt,
-                                        od.updatedAt,
-                                        COALESCE(od.book_title, b.title) AS title,
-                                        COALESCE(od.book_author, b.author) AS author,
-                                        COALESCE(od.book_unit_price, b.price) AS price,
-                                        COALESCE(od.book_original_unit_price, b.price) AS original_unit_price,
-                                        COALESCE(od.book_applied_discount_percent, 0) AS applied_discount_percent,
-                                        COALESCE(od.book_promotion_type, 'UNKNOWN') AS promotion_type,
-                                        COALESCE(od.book_image, b.image) AS image,
-                                        b.discount AS book_discount,
-                    b.quantity AS stock_quantity,
-                    b.isDelete AS book_is_deleted
-                                    FROM dbo.order_details od
-                                    LEFT JOIN dbo.books b ON od.book_id = b.id
+    const result = await req.query(`SELECT ${orderItemSnapshotColumns}
+                ${orderItemSnapshotFrom}
                                     WHERE od.order_id IN (${paramNames.join(",")})
                                     ORDER BY od.createdAt ASC`);
     return result.recordset;

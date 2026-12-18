@@ -6,6 +6,18 @@ async function createRequest(executor = null) {
     return pool.request();
 }
 
+const messageSelectBody = `msg.id,
+                    msg.conversation_id AS conversationId,
+                    msg.sender_id AS senderId,
+                    sender.full_name AS senderName,
+                    sender.username AS senderUsername,
+                    sender.role AS senderRole,
+                    msg.content,
+                    msg.client_message_id AS clientMessageId,
+                    msg.created_at AS createdAt
+                FROM dbo.Messages AS msg
+                LEFT JOIN dbo.Users AS sender ON sender.id = msg.sender_id`;
+
 function lockHint(lockMode) {
     if (lockMode === "update") return " WITH (UPDLOCK, HOLDLOCK)";
     if (lockMode === "shared") return " WITH (HOLDLOCK)";
@@ -326,17 +338,7 @@ async function listMessages(conversationId, { beforeId, limit }, executor) {
         .input("beforeId", sql.Int, beforeId ?? null)
         .input("take", sql.Int, limit + 1)
         .query(`SELECT TOP (@take)
-                    msg.id,
-                    msg.conversation_id AS conversationId,
-                    msg.sender_id AS senderId,
-                    sender.full_name AS senderName,
-                    sender.username AS senderUsername,
-                    sender.role AS senderRole,
-                    msg.content,
-                    msg.client_message_id AS clientMessageId,
-                    msg.created_at AS createdAt
-                FROM dbo.Messages AS msg
-                LEFT JOIN dbo.Users AS sender ON sender.id = msg.sender_id
+                    ${messageSelectBody}
                 WHERE msg.conversation_id = @conversationId
                   AND (@beforeId IS NULL OR msg.id < @beforeId)
                 ORDER BY msg.id DESC`);
@@ -350,17 +352,7 @@ async function findMessageByClientId(conversationId, senderId, clientMessageId, 
         .input("senderId", sql.Char(36), senderId)
         .input("clientMessageId", sql.UniqueIdentifier, clientMessageId)
         .query(`SELECT TOP 1
-                    msg.id,
-                    msg.conversation_id AS conversationId,
-                    msg.sender_id AS senderId,
-                    sender.full_name AS senderName,
-                    sender.username AS senderUsername,
-                    sender.role AS senderRole,
-                    msg.content,
-                    msg.client_message_id AS clientMessageId,
-                    msg.created_at AS createdAt
-                FROM dbo.Messages AS msg
-                LEFT JOIN dbo.Users AS sender ON sender.id = msg.sender_id
+                    ${messageSelectBody}
                 WHERE msg.conversation_id = @conversationId
                   AND msg.sender_id = @senderId
                   AND msg.client_message_id = @clientMessageId`);
@@ -383,17 +375,7 @@ async function createMessage({ conversationId, senderId, content, clientMessageI
                 VALUES (@conversationId, @senderId, @content, @clientMessageId);
 
                 SELECT TOP 1
-                    msg.id,
-                    msg.conversation_id AS conversationId,
-                    msg.sender_id AS senderId,
-                    sender.full_name AS senderName,
-                    sender.username AS senderUsername,
-                    sender.role AS senderRole,
-                    msg.content,
-                    msg.client_message_id AS clientMessageId,
-                    msg.created_at AS createdAt
-                FROM dbo.Messages AS msg
-                LEFT JOIN dbo.Users AS sender ON sender.id = msg.sender_id
+                    ${messageSelectBody}
                 WHERE msg.conversation_id = @conversationId
                   AND msg.sender_id = @senderId
                   AND msg.client_message_id = @clientMessageId`);
