@@ -44,6 +44,12 @@ function accessToken(user = { id: "socket-user", email: "socket@example.com", ro
     return jwtUtils.generateAccessToken(user);
 }
 
+function accessTokenWithOptions(user, options) {
+    const jwt = require("jsonwebtoken");
+    const { accessTokenSecret } = require("../../src/config/config");
+    return jwt.sign(user, accessTokenSecret, options);
+}
+
 function stubActiveUser(role) {
     stubs.stub(userModel, "findStatusById", async (id) => ({
         id,
@@ -51,6 +57,41 @@ function stubActiveUser(role) {
         isDelete: 0,
         isVerified: 1
     }));
+}
+
+async function connectWithServerSocket(auth) {
+    const socket = connectWithAuth(auth);
+    let onServerConnection;
+    const serverSocketPromise = new Promise((resolve) => {
+        onServerConnection = (serverSocket) => resolve(serverSocket);
+        io.once("connection", onServerConnection);
+    });
+
+    try {
+        await new Promise((resolve, reject) => {
+            socket.once("connect", resolve);
+            socket.once("connect_error", reject);
+        });
+        return { socket, serverSocket: await serverSocketPromise };
+    } catch (error) {
+        if (onServerConnection) io.off("connection", onServerConnection);
+        socket.disconnect();
+        throw error;
+    }
+}
+
+function waitForSocketDisconnect(socket, timeoutMs = 4000) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            socket.off("disconnect", handleDisconnect);
+            reject(new Error("Socket.IO server did not disconnect the client in time."));
+        }, timeoutMs);
+        const handleDisconnect = (reason) => {
+            clearTimeout(timer);
+            resolve(reason);
+        };
+        socket.once("disconnect", handleDisconnect);
+    });
 }
 
 function connectWithAuth(auth) {
@@ -175,6 +216,67 @@ describe("Socket.IO bootstrap", () => {
         const expiredToken = jwt.sign({ id: "socket-user" }, accessTokenSecret, { expiresIn: -1 });
 
         await expectAuthenticationFailure({ token: expiredToken }, "AUTHENTICATION_FAILED");
+    });
+
+    it("keeps a socket connected before token expiry and disconnects it at expiry", async () => {
+        stubActiveUser("Customer");
+        const token = accessTokenWithOptions(
+            { id: "socket-user", email: "socket@example.com", role: "Customer" },
+            { expiresIn: 2 }
+        );
+        const { socket, serverSocket } = await connectWithServerSocket({ token });
+
+        try {
+            assert.equal(socket.connected, true);
+            assert.equal(serverSocket.connected, true);
+            const disconnected = waitForSocketDisconnect(socket);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            assert.equal(socket.connected, true);
+
+            await disconnected;
+            assert.equal(socket.connected, false);
+            assert.equal(serverSocket.connected, false);
+        } finally {
+            socket.disconnect();
+        }
+    });
+
+    it("clears the token expiry timer when a socket disconnects early", async () => {
+        stubActiveUser("Customer");
+        const token = accessTokenWithOptions(
+            { id: "socket-user", email: "socket@example.com", role: "Customer" },
+            { expiresIn: 2 }
+        );
+        const { socket, serverSocket } = await connectWithServerSocket({ token });
+        let expiryDisconnectCalls = 0;
+        const originalDisconnect = serverSocket.disconnect;
+        serverSocket.disconnect = function disconnectWithExpiryTracking(force) {
+            if (force === true) expiryDisconnectCalls += 1;
+            return originalDisconnect.call(this, force);
+        };
+
+        try {
+            const serverDisconnected = once(serverSocket, "disconnect");
+            socket.disconnect();
+            await serverDisconnected;
+
+            const remainingMs = serverSocket.data.user.exp * 1000 - Date.now();
+            await new Promise((resolve) => setTimeout(resolve, Math.max(0, remainingMs + 100)));
+            assert.equal(expiryDisconnectCalls, 0);
+        } finally {
+            socket.disconnect();
+        }
+    });
+
+    it("preserves current authentication behavior for tokens without an exp claim", async () => {
+        stubActiveUser("Customer");
+        const token = accessTokenWithOptions(
+            { id: "socket-user", email: "socket@example.com", role: "Customer" },
+            {}
+        );
+        const user = await connectAndGetAuthenticatedUser({ token });
+
+        assert.equal(user.exp, undefined);
     });
 
     it("rejects an account that no longer exists", async () => {

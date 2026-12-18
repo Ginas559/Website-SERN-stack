@@ -89,6 +89,14 @@ function addSenderDetails(message, user) {
     };
 }
 
+function projectMessageForRole(message, role) {
+    if (role !== "Customer" || message.senderRole === "Customer") {
+        return message;
+    }
+
+    return { ...message, senderName: null, senderUsername: null };
+}
+
 async function openBranchConversation(customerId, branchId) {
     try {
         return await withTransaction(async (transaction) => {
@@ -227,6 +235,23 @@ async function listChatAdmins(userId) {
     };
 }
 
+async function authorizeConversationAccess(userId, conversationId) {
+    return withTransaction(async (transaction) => {
+        const user = await loadUser(userId, transaction, "shared");
+        const conversation = await chatModel.findAccessibleConversation(
+            user,
+            conversationId,
+            transaction,
+            "shared"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+
+        return { conversationId: conversation.id };
+    });
+}
+
 async function listMessages(userId, conversationId, { beforeId = null, limit = 30 } = {}) {
     return withTransaction(async (transaction) => {
         const user = await loadUser(userId, transaction, "shared");
@@ -242,12 +267,8 @@ async function listMessages(userId, conversationId, { beforeId = null, limit = 3
 
         const rows = await chatModel.listMessages(conversationId, { beforeId, limit }, transaction);
         const hasMore = rows.length > limit;
-        const messages = rows.slice(0, limit).reverse().map((message) => {
-            if (user.role !== "Customer" || message.senderRole === "Customer") {
-                return message;
-            }
-            return { ...message, senderName: null, senderUsername: null };
-        });
+        const messages = rows.slice(0, limit).reverse()
+            .map((message) => projectMessageForRole(message, user.role));
         return {
             messages,
             nextBeforeId: messages.length ? messages[0].id : null,
@@ -344,6 +365,8 @@ module.exports = {
     listConversations,
     listBranchManagers,
     listChatAdmins,
+    authorizeConversationAccess,
+    projectMessageForRole,
     listMessages,
     markRead,
     sendMessage

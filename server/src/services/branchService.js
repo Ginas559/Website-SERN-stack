@@ -1,7 +1,9 @@
 const branchModel = require("../models/branchModel");
 const branchInventoryModel = require("../models/branchInventoryModel");
+const userModel = require("../models/userModel");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const orderModel = require("../models/orderModel");
+const chatEventPublisher = require("../realtime/chatEventPublisher");
 const auditLogService = require("./auditLogService");
 const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
@@ -190,6 +192,32 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
 }
 
 async function adminUpdateBranch(id, payload = {}, auditRequest = null) {
+    const deactivating = payload.isActive !== undefined && !payload.isActive;
+    if (!deactivating) {
+        return adminUpdateBranchLocked(id, payload, auditRequest);
+    }
+
+    return chatEventPublisher.withBranchAccessLock(id, async () => {
+        const existing = await branchModel.findById(id, { includeDeleted: false });
+        if (!existing || Number(existing.is_active) !== 1) {
+            return adminUpdateBranchLocked(id, payload, auditRequest);
+        }
+
+        const employeeIds = await userModel.findEmployeeIdsByBranch(id);
+        return chatEventPublisher.withUserAccessLocks(employeeIds, async () => {
+            const updated = await adminUpdateBranchLocked(id, payload, auditRequest);
+            chatEventPublisher.revokeUserSockets(employeeIds);
+            const latestEmployeeIds = await userModel.findEmployeeIdsByBranch(id);
+            const newlyAffectedIds = latestEmployeeIds.filter((userId) => !employeeIds.includes(userId));
+            await chatEventPublisher.withUserAccessLocks(newlyAffectedIds, async () => {
+                chatEventPublisher.revokeUserSockets(newlyAffectedIds);
+            });
+            return updated;
+        });
+    });
+}
+
+async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
     const existing = await branchModel.findById(id, { includeDeleted: false });
     if (!existing) {
         throw new AppError("Không tìm thấy chi nhánh.", 404);
