@@ -44,6 +44,7 @@ const branchModel = require("../../src/models/branchModel");
 const userService = require("../../src/services/userService");
 const chatEventPublisher = require("../../src/realtime/chatEventPublisher");
 const createChatSocket = require("../../src/realtime/chatSocket");
+const chatService = require("../../src/services/chatService");
 const { CHAT_EVENTS, CHAT_ERROR_CODES } = require("../../src/realtime/chatEventContract");
 const stubs = createStubManager();
 
@@ -361,6 +362,40 @@ describe("Socket.IO conversation rooms", () => {
             assert.equal(accessLookups.length, 0);
             assert.equal(serverSocket.rooms.has(roomName(81)), false);
             assert.equal(serverSocket.rooms.has(roomName(82)), false);
+        } finally {
+            socket.disconnect();
+        }
+    });
+
+    it("rejects invalid message content with INVALID_PAYLOAD before calling ChatService", async () => {
+        const customerId = "c52aa39c-f168-48e1-a357-44049ea7c219";
+        addAccount(customerId, "Customer");
+        stubChatDatabase();
+        let sendCalls = 0;
+        stubs.stub(chatService, "sendMessage", async () => {
+            sendCalls += 1;
+            return { created: true, message: {} };
+        });
+
+        const { socket } = await connectSocket(customerId, "Customer");
+        try {
+            for (const content of [
+                "",
+                " \t ",
+                "x".repeat(2001),
+                ` ${"x".repeat(2001)} `,
+                42
+            ]) {
+                const result = await emitAck(socket, CHAT_EVENTS.SEND_MESSAGE, {
+                    conversationId: 81,
+                    content,
+                    clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+                });
+                assert.equal(result.success, false);
+                assert.equal(result.error.code, CHAT_ERROR_CODES.INVALID_PAYLOAD);
+            }
+
+            assert.equal(sendCalls, 0);
         } finally {
             socket.disconnect();
         }
@@ -1057,6 +1092,82 @@ describe("Socket.IO conversation rooms", () => {
             assert.equal(transactions.at(-1).events.at(-1), "commit");
         } finally {
             reader.socket.disconnect();
+        }
+    });
+
+    it("preserves committed REST and Socket results when event publication rejects", async () => {
+        const senderId = "c52aa39c-f168-48e1-a357-44049ea7c219";
+        const readerId = "d1b3c5a7-e82a-46f8-b9c0-27a1b3c5d7e9";
+        addAccount(senderId, "Customer");
+        addAccount(readerId, "Employee", 7);
+        accessibleConversations.add(`${senderId}:172`);
+        accessibleConversations.add(`${readerId}:172`);
+        stubChatDatabase();
+        stubMessagePersistence();
+
+        let messagePublishCalls = 0;
+        let readPublishCalls = 0;
+        stubs.stub(chatEventPublisher, "publishMessage", async () => {
+            messagePublishCalls += 1;
+            throw new Error("message publisher unavailable");
+        });
+        stubs.stub(chatEventPublisher, "publishReadUpdated", async () => {
+            readPublishCalls += 1;
+            throw new Error("read publisher unavailable");
+        });
+        stubs.stub(console, "error", () => {});
+
+        const socketSender = await connectSocket(senderId, "Customer");
+        const socketReader = await connectSocket(readerId, "Employee");
+        try {
+            await emitAck(socketSender.socket, CHAT_EVENTS.JOIN, { conversationId: 172 });
+            await emitAck(socketReader.socket, CHAT_EVENTS.JOIN, { conversationId: 172 });
+
+            const restMessageResponse = await fetch(`${baseUrl}/api/chat/conversations/172/messages`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${accessToken(senderId, "Customer")}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    content: "REST message",
+                    clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+                })
+            });
+            const restMessage = await restMessageResponse.json();
+            assert.equal(restMessageResponse.status, 201);
+            assert.equal(restMessage.data.created, true);
+            assert.equal(transactions.at(-1).events.at(-1), "commit");
+
+            const socketMessage = await emitAck(socketSender.socket, CHAT_EVENTS.SEND_MESSAGE, {
+                conversationId: 172,
+                content: "Socket message",
+                clientMessageId: "d1b3c5a7-e82a-46f8-b9c0-27a1b3c5d7e9"
+            });
+            assert.equal(socketMessage.success, true);
+            assert.equal(socketMessage.data.created, true);
+            assert.equal(transactions.at(-1).events.at(-1), "commit");
+
+            const restReadResponse = await fetch(`${baseUrl}/api/chat/conversations/172/read`, {
+                method: "PATCH",
+                headers: {
+                    Authorization: `Bearer ${accessToken(readerId, "Employee")}`
+                }
+            });
+            assert.equal(restReadResponse.status, 200);
+            assert.equal(transactions.at(-1).events.at(-1), "commit");
+
+            const socketRead = await emitAck(socketReader.socket, CHAT_EVENTS.MARK_READ, {
+                conversationId: 172
+            });
+            assert.equal(socketRead.success, true);
+            assert.equal(transactions.at(-1).events.at(-1), "commit");
+
+            assert.equal(messagePublishCalls, 2);
+            assert.equal(readPublishCalls, 2);
+        } finally {
+            socketSender.socket.disconnect();
+            socketReader.socket.disconnect();
         }
     });
 

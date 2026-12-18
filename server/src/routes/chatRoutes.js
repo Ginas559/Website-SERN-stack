@@ -4,6 +4,7 @@ const controller = require("../controllers/chatController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
 const { CHAT_ROLES } = require("../services/chatPolicy");
+const { validateChatMessageContent, normalizeChatMessageContent } = require("../utils/chatMessageContent");
 
 const router = express.Router();
 
@@ -115,15 +116,16 @@ router.post(
             .bail()
             .toInt(),
         body("content")
-            .isString()
+            .custom((content) => validateChatMessageContent(content).error !== "invalid_type")
             .withMessage("Nội dung tin nhắn không hợp lệ.")
             .bail()
-            .trim()
-            .notEmpty()
+            .custom((content) => validateChatMessageContent(content).error !== "empty")
             .withMessage("Nội dung tin nhắn không được để trống.")
             .bail()
-            .isLength({ max: 2000 })
-            .withMessage("Tin nhắn không được vượt quá 2000 ký tự sau khi trim."),
+            .custom((content) => validateChatMessageContent(content).error !== "too_long")
+            .withMessage("Tin nhắn không được vượt quá 2000 ký tự sau khi trim.")
+            .bail()
+            .customSanitizer(normalizeChatMessageContent),
         body("clientMessageId")
             .isUUID()
             .withMessage("clientMessageId phải là UUID hợp lệ.")

@@ -91,7 +91,7 @@ describe("API: Chat REST endpoints", () => {
         assert.equal(invalid.status, 400);
     });
 
-    it("validates message length and UUID idempotency before calling the service", async () => {
+    it("validates message content and UUID idempotency before calling the service", async () => {
         stubUser("Customer");
         const customerToken = token("customer-1", "Customer");
         let calls = 0;
@@ -100,11 +100,24 @@ describe("API: Chat REST endpoints", () => {
             return { message: { id: 1 }, created: true };
         });
 
-        const tooLong = await request(app)
-            .post("/api/chat/conversations/8/messages")
-            .set("Authorization", `Bearer ${customerToken}`)
-            .send({ content: ` ${"x".repeat(2001)} `, clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219" });
-        assert.equal(tooLong.status, 400);
+        for (const { content, expectedMessage } of [
+            { content: 42, expectedMessage: "Nội dung tin nhắn không hợp lệ." },
+            { content: "", expectedMessage: "Nội dung tin nhắn không được để trống." },
+            { content: " \t ", expectedMessage: "Nội dung tin nhắn không được để trống." },
+            {
+                content: ` ${"x".repeat(2001)} `,
+                expectedMessage: "Tin nhắn không được vượt quá 2000 ký tự sau khi trim."
+            }
+        ]) {
+            const invalidContent = await request(app)
+                .post("/api/chat/conversations/8/messages")
+                .set("Authorization", `Bearer ${customerToken}`)
+                .send({ content, clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219" });
+            assert.equal(invalidContent.status, 400);
+            assert.ok(invalidContent.body.errors.some(({ field, message }) => (
+                field === "content" && message === expectedMessage
+            )));
+        }
 
         const invalidId = await request(app)
             .post("/api/chat/conversations/8/messages")

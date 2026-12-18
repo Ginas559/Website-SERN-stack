@@ -2,6 +2,7 @@ const { Server } = require("socket.io");
 const { clientUrl } = require("../config/config");
 const { authenticateAccessToken } = require("../middleware/authMiddleware");
 const { assertChatRole } = require("../services/chatPolicy");
+const chatApplicationService = require("../services/chatApplicationService");
 const chatService = require("../services/chatService");
 const chatEventPublisher = require("./chatEventPublisher");
 const {
@@ -140,7 +141,7 @@ function createChatSocket(httpServer) {
             credentials: true
         },
         allowRequest: (request, callback) => {
-            callback(null, request.headers.origin === clientUrl);
+            callback(null, request.headers.origin === undefined || request.headers.origin === clientUrl);
         }
     });
     chatEventPublisher.registerSocketServer(io);
@@ -254,7 +255,7 @@ function createChatSocket(httpServer) {
             if (!input) return;
 
             try {
-                const result = await chatService.sendMessage(
+                const result = await chatApplicationService.sendMessage(
                     socket.data.user.id,
                     input.conversationId,
                     {
@@ -262,9 +263,6 @@ function createChatSocket(httpServer) {
                         clientMessageId: input.clientMessageId
                     }
                 );
-                if (result.created) {
-                    await chatEventPublisher.publishMessage(result.message);
-                }
                 respond(socket, acknowledge, { success: true, data: result });
             } catch (error) {
                 await operationError(socket, acknowledge, error, input.conversationId);
@@ -276,14 +274,10 @@ function createChatSocket(httpServer) {
             if (!input) return;
 
             try {
-                const result = await chatService.markRead(
+                const result = await chatApplicationService.markRead(
                     socket.data.user.id,
                     input.conversationId
                 );
-                await chatEventPublisher.publishReadUpdated({
-                    ...result,
-                    readerId: socket.data.user.id
-                });
                 respond(socket, acknowledge, { success: true, data: result });
             } catch (error) {
                 await operationError(socket, acknowledge, error, input.conversationId);

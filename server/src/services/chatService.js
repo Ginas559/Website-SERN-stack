@@ -2,6 +2,7 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
 const { assertChatRole } = require("./chatPolicy");
+const { validateChatMessageContent } = require("../utils/chatMessageContent");
 
 function assertActiveUser(user) {
     if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
@@ -296,10 +297,11 @@ async function markRead(userId, conversationId) {
 }
 
 async function sendMessage(userId, conversationId, { content, clientMessageId }) {
-    const normalizedContent = content.trim();
-    if (!normalizedContent || normalizedContent.length > 2000) {
+    const contentValidation = validateChatMessageContent(content);
+    if (contentValidation.error) {
         throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự sau khi trim.", 400);
     }
+    const { normalizedContent } = contentValidation;
 
     let sender;
     try {

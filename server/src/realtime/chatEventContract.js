@@ -1,3 +1,5 @@
+const { validateChatMessageContent } = require("../utils/chatMessageContent");
+
 const CHAT_EVENTS = Object.freeze({
     JOIN: "chat:join",
     LEAVE: "chat:leave",
@@ -55,10 +57,9 @@ function parseSendMessagePayload(payload) {
     }
 
     const { conversationId, content, clientMessageId } = payload;
+    const contentValidation = validateChatMessageContent(content);
     if (!isValidConversationId(conversationId)
-        || typeof content !== "string"
-        || content.trim().length === 0
-        || content.trim().length > 2000
+        || contentValidation.error !== null
         || typeof clientMessageId !== "string"
         || !UUID_PATTERN.test(clientMessageId)) {
         return null;
@@ -66,7 +67,7 @@ function parseSendMessagePayload(payload) {
 
     return {
         conversationId,
-        content: content.trim(),
+        content: contentValidation.normalizedContent,
         clientMessageId
     };
 }

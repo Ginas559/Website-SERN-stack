@@ -457,6 +457,20 @@ test("message limit is enforced after trimming before opening a database transac
     assert.equal(transactions.length, 0);
 });
 
+test("message content must be nonempty after trimming before opening a transaction", async () => {
+    for (const content of ["", " \t "]) {
+        await assert.rejects(
+            () => chatService.sendMessage("customer-1", 4, {
+                content,
+                clientMessageId: messageId
+            }),
+            (error) => error.statusCode === 400
+        );
+    }
+
+    assert.equal(transactions.length, 0);
+});
+
 after(() => {
     database.connectDB = originalConnectDB;
     database.sql.Transaction = originalTransaction;
