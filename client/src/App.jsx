@@ -21,6 +21,14 @@ import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookS
 import { fetchPublicCategories } from './store/slices/categorySlice'
 import { addToCart, fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
 import { fetchWishlist, syncGuestWishlist, clearWishlistState } from './store/slices/wishlistSlice'
+import {
+  applyRealtimeRead,
+  applyRealtimeReadAll,
+  clearNotificationsState,
+  fetchUnreadCount,
+  receiveRealtimeNotification,
+} from './store/slices/notificationSlice'
+import { acquireNotificationSocket, NOTIFICATION_EVENTS } from './services/notificationSocket'
 import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl } from './utils/navigationHistory'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
@@ -199,6 +207,7 @@ function App() {
     setForm(createEmptyAuthForm())
     dispatch(clearCartState())
     dispatch(clearWishlistState())
+    dispatch(clearNotificationsState())
   }, [dispatch])
 
   const navigateTo = useCallback((nextRoute, options = {}) => {
@@ -488,6 +497,35 @@ function App() {
       dispatch(fetchWishlist())
     }
   }, [dispatch])
+
+  useEffect(() => {
+    if (!['Customer', 'Employee', 'Manager', 'Admin'].includes(user?.role)) return undefined
+
+    dispatch(fetchUnreadCount())
+
+    let lease = null
+    try {
+      lease = acquireNotificationSocket()
+    } catch {
+      return undefined
+    }
+
+    const { socket } = lease
+    const handleNew = (payload) => dispatch(receiveRealtimeNotification(payload))
+    const handleRead = (payload) => dispatch(applyRealtimeRead(payload))
+    const handleReadAll = (payload) => dispatch(applyRealtimeReadAll(payload))
+
+    socket.on(NOTIFICATION_EVENTS.new, handleNew)
+    socket.on(NOTIFICATION_EVENTS.read, handleRead)
+    socket.on(NOTIFICATION_EVENTS.readAll, handleReadAll)
+
+    return () => {
+      socket.off(NOTIFICATION_EVENTS.new, handleNew)
+      socket.off(NOTIFICATION_EVENTS.read, handleRead)
+      socket.off(NOTIFICATION_EVENTS.readAll, handleReadAll)
+      lease.release()
+    }
+  }, [user?.id, user?.role, dispatch])
 
   const forceToLoginWithError = useCallback((errorMsg) => {
     clearAuthenticatedSession()

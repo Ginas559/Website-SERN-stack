@@ -1,5 +1,6 @@
 const chatService = require("./chatService");
 const chatEventPublisher = require("../realtime/chatEventPublisher");
+const notificationService = require("./notificationService");
 
 async function publishAfterCommit(publish) {
     try {
@@ -13,7 +14,19 @@ async function sendMessage(userId, conversationId, message) {
     const result = await chatService.sendMessage(userId, conversationId, message);
     if (result.created) {
         await publishAfterCommit(() => chatEventPublisher.publishMessage(result.message));
+        const recipientIds = Array.isArray(result.notificationRecipients)
+            ? result.notificationRecipients
+            : [];
+        if (recipientIds.length > 0) {
+            await publishAfterCommit(() => notificationService.notifyChatMessageSafe({
+                recipientIds,
+                message: result.message,
+                senderName: result.notificationSenderName ?? null
+            }));
+        }
     }
+    delete result.notificationRecipients;
+    delete result.notificationSenderName;
     return result;
 }
 

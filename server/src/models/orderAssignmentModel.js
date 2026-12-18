@@ -218,7 +218,7 @@ async function findAssignmentWithOrderForUpdate(assignmentId, transaction) {
         .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, oa.assigned_by, oa.status, oa.isActive,
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
-                       o.status AS orderStatus, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId,
+                       o.status AS orderStatus, o.user_id AS orderUserId, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId,
                        branch.code AS branchCode, branch.name AS branchName, branch.address AS branchAddress, branch.phone AS branchPhone
                 FROM dbo.order_assignments oa WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.orders o WITH (UPDLOCK, HOLDLOCK) ON o.id = oa.order_id

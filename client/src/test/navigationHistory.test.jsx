@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
 import Header from '../components/layout/Header'
+import store from '../store'
 import { buildRouteUrl, parseRouteFromSearch, sanitizeRoute } from '../utils/navigationHistory'
+
+const withStore = (ui) => <Provider store={store}>{ui}</Provider>
 
 afterEach(() => {
   cleanup()
@@ -21,9 +25,9 @@ describe('Employee order navigation', () => {
   it('shows the employee order navigation only for Employees', async () => {
     const user = userEvent.setup()
     const navigateTo = vi.fn()
-    const { rerender } = render(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />)
+    const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />))
     expect(screen.queryByRole('button', { name: 'Đơn chi nhánh' })).not.toBeInTheDocument()
-    rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Employee' }} isEmployee />)
+    rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Employee' }} isEmployee />))
     await user.click(screen.getByRole('button', { name: 'Đơn chi nhánh' }))
     expect(navigateTo).toHaveBeenCalledWith({ tab: 'employee-orders' })
   })
@@ -74,14 +78,14 @@ describe('Manager staff navigation', () => {
     it('shows the Chat entry only to a supported signed-in role', async () => {
       const user = userEvent.setup()
       const navigateTo = vi.fn()
-      const { rerender } = render(<Header activeTab="books" navigateTo={navigateTo} />)
+      const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} />))
 
       expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
-      rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Shipper' }} isShipper />)
+      rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Shipper' }} isShipper />))
       expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
 
       for (const role of ['Customer', 'Employee', 'Manager', 'Admin']) {
-        rerender(<Header activeTab="books" navigateTo={navigateTo} user={{ role }} />)
+        rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role }} />))
         await user.click(screen.getByRole('button', { name: 'Chat' }))
       }
       expect(navigateTo).toHaveBeenCalledTimes(4)
@@ -99,17 +103,19 @@ describe('Manager staff navigation', () => {
     const user = userEvent.setup()
     const navigateTo = vi.fn()
     const { rerender } = render(
-      <Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />
+      withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />)
     )
     expect(screen.queryByRole('button', { name: 'Nhân viên' })).not.toBeInTheDocument()
 
     rerender(
-      <Header
-        activeTab="books"
-        navigateTo={navigateTo}
-        user={{ role: 'Manager' }}
-        isManager
-      />
+      withStore(
+        <Header
+          activeTab="books"
+          navigateTo={navigateTo}
+          user={{ role: 'Manager' }}
+          isManager
+        />
+      )
     )
     await user.click(screen.getByRole('button', { name: 'Nhân viên' }))
     expect(navigateTo).toHaveBeenCalledWith({ tab: 'manager-staff' })

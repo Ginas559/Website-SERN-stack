@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BookIcon, CartIcon, HeartIcon, MessageSquareIcon, PackageIcon, ShieldCheckIcon, UserIcon, MaterialCommunityIcon } from '../common/Icons'
+import NotificationBell from '../NotificationBell'
 import './Header.css'
 
 export default function Header({
@@ -196,6 +197,8 @@ export default function Header({
                 <span className="pill-label">Giao hàng</span>
               </button>
             )}
+
+            <NotificationBell user={user} navigateTo={navigateTo} />
 
             <button
               type="button"

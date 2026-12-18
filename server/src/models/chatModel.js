@@ -308,6 +308,8 @@ async function findAccessibleConversation(user, conversationId, executor, lockMo
                     c.conversation_type AS conversationType,
                     c.branch_id AS branchId,
                     c.customer_id AS customerId,
+                    c.direct_user_one_id AS directUserOneId,
+                    c.direct_user_two_id AS directUserTwoId,
                     c.created_at AS createdAt,
                     c.updated_at AS updatedAt,
                     branch.is_active AS branchIsActive,
