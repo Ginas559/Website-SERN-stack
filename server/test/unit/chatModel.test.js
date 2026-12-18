@@ -33,6 +33,17 @@ async function queryForRole(role, branchId = null) {
     return queries[0].queryText;
 }
 
+async function accessibleQueryForRole(role, branchId = null) {
+    queries.length = 0;
+    await chatModel.findAccessibleConversation(
+        { id: "authenticated-user", role, branchId },
+        21,
+        null,
+        "shared"
+    );
+    return queries[0];
+}
+
 test("Customer list scope is limited to owned branch conversations", async () => {
     const queryText = await queryForRole("Customer");
     assert.match(queryText, /c\.conversation_type = 'CUSTOMER_BRANCH'/);
@@ -49,6 +60,37 @@ test("Employee list scope includes current-branch support and same-branch Employ
     assert.doesNotMatch(queryText, /c\.conversation_type = 'ADMIN_MANAGER'/);
     assert.match(queryText, /actor_user\.isDelete = 0/);
     assert.match(queryText, /actor_user\.isVerified = 1/);
+});
+
+test("conversation lookup binds the authenticated Employee branch and uses branch-based support access", async () => {
+    const { queryText, inputs } = await accessibleQueryForRole("Employee", 7);
+    const customerBranchScope = queryText.match(
+        /c\.conversation_type = 'CUSTOMER_BRANCH'[\s\S]*?\)\s+OR/
+    );
+
+    assert.equal(inputs.userId, "authenticated-user");
+    assert.equal(inputs.role, "Employee");
+    assert.equal(inputs.branchId, 7);
+    assert.equal(inputs.conversationId, 21);
+    assert.match(queryText, /c\.id = @conversationId/);
+    assert.match(queryText, /actor_user\.isDelete = 0/);
+    assert.match(queryText, /c\.branch_id = @branchId/);
+    assert.ok(customerBranchScope);
+    assert.doesNotMatch(customerBranchScope[0], /ConversationMembers/);
+});
+
+test("conversation lookup keeps Manager and Admin direct-chat predicates", async () => {
+    const manager = await accessibleQueryForRole("Manager", 7);
+    const admin = await accessibleQueryForRole("Admin");
+
+    assert.match(manager.queryText, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
+    assert.match(manager.queryText, /c\.conversation_type = 'ADMIN_MANAGER'/);
+    assert.match(manager.queryText, /peer\.role = 'Employee'/);
+    assert.match(manager.queryText, /peer\.role = 'Admin'/);
+    assert.match(manager.queryText, /peer\.branch_id = @branchId/);
+    assert.match(admin.queryText, /c\.conversation_type = 'ADMIN_MANAGER'/);
+    assert.match(admin.queryText, /peer\.role = 'Manager'/);
+    assert.doesNotMatch(admin.queryText, /c\.conversation_type = 'EMPLOYEE_MANAGER'/);
 });
 
 test("Manager and Admin list predicates are restricted to direct member relationships", async () => {

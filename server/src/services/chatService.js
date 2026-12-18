@@ -1,18 +1,11 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
-
-const CHAT_ROLES = new Set(["Customer", "Employee", "Manager", "Admin"]);
+const { assertChatRole } = require("./chatPolicy");
 
 function assertActiveUser(user) {
     if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
         throw new AppError("Tài khoản không đủ điều kiện sử dụng Chat.", 403);
-    }
-}
-
-function assertChatRole(user) {
-    if (!CHAT_ROLES.has(user.role)) {
-        throw new AppError("Bạn không có quyền sử dụng Chat.", 403);
     }
 }
 
@@ -28,7 +21,7 @@ function assertStaffBranch(user) {
 async function loadUser(userId, executor = null, lockMode = "none") {
     const user = await chatModel.getUserContext(userId, executor, lockMode);
     assertActiveUser(user);
-    assertChatRole(user);
+    assertChatRole(user.role);
     assertStaffBranch(user);
     return user;
 }
@@ -96,6 +89,14 @@ function addSenderDetails(message, user) {
     };
 }
 
+function projectMessageForRole(message, role) {
+    if (role !== "Customer" || message.senderRole === "Customer") {
+        return message;
+    }
+
+    return { ...message, senderName: null, senderUsername: null };
+}
+
 async function openBranchConversation(customerId, branchId) {
     try {
         return await withTransaction(async (transaction) => {
@@ -161,8 +162,8 @@ async function openDirectConversation(userId, targetUserId) {
 
             assertActiveUser(currentUser);
             assertActiveUser(targetUser);
-            assertChatRole(currentUser);
-            assertChatRole(targetUser);
+            assertChatRole(currentUser.role);
+            assertChatRole(targetUser.role);
             assertStaffBranch(currentUser);
             assertStaffBranch(targetUser);
 
@@ -234,6 +235,23 @@ async function listChatAdmins(userId) {
     };
 }
 
+async function authorizeConversationAccess(userId, conversationId) {
+    return withTransaction(async (transaction) => {
+        const user = await loadUser(userId, transaction, "shared");
+        const conversation = await chatModel.findAccessibleConversation(
+            user,
+            conversationId,
+            transaction,
+            "shared"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+
+        return { conversationId: conversation.id };
+    });
+}
+
 async function listMessages(userId, conversationId, { beforeId = null, limit = 30 } = {}) {
     return withTransaction(async (transaction) => {
         const user = await loadUser(userId, transaction, "shared");
@@ -249,12 +267,8 @@ async function listMessages(userId, conversationId, { beforeId = null, limit = 3
 
         const rows = await chatModel.listMessages(conversationId, { beforeId, limit }, transaction);
         const hasMore = rows.length > limit;
-        const messages = rows.slice(0, limit).reverse().map((message) => {
-            if (user.role !== "Customer" || message.senderRole === "Customer") {
-                return message;
-            }
-            return { ...message, senderName: null, senderUsername: null };
-        });
+        const messages = rows.slice(0, limit).reverse()
+            .map((message) => projectMessageForRole(message, user.role));
         return {
             messages,
             nextBeforeId: messages.length ? messages[0].id : null,
@@ -351,6 +365,8 @@ module.exports = {
     listConversations,
     listBranchManagers,
     listChatAdmins,
+    authorizeConversationAccess,
+    projectMessageForRole,
     listMessages,
     markRead,
     sendMessage

@@ -909,6 +909,17 @@ async function findStaffByIdForUpdate(userId, transaction) {
     return result.recordset[0] || null;
 }
 
+async function findEmployeeIdsByBranch(branchId) {
+    const pool = await connectDB();
+    const result = await pool.request()
+        .input("branchId", sql.Int, branchId)
+        .query(`SELECT id
+                FROM dbo.Users
+                WHERE branch_id = @branchId
+                  AND role = 'Employee'`);
+    return result.recordset.map((user) => user.id);
+}
+
 async function updateStaffAssignment(userId, { role, branchId }, transaction) {
     try {
         const result = await new sql.Request(transaction)
@@ -1009,6 +1020,7 @@ module.exports = {
     findByIdAdmin,
     findStaffScope,
     findStaffByIdForUpdate,
+    findEmployeeIdsByBranch,
     updateStaffAssignment,
     findActiveManagerByBranchForUpdate,
     block,

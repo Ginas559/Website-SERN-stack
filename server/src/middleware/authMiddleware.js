@@ -10,38 +10,43 @@ const refreshCookieOptions = {
     path: "/api/auth",
 };
 
-async function protect(req, res, next) {
-    const header = req.headers.authorization;
-    if (!header || !header.startsWith("Bearer ")) return next(new AppError("Vui lòng đăng nhập để tiếp tục.", 401));
+async function authenticateAccessToken(token) {
     let tokenUser;
     try {
-        tokenUser = verifyAccessToken(header.slice(7));
+        tokenUser = verifyAccessToken(token);
     } catch {
-        return next(new AppError("Access token không hợp lệ hoặc đã hết hạn.", 401));
+        throw new AppError("Access token không hợp lệ hoặc đã hết hạn.", 401);
     }
 
-    let currentUser;
-    try {
-        currentUser = await userModel.findStatusById(tokenUser.id);
-    } catch (error) {
-        return next(error);
-    }
+    const currentUser = await userModel.findStatusById(tokenUser.id);
     if (!currentUser) {
-        return next(new AppError("Tài khoản không tồn tại.", 401));
+        throw new AppError("Tài khoản không tồn tại.", 401);
     }
     if (Number(currentUser.isDelete) === 1) {
         const reason = currentUser.blockReason ? ` ${currentUser.blockReason}.` : "";
-        return next(new AppError(`Tài khoản của bạn đã bị khóa.${reason}`, 403));
+        throw new AppError(`Tài khoản của bạn đã bị khóa.${reason}`, 403);
     }
     if (Number(currentUser.isVerified) !== 1) {
-        return next(new AppError("Vui lòng xác minh email trước khi tiếp tục.", 403, undefined, {
+        throw new AppError("Vui lòng xác minh email trước khi tiếp tục.", 403, undefined, {
             code: "EMAIL_NOT_VERIFIED"
-        }));
+        });
     }
-    req.user = {
+
+    return {
         ...tokenUser,
         role: currentUser.role
     };
+}
+
+async function protect(req, res, next) {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith("Bearer ")) return next(new AppError("Vui lòng đăng nhập để tiếp tục.", 401));
+
+    try {
+        req.user = await authenticateAccessToken(header.slice(7));
+    } catch (error) {
+        return next(error);
+    }
     return next();
 }
 
@@ -71,4 +76,4 @@ function restrictTo(...roles) {
         : next(new AppError("Bạn không có quyền thực hiện thao tác này.", 403));
 }
 
-module.exports = { protect, optionalAuth, restrictTo, refreshCookieOptions };
+module.exports = { protect, optionalAuth, restrictTo, refreshCookieOptions, authenticateAccessToken };

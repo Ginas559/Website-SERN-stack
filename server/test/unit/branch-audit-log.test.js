@@ -8,6 +8,7 @@ const { sql } = require("../../src/config/connectDB");
 const branchService = require("../../src/services/branchService");
 const branchInventoryService = require("../../src/services/branchInventoryService");
 const branchModel = require("../../src/models/branchModel");
+const userModel = require("../../src/models/userModel");
 const branchInventoryModel = require("../../src/models/branchInventoryModel");
 const bookModel = require("../../src/models/bookModel");
 const orderAssignmentModel = require("../../src/models/orderAssignmentModel");
@@ -15,6 +16,7 @@ const orderModel = require("../../src/models/orderModel");
 const auditLogService = require("../../src/services/auditLogService");
 const auditLogModel = require("../../src/models/auditLogModel");
 const ghnService = require("../../src/services/ghnService");
+const chatEventPublisher = require("../../src/realtime/chatEventPublisher");
 const stubs = createStubManager();
 
 afterEach(() => stubs.restoreAll());
@@ -214,9 +216,21 @@ describe("Unit: branch audit trail", () => {
             district_id: 1462, ward_code: null, is_active: 1, is_default: 0, isDelete: 0
         };
         stubBranchReads(locked, { onLock: () => events.push("branch-lock") });
+        let employeeQueryCount = 0;
+        stubs.stub(userModel, "findEmployeeIdsByBranch", async () => {
+            events.push("list-employees");
+            employeeQueryCount += 1;
+            return employeeQueryCount === 1
+                ? ["employee-1"]
+                : ["employee-1", "employee-2"];
+        });
         stubs.stub(branchModel, "update", async (_id, fields) => {
             events.push("update");
             return { ...locked, is_active: fields.isActive ? 1 : 0 };
+        });
+        stubs.stub(chatEventPublisher, "revokeUserSockets", (userIds) => {
+            assert.equal(state.committed, true);
+            events.push(`revoke-sockets:${userIds.join(",")}`);
         });
         const records = [];
         stubAuditRecorders({ record: async (_req, details) => { events.push("audit"); records.push(details); return null; } });
@@ -226,8 +240,47 @@ describe("Unit: branch audit trail", () => {
         assert.equal(records[0].action, "DEACTIVATE_BRANCH");
         assert.equal(records[0].beforeData.isActive, 1);
         assert.equal(records[0].afterData.isActive, 0);
-        assert.deepEqual(events, ["begin", "lock-books", "branch-lock", "update", "sync-total", "audit", "commit"]);
+        assert.deepEqual(events, [
+            "list-employees",
+            "begin",
+            "lock-books",
+            "branch-lock",
+            "update",
+            "sync-total",
+            "audit",
+            "commit",
+            "revoke-sockets:employee-1",
+            "list-employees",
+            "revoke-sockets:employee-2"
+        ]);
         assert.equal(state.committed, true);
+    });
+
+    it("does not revoke Employee sockets when branch deactivation rolls back", async () => {
+        const { events, state } = createTransactionFakes();
+        stubs.stub(branchInventoryModel, "lockAllBooksForStockUpdate", async () => {});
+        stubs.stub(branchInventoryModel, "syncBooksTotalQuantityForBranch", async () => {});
+        const activeBranch = {
+            id: 7, code: "CN07", name: "Chi nhánh Củ Chi",
+            district_id: 1462, is_active: 1, is_default: 0, isDelete: 0
+        };
+        stubBranchReads(activeBranch);
+        stubs.stub(userModel, "findEmployeeIdsByBranch", async () => ["employee-1"]);
+        stubs.stub(branchModel, "update", async () => {
+            throw new Error("branch update failed");
+        });
+        stubs.stub(chatEventPublisher, "revokeUserSockets", () => {
+            events.push("revoke-sockets");
+        });
+
+        await assert.rejects(
+            () => branchService.adminUpdateBranch(7, { isActive: false }, auditRequest),
+            /branch update failed/
+        );
+
+        assert.equal(state.rolledBack, true);
+        assert.equal(state.committed, false);
+        assert.equal(events.includes("revoke-sockets"), false);
     });
 
     it("writes no audit record for an update when the caller omits the request context", async () => {

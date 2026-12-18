@@ -5,6 +5,7 @@ const { sql, connectDB } = require("../config/connectDB");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
 const cloudinaryService = require("./cloudinaryService");
+const chatEventPublisher = require("../realtime/chatEventPublisher");
 
 function userStatusSnapshot(user) {
     if (!user) return null;
@@ -264,7 +265,24 @@ async function lockStaffUsers(userIds, transaction) {
     return users;
 }
 
-async function transferStaffBranch(targetUserId, {
+async function transferStaffBranch(targetUserId, options = {}, adminId, auditRequest = null) {
+    const snapshot = targetUserId ? await userModel.findByIdAdmin(targetUserId) : null;
+    const branchIds = [snapshot?.branch_id, options.branchId]
+        .map(Number)
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+    const lockKeys = [
+        ...branchIds.map((id) => `branch:${id}`),
+        ...[targetUserId, options.sourceReplacementManagerId, options.destinationManagerId]
+            .filter(Boolean)
+            .map((id) => `user:${id}`)
+    ];
+    return chatEventPublisher.withAccessLocks(
+        lockKeys,
+        () => transferStaffBranchLocked(targetUserId, options, adminId, auditRequest)
+    );
+}
+
+async function transferStaffBranchLocked(targetUserId, {
     branchId,
     reason,
     sourceReplacementManagerId = null,
@@ -290,6 +308,8 @@ async function transferStaffBranch(targetUserId, {
 
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
+    const changedSocketUserIds = new Set();
+    let transferred;
     await transaction.begin();
     try {
         const branches = await lockBranches([sourceBranchId, targetBranchId], transaction);
@@ -353,22 +373,27 @@ async function transferStaffBranch(targetUserId, {
                 }
             }
 
-            await userModel.updateStaffAssignment(destinationManager.id, {
+            const demotedDestinationManager = await userModel.updateStaffAssignment(destinationManager.id, {
                 role: "Employee",
                 branchId: targetBranchId
             }, transaction);
+            if (demotedDestinationManager) changedSocketUserIds.add(destinationManager.id);
         }
 
-        const transferred = await userModel.updateStaffAssignment(targetUserId, {
+        transferred = await userModel.updateStaffAssignment(targetUserId, {
             role: movingStaff.role,
             branchId: targetBranchId
         }, transaction);
         if (!transferred) throw new AppError("Không thể cập nhật chi nhánh nhân viên.", 409);
+        if (movingStaff.role === "Employee" || movingStaff.role === "Manager") {
+            changedSocketUserIds.add(targetUserId);
+        }
         if (movingStaff.role === "Manager" && sourceReplacement) {
-            await userModel.updateStaffAssignment(sourceReplacement.id, {
+            const promotedSourceReplacement = await userModel.updateStaffAssignment(sourceReplacement.id, {
                 role: "Manager",
                 branchId: sourceBranchId
             }, transaction);
+            if (promotedSourceReplacement) changedSocketUserIds.add(sourceReplacement.id);
         }
 
         if (movingStaff.role === "Manager") {
@@ -407,14 +432,30 @@ async function transferStaffBranch(targetUserId, {
             }, transaction);
         }
         await transaction.commit();
-        return transferred;
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }
         throw error;
     }
+    chatEventPublisher.revokeUserSockets([...changedSocketUserIds]);
+    return transferred;
 }
 
-async function changeStaffRole(targetUserId, { role, replacementManagerId = null, reason } = {}, adminId, auditRequest = null) {
+async function changeStaffRole(targetUserId, options = {}, adminId, auditRequest = null) {
+    const snapshot = targetUserId ? await userModel.findByIdAdmin(targetUserId) : null;
+    const branchId = Number(snapshot?.branch_id);
+    const lockKeys = [
+        ...(Number.isSafeInteger(branchId) && branchId > 0 ? [`branch:${branchId}`] : []),
+        ...[targetUserId, options.replacementManagerId]
+            .filter(Boolean)
+            .map((id) => `user:${id}`)
+    ];
+    return chatEventPublisher.withAccessLocks(
+        lockKeys,
+        () => changeStaffRoleLocked(targetUserId, options, adminId, auditRequest)
+    );
+}
+
+async function changeStaffRoleLocked(targetUserId, { role, replacementManagerId = null, reason } = {}, adminId, auditRequest = null) {
     if (!INTERNAL_STAFF_ROLES.has(role)) throw new AppError("Vai trò nhân viên không hợp lệ.", 400);
     const cleanReason = normalizeReason(reason);
     const snapshot = await userModel.findByIdAdmin(targetUserId);
@@ -425,6 +466,8 @@ async function changeStaffRole(targetUserId, { role, replacementManagerId = null
     const branchId = Number(snapshot.branch_id);
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
+    const changedSocketUserIds = new Set();
+    let updated;
     await transaction.begin();
     try {
         const branches = await lockBranches([branchId], transaction);
@@ -458,11 +501,13 @@ async function changeStaffRole(targetUserId, { role, replacementManagerId = null
             const otherManager = await userModel.findActiveManagerByBranchForUpdate(branchId, transaction, targetUserId);
             if (otherManager) throw new AppError("Chi nhánh đã có một Manager được phân công.", 409, undefined, { code: "BRANCH_MANAGER_EXISTS" });
         }
-        const updated = await userModel.updateStaffAssignment(targetUserId, { role, branchId }, transaction);
+        updated = await userModel.updateStaffAssignment(targetUserId, { role, branchId }, transaction);
         if (!updated) throw new AppError("Không thể cập nhật vai trò nhân viên.", 409);
+        changedSocketUserIds.add(targetUserId);
         if (replacement) {
             const promoted = await userModel.updateStaffAssignment(replacement.id, { role: "Manager", branchId }, transaction);
             if (!promoted) throw new AppError("Không thể phân công Manager thay thế.", 409);
+            changedSocketUserIds.add(replacement.id);
         }
         if (Number(branches.get(branchId).is_active) === 1
             && await branchModel.countVerifiedManagers(branchId, transaction) !== 1) {
@@ -478,14 +523,22 @@ async function changeStaffRole(targetUserId, { role, replacementManagerId = null
             }, transaction);
         }
         await transaction.commit();
-        return updated;
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }
         throw error;
     }
+    chatEventPublisher.revokeUserSockets([...changedSocketUserIds]);
+    return updated;
 }
 
-async function blockUser(targetUserId, { blockReason = null } = {}, adminId, auditRequest = null) {
+async function blockUser(targetUserId, options = {}, adminId, auditRequest = null) {
+    return chatEventPublisher.withUserAccessLocks(
+        [targetUserId],
+        () => blockUserLocked(targetUserId, options, adminId, auditRequest)
+    );
+}
+
+async function blockUserLocked(targetUserId, { blockReason = null } = {}, adminId, auditRequest = null) {
     if (!targetUserId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
@@ -561,11 +614,30 @@ async function blockUser(targetUserId, { blockReason = null } = {}, adminId, aud
         throw error;
     }
 
-    await userModel.revokeUserRefreshTokens(targetUserId);
+    let socketRevocationError = null;
+    try {
+        chatEventPublisher.revokeUserSockets([targetUserId]);
+    } catch (error) {
+        socketRevocationError = error;
+    }
+    try {
+        await userModel.revokeUserRefreshTokens(targetUserId);
+    } catch (error) {
+        if (socketRevocationError) error.cause = socketRevocationError;
+        throw error;
+    }
+    if (socketRevocationError) throw socketRevocationError;
     return blockedUser;
 }
 
 async function restoreUser(targetUserId, auditRequest = null) {
+    return chatEventPublisher.withUserAccessLock(
+        targetUserId,
+        () => restoreUserLocked(targetUserId, auditRequest)
+    );
+}
+
+async function restoreUserLocked(targetUserId, auditRequest = null) {
     if (!targetUserId) {
         throw new AppError("ID người dùng không hợp lệ.", 400);
     }
@@ -578,6 +650,7 @@ async function restoreUser(targetUserId, auditRequest = null) {
 
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
+    let restoredUser;
     await transaction.begin();
     try {
         const branchId = INTERNAL_STAFF_ROLES.has(snapshot.role) && snapshot.branch_id !== null
@@ -602,7 +675,7 @@ async function restoreUser(targetUserId, auditRequest = null) {
             && Number(current.isVerified) !== 1) {
             throw new AppError("Manager phải xác minh OTP trước khi khôi phục vào chi nhánh đang hoạt động.", 409);
         }
-        const restoredUser = await userModel.restore(targetUserId, transaction);
+        restoredUser = await userModel.restore(targetUserId, transaction);
         if (!restoredUser) {
             throw new AppError("Trạng thái người dùng đã thay đổi, vui lòng tải lại.", 409);
         }
@@ -620,11 +693,13 @@ async function restoreUser(targetUserId, auditRequest = null) {
             }, transaction);
         }
         await transaction.commit();
-        return restoredUser;
     } catch (error) {
         await transaction.rollback().catch(() => null);
         throw error;
     }
+
+    chatEventPublisher.revokeUserSockets([targetUserId]);
+    return restoredUser;
 }
 
 async function changeUserStatus(targetUserId, { isDelete, blockReason = null } = {}, adminId, auditRequest = null) {

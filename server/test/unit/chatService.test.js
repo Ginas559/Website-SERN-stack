@@ -65,6 +65,71 @@ function user(id, role, branchId = null) {
     };
 }
 
+test("conversation authorization uses the current DB user and shared conversation predicate", async () => {
+    const employee = user(employeeId, "Employee", 7);
+    let accessLookup;
+    stub("getUserContext", async (id) => {
+        assert.equal(id, employeeId);
+        return employee;
+    });
+    stub("findAccessibleConversation", async (...args) => {
+        accessLookup = args;
+        return { id: 21 };
+    });
+
+    const result = await chatService.authorizeConversationAccess(employeeId, 21);
+
+    assert.deepEqual(result, { conversationId: 21 });
+    assert.equal(accessLookup[0], employee);
+    assert.equal(accessLookup[1], 21);
+    assert.equal(accessLookup[2], transactions[0]);
+    assert.equal(accessLookup[3], "shared");
+    assert.equal(transactions[0].events.at(-1), "commit");
+});
+
+test("conversation authorization rejects inaccessible conversations and unsupported users", async () => {
+    let accessCalls = 0;
+    stub("getUserContext", async (id) => id === "customer-1"
+        ? user(id, "Customer")
+        : user(id, "Shipper"));
+    stub("findAccessibleConversation", async () => {
+        accessCalls += 1;
+        return null;
+    });
+
+    await assert.rejects(
+        () => chatService.authorizeConversationAccess("customer-1", 22),
+        (error) => error.statusCode === 404
+    );
+    await assert.rejects(
+        () => chatService.authorizeConversationAccess("shipper-1", 22),
+        (error) => error.statusCode === 403
+    );
+
+    assert.equal(accessCalls, 1);
+    assert.deepEqual(transactions.map((transaction) => transaction.events.at(-1)), ["rollback", "rollback"]);
+});
+
+test("conversation authorization rejects an Employee at an inactive branch", async () => {
+    const inactiveEmployee = {
+        ...user(employeeId, "Employee", 7),
+        branchIsActive: 0
+    };
+    let accessCalls = 0;
+    stub("getUserContext", async () => inactiveEmployee);
+    stub("findAccessibleConversation", async () => {
+        accessCalls += 1;
+        return { id: 21 };
+    });
+
+    await assert.rejects(
+        () => chatService.authorizeConversationAccess(employeeId, 21),
+        (error) => error.statusCode === 403
+    );
+    assert.equal(accessCalls, 0);
+    assert.equal(transactions[0].events.at(-1), "rollback");
+});
+
 test("direct conversation is reused for the same pair and relationship type", async () => {
     const employee = user(employeeId, "Employee", 7);
     const manager = user(managerId, "Manager", 7);

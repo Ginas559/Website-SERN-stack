@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import branchService from '../services/branchService'
 import chatService, { createClientMessageId } from '../services/chatService'
+import {
+  acquireChatSocket,
+  CHAT_EVENTS,
+  emitChatEvent,
+  isChatSocketTransportError,
+} from '../services/chatSocket'
 import userService from '../services/userService'
 import { MaterialCommunityIcon } from './common/Icons'
 import './CustomerChatPage.css'
@@ -16,11 +22,17 @@ function getErrorMessage(error, fallback) {
 }
 
 function mergeMessages(existing, incoming) {
-  const messagesById = new Map()
+  const messages = []
   for (const message of [...existing, ...incoming]) {
-    messagesById.set(String(message.id), message)
+    const duplicateIndex = messages.findIndex((candidate) => (
+      (candidate.id != null && message.id != null && String(candidate.id) === String(message.id))
+      || (candidate.clientMessageId && message.clientMessageId
+        && candidate.clientMessageId === message.clientMessageId)
+    ))
+    if (duplicateIndex === -1) messages.push(message)
+    else messages[duplicateIndex] = { ...messages[duplicateIndex], ...message }
   }
-  return [...messagesById.values()].sort((first, second) => Number(first.id) - Number(second.id))
+  return messages.sort((first, second) => Number(first.id) - Number(second.id))
 }
 
 function formatMessageTime(value) {
@@ -98,6 +110,7 @@ export default function ChatWorkspace({ currentUser = null }) {
   const conversationRequestId = useRef(0)
 
   const [activeConversation, setActiveConversation] = useState(null)
+  const activeConversationRef = useRef(null)
   const [messageState, setMessageState] = useState({ conversationId: null, items: [] })
   const [messagesLoading, setMessagesLoading] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -106,11 +119,36 @@ export default function ChatWorkspace({ currentUser = null }) {
   const [nextBeforeId, setNextBeforeId] = useState(null)
   const [hasMoreMessages, setHasMoreMessages] = useState(false)
   const messageRequestId = useRef(0)
+  const socketRef = useRef(null)
+  const socketConnectedRef = useRef(false)
+  const socketWasConnectedRef = useRef(false)
+  const reconnectPendingRef = useRef(false)
+  const joinedConversationRef = useRef(null)
+  const roomRequestId = useRef(0)
+  const mountedRef = useRef(false)
+  const [socketConnected, setSocketConnected] = useState(false)
+  const [socketGeneration, setSocketGeneration] = useState(0)
+  const [socketError, setSocketError] = useState('')
+  const [readReceipts, setReadReceipts] = useState({})
 
   const [draft, setDraft] = useState('')
   const [retryAttempt, setRetryAttempt] = useState(null)
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
+  const sendRequestId = useRef(0)
+
+  const selectConversation = useCallback((conversation) => {
+    if (String(activeConversationRef.current?.id) !== String(conversation?.id)) {
+      sendRequestId.current += 1
+      setSending(false)
+      setDraft('')
+      setRetryAttempt(null)
+      setSendError('')
+    }
+    activeConversationRef.current = conversation
+    setActiveConversation(conversation)
+    setSocketError('')
+  }, [])
 
   const loadBranches = useCallback(async () => {
     setBranchesLoading(true)
@@ -210,6 +248,44 @@ export default function ChatWorkspace({ currentUser = null }) {
     }
   }, [])
 
+  const markConversationRead = useCallback(async (conversationId) => {
+    const client = socketRef.current
+    let result
+    if (client?.connected) {
+      try {
+        result = await emitChatEvent(client, CHAT_EVENTS.markRead, { conversationId })
+      } catch (error) {
+        if (!isChatSocketTransportError(error)) throw error
+        result = await chatService.markRead(conversationId)
+      }
+    } else {
+      result = await chatService.markRead(conversationId)
+    }
+
+    if (result?.lastReadAt) {
+      setReadReceipts((current) => ({
+        ...current,
+        [String(conversationId)]: {
+          ...current[String(conversationId)],
+          [String(currentUser?.id)]: result.lastReadAt,
+        },
+      }))
+    }
+    return result
+  }, [currentUser?.id])
+
+  const leaveSocketConversation = useCallback(async (client, conversationId) => {
+    try {
+      return await emitChatEvent(client, CHAT_EVENTS.leave, { conversationId })
+    } catch (error) {
+      if (isChatSocketTransportError(error) && mountedRef.current) {
+        client.disconnect()
+        client.connect()
+      }
+      throw error
+    }
+  }, [])
+
   const loadMessages = useCallback(async (conversationId, beforeId = null) => {
     const requestId = ++messageRequestId.current
     const loadingOlderMessages = beforeId !== null
@@ -238,7 +314,7 @@ export default function ChatWorkspace({ currentUser = null }) {
 
       if (!loadingOlderMessages) {
         try {
-          await chatService.markRead(conversationId)
+          await markConversationRead(conversationId)
         } catch (error) {
           if (requestId === messageRequestId.current) {
             setReadError(getErrorMessage(error, 'Không thể cập nhật trạng thái đã đọc.'))
@@ -257,7 +333,172 @@ export default function ChatWorkspace({ currentUser = null }) {
         setLoadingOlder(false)
       }
     }
-  }, [])
+  }, [markConversationRead])
+
+  useEffect(() => {
+    let lease
+    let active = true
+    try {
+      lease = acquireChatSocket()
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, 'Không thể khởi tạo kết nối Chat realtime.')
+      Promise.resolve().then(() => {
+        if (active) setSocketError(errorMessage)
+      })
+      return () => {
+        active = false
+      }
+    }
+
+    const client = lease.socket
+    socketRef.current = client
+    mountedRef.current = true
+
+    const handleConnect = () => {
+      if (socketConnectedRef.current) return
+      socketConnectedRef.current = true
+      reconnectPendingRef.current = socketWasConnectedRef.current
+      socketWasConnectedRef.current = true
+      setSocketConnected(true)
+      setSocketGeneration((generation) => generation + 1)
+      setSocketError('')
+    }
+    const handleDisconnect = () => {
+      socketConnectedRef.current = false
+      if (socketWasConnectedRef.current) reconnectPendingRef.current = true
+      joinedConversationRef.current = null
+      setSocketConnected(false)
+    }
+    const handleConnectError = (error) => {
+      socketConnectedRef.current = false
+      setSocketConnected(false)
+      setSocketError(`Kết nối Chat realtime không khả dụng: ${getErrorMessage(error, 'hãy thử lại sau.')}`)
+      if (error?.data?.code === 'AUTHENTICATION_FAILED') {
+        const active = activeConversationRef.current
+        if (active?.id) void loadMessages(active.id)
+      }
+    }
+    const handleMessage = (message) => {
+      const active = activeConversationRef.current
+      if (!message || !active?.id || String(message.conversationId) !== String(active.id)) return
+
+      setMessageState((current) => {
+        if (String(activeConversationRef.current?.id) !== String(message.conversationId)) return current
+        const existing = String(current.conversationId) === String(message.conversationId)
+          ? current.items
+          : []
+        return {
+          conversationId: message.conversationId,
+          items: mergeMessages(existing, [message]),
+        }
+      })
+      setConversations((current) => current.map((conversation) => (
+        String(conversation.id) === String(message.conversationId)
+          ? { ...conversation, updatedAt: message.createdAt || conversation.updatedAt }
+          : conversation
+      )))
+
+      if (String(message.senderId).toLowerCase() !== String(currentUser?.id || '').toLowerCase()) {
+        void markConversationRead(message.conversationId).catch((error) => {
+          if (mountedRef.current
+            && String(activeConversationRef.current?.id) === String(message.conversationId)) {
+            setReadError(getErrorMessage(error, 'Không thể cập nhật trạng thái đã đọc.'))
+          }
+        })
+      }
+    }
+    const handleReadUpdated = (receipt) => {
+      const active = activeConversationRef.current
+      if (!active?.id || String(receipt?.conversationId) !== String(active.id)) return
+      if (!receipt.readerId || !receipt.lastReadAt) return
+
+      setReadReceipts((current) => ({
+        ...current,
+        [String(receipt.conversationId)]: {
+          ...current[String(receipt.conversationId)],
+          [String(receipt.readerId)]: receipt.lastReadAt,
+        },
+      }))
+    }
+
+    client.on('connect', handleConnect)
+    client.on('disconnect', handleDisconnect)
+    client.on('connect_error', handleConnectError)
+    client.on(CHAT_EVENTS.message, handleMessage)
+    client.on(CHAT_EVENTS.readUpdated, handleReadUpdated)
+    if (client.connected) handleConnect()
+
+    return () => {
+      active = false
+      mountedRef.current = false
+      socketConnectedRef.current = false
+      client.off('connect', handleConnect)
+      client.off('disconnect', handleDisconnect)
+      client.off('connect_error', handleConnectError)
+      client.off(CHAT_EVENTS.message, handleMessage)
+      client.off(CHAT_EVENTS.readUpdated, handleReadUpdated)
+      socketRef.current = null
+      lease.release()
+      socketWasConnectedRef.current = false
+      reconnectPendingRef.current = false
+    }
+  }, [currentUser?.id, loadMessages, markConversationRead])
+
+  useEffect(() => {
+    const conversationId = activeConversation?.id
+    const client = socketRef.current
+    if (!conversationId || !client || !socketConnected) return undefined
+
+    const requestId = ++roomRequestId.current
+    const resyncAfterJoin = reconnectPendingRef.current
+    reconnectPendingRef.current = false
+    let cancelled = false
+
+    const joinConversation = async () => {
+      try {
+        await emitChatEvent(client, CHAT_EVENTS.join, { conversationId })
+        const conversationIsNoLongerActive = (
+          String(activeConversationRef.current?.id) !== String(conversationId)
+        )
+        if (cancelled || requestId !== roomRequestId.current || conversationIsNoLongerActive) {
+          if (conversationIsNoLongerActive && client.connected) {
+            try {
+              await leaveSocketConversation(client, conversationId)
+            } catch (leaveError) {
+              if (mountedRef.current) {
+                setSocketError(getErrorMessage(leaveError, 'Không thể dọn phòng hội thoại trước đó.'))
+              }
+            }
+          }
+          return
+        }
+
+        joinedConversationRef.current = String(conversationId)
+        setSocketError('')
+        if (resyncAfterJoin) await loadMessages(conversationId)
+      } catch (error) {
+        if (cancelled || requestId !== roomRequestId.current) return
+        setSocketError(getErrorMessage(error, 'Không thể tham gia hội thoại realtime.'))
+        if (isChatSocketTransportError(error)) reconnectPendingRef.current = true
+      }
+    }
+
+    void joinConversation()
+    return () => {
+      cancelled = true
+      if (roomRequestId.current === requestId) roomRequestId.current += 1
+      if (String(joinedConversationRef.current) !== String(conversationId)) return
+
+      joinedConversationRef.current = null
+      if (client.connected) {
+        void leaveSocketConversation(client, conversationId).catch((error) => {
+          if (mountedRef.current) {
+            setSocketError(getErrorMessage(error, 'Không thể rời hội thoại realtime.'))
+          }
+        })
+      }
+    }
+  }, [activeConversation?.id, leaveSocketConversation, loadMessages, socketConnected, socketGeneration])
 
   useEffect(() => {
     let active = true
@@ -288,6 +529,10 @@ export default function ChatWorkspace({ currentUser = null }) {
   const activeMessages = String(messageState.conversationId) === String(activeConversation?.id)
     ? messageState.items
     : []
+  const peerReadAt = Object.entries(readReceipts[String(activeConversation?.id)] || {})
+    .filter(([readerId]) => String(readerId) !== String(currentUser?.id))
+    .map(([, lastReadAt]) => lastReadAt)
+    .sort((first, second) => Date.parse(second) - Date.parse(first))[0]
   const activeBranchIsUnavailable = useMemo(() => (
     branchesLoaded
     && (isCustomer || isEmployee)
@@ -296,7 +541,8 @@ export default function ChatWorkspace({ currentUser = null }) {
   ), [activeConversation, branches, branchesLoaded, isCustomer, isEmployee])
   const normalizedDraft = draft.trim()
   const isDraftTooLong = normalizedDraft.length > 2000
-  const retryingSameMessage = retryAttempt?.content === normalizedDraft
+  const retryingSameMessage = String(retryAttempt?.conversationId) === String(activeConversation?.id)
+    && retryAttempt?.content === normalizedDraft
 
   const handleOpenBranch = async (event) => {
     event.preventDefault()
@@ -314,7 +560,7 @@ export default function ChatWorkspace({ currentUser = null }) {
         branchName: branch.name,
         branchCode: branch.code,
       }
-      setActiveConversation(conversation)
+      selectConversation(conversation)
       await loadConversations(1)
     } catch (error) {
       setOpenBranchError(getErrorMessage(error, 'Không thể mở hội thoại với chi nhánh.'))
@@ -333,7 +579,7 @@ export default function ChatWorkspace({ currentUser = null }) {
     setOpenContactError('')
     try {
       const result = unwrapData(await chatService.openDirectConversation(contact.id))
-      setActiveConversation({
+      selectConversation({
         ...result.conversation,
         peerUserId: contact.id,
         peerName: getContactName(contact),
@@ -351,11 +597,17 @@ export default function ChatWorkspace({ currentUser = null }) {
     event.preventDefault()
     if (!activeConversation || !normalizedDraft || isDraftTooLong || sending || activeBranchIsUnavailable) return
 
+    const requestConversationId = activeConversation.id
+    const requestId = ++sendRequestId.current
     let attempt
     try {
       attempt = retryingSameMessage
         ? retryAttempt
-        : { content: normalizedDraft, clientMessageId: createClientMessageId() }
+        : {
+            conversationId: requestConversationId,
+            content: normalizedDraft,
+            clientMessageId: createClientMessageId(),
+          }
     } catch (error) {
       setSendError(getErrorMessage(error, 'Không thể tạo mã tin nhắn an toàn.'))
       return
@@ -364,26 +616,56 @@ export default function ChatWorkspace({ currentUser = null }) {
     setSending(true)
     setSendError('')
     try {
-      const result = unwrapData(await chatService.sendMessage(activeConversation.id, attempt))
-      setMessageState((current) => {
-        const existing = String(current.conversationId) === String(activeConversation.id)
-          ? current.items
-          : []
-        return {
-          conversationId: activeConversation.id,
-          items: mergeMessages(existing, [result.message]),
+      const client = socketRef.current
+      let result
+      if (client?.connected) {
+        try {
+          result = await emitChatEvent(client, CHAT_EVENTS.sendMessage, {
+            conversationId: requestConversationId,
+            content: attempt.content,
+            clientMessageId: attempt.clientMessageId,
+          })
+        } catch (error) {
+          if (!isChatSocketTransportError(error)) throw error
+          result = unwrapData(await chatService.sendMessage(requestConversationId, {
+            content: attempt.content,
+            clientMessageId: attempt.clientMessageId,
+          }))
         }
-      })
-      setDraft('')
-      setRetryAttempt(null)
+      } else {
+        result = unwrapData(await chatService.sendMessage(requestConversationId, {
+          content: attempt.content,
+          clientMessageId: attempt.clientMessageId,
+        }))
+      }
+
+      if (sendRequestId.current === requestId
+        && String(activeConversationRef.current?.id) === String(requestConversationId)) {
+        setMessageState((current) => {
+          const existing = String(current.conversationId) === String(requestConversationId)
+            ? current.items
+            : []
+          return {
+            conversationId: requestConversationId,
+            items: mergeMessages(existing, [result.message]),
+          }
+        })
+        setDraft('')
+        setRetryAttempt(null)
+        setSendError('')
+      }
       await loadConversations(1)
     } catch (error) {
-      const code = error?.response?.data?.code
+      if (sendRequestId.current !== requestId
+        || String(activeConversationRef.current?.id) !== String(requestConversationId)) return
+      setDraft(attempt.content)
+      setRetryAttempt(attempt)
+      const code = error?.response?.data?.code || error?.code
       setSendError(code === 'CHAT_BRANCH_INACTIVE'
         ? 'Chi nhánh hiện không hoạt động. Bạn vẫn có thể xem lịch sử hội thoại.'
         : getErrorMessage(error, 'Không thể gửi tin nhắn. Hãy thử lại.'))
     } finally {
-      setSending(false)
+      if (sendRequestId.current === requestId) setSending(false)
     }
   }
 
@@ -441,7 +723,7 @@ export default function ChatWorkspace({ currentUser = null }) {
                     className={`customer-chat-conversation${String(activeConversation?.id) === String(conversation.id) ? ' is-active' : ''}`}
                     onClick={() => {
                       setSendError('')
-                      setActiveConversation(conversation)
+                      selectConversation(conversation)
                     }}
                     aria-current={String(activeConversation?.id) === String(conversation.id) ? 'true' : undefined}
                   >
@@ -562,6 +844,11 @@ export default function ChatWorkspace({ currentUser = null }) {
                 <div>
                   <h2>{getConversationTitle(activeConversation, role)}</h2>
                   <p>{getConversationSubtitle(activeConversation, role)}</p>
+                  {peerReadAt && (
+                    <p className="customer-chat-muted" role="status">
+                      Thành viên đã đọc lúc {formatMessageTime(peerReadAt)}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -579,6 +866,7 @@ export default function ChatWorkspace({ currentUser = null }) {
                   Chi nhánh không còn hoạt động. Bạn có thể xem lịch sử nhưng không gửi tin mới.
                 </p>
               )}
+              {socketError && <p className="customer-chat-inline-error" role="status">{socketError}</p>}
               {readError && <p className="customer-chat-inline-error" role="alert">{readError}</p>}
 
               <div className="customer-chat-messages" aria-live="polite">
