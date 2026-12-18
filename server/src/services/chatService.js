@@ -1,6 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
+const cloudinaryService = require("./cloudinaryService");
 const { assertChatRole } = require("./chatPolicy");
 const { validateChatMessageContent } = require("../utils/chatMessageContent");
 
@@ -73,8 +74,9 @@ function resolveDirectType(first, second) {
     throw new AppError("Chỉ cho phép Employee–Manager hoặc Admin–Manager chat trực tiếp.", 403);
 }
 
-function assertSameMessage(existing, content) {
-    if (existing.content !== content) {
+function assertSameMessage(existing, content, hasImage = false) {
+    if (existing.content !== content
+        || Boolean(existing.imageUrl) !== Boolean(hasImage)) {
         throw new AppError("clientMessageId đã được dùng cho nội dung khác.", 409, undefined, {
             code: "CHAT_IDEMPOTENCY_CONFLICT"
         });
@@ -296,57 +298,105 @@ async function markRead(userId, conversationId) {
     });
 }
 
-async function sendMessage(userId, conversationId, { content, clientMessageId }) {
-    const contentValidation = validateChatMessageContent(content);
+function assertBranchAcceptsMessages(conversation, user) {
+    if (conversation.conversationType === "CUSTOMER_BRANCH"
+        && user.role === "Customer"
+        && (Number(conversation.branchIsActive) !== 1
+            || Number(conversation.branchIsDeleted) !== 0)) {
+        throw new AppError("Không thể gửi tin nhắn đến chi nhánh không hoạt động.", 409, undefined, {
+            code: "CHAT_BRANCH_INACTIVE"
+        });
+    }
+}
+
+async function prepareMessageSend(transaction, {
+    userId,
+    conversationId,
+    normalizedContent,
+    clientMessageId,
+    hasImage,
+    senderRef
+}) {
+    const user = await loadUser(userId, transaction, "update");
+    senderRef.user = user;
+    const conversation = await chatModel.findAccessibleConversation(
+        user,
+        conversationId,
+        transaction,
+        "update"
+    );
+    if (!conversation) {
+        throw new AppError("Không tìm thấy hội thoại.", 404);
+    }
+
+    const existing = await chatModel.findMessageByClientId(
+        conversationId,
+        userId,
+        clientMessageId,
+        transaction
+    );
+    if (existing) {
+        assertSameMessage(existing, normalizedContent, hasImage);
+        return { earlyResult: { message: addSenderDetails(existing, user), created: false } };
+    }
+
+    assertBranchAcceptsMessages(conversation, user);
+    return { earlyResult: null, user };
+}
+
+async function sendInTransaction(transaction, context) {
+    const prepared = await prepareMessageSend(transaction, context);
+    if (prepared.earlyResult) {
+        return prepared.earlyResult;
+    }
+
+    const message = await chatModel.createMessage({
+        conversationId: context.conversationId,
+        senderId: context.userId,
+        content: context.normalizedContent,
+        imageUrl: context.imageUrl,
+        clientMessageId: context.clientMessageId
+    }, transaction);
+    await chatModel.touchConversation(context.conversationId, transaction);
+    return { message: addSenderDetails(message, prepared.user), created: true };
+}
+
+async function sendMessage(userId, conversationId, { content = "", clientMessageId, imageBuffer = null }) {
+    const hasImage = Boolean(imageBuffer);
+    const contentValidation = validateChatMessageContent(content, { allowEmpty: hasImage });
     if (contentValidation.error) {
         throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự.", 400);
     }
     const { normalizedContent } = contentValidation;
+    const senderRef = {};
+    const transactionContext = {
+        userId,
+        conversationId,
+        normalizedContent,
+        clientMessageId,
+        hasImage,
+        senderRef
+    };
 
-    let sender;
     try {
-        return await withTransaction(async (transaction) => {
-            const user = await loadUser(userId, transaction, "update");
-            sender = user;
-            const conversation = await chatModel.findAccessibleConversation(
-                user,
-                conversationId,
-                transaction,
-                "update"
-            );
-            if (!conversation) {
-                throw new AppError("Không tìm thấy hội thoại.", 404);
-            }
+        if (!imageBuffer) {
+            return await withTransaction(async (transaction) =>
+                sendInTransaction(transaction, { ...transactionContext, imageUrl: null }));
+        }
 
-            const existing = await chatModel.findMessageByClientId(
-                conversationId,
-                userId,
-                clientMessageId,
-                transaction
-            );
-            if (existing) {
-                assertSameMessage(existing, normalizedContent);
-                return { message: addSenderDetails(existing, user), created: false };
-            }
+        // Pre-flight authorization so a retry or unauthorized send never uploads to Cloudinary.
+        const preflight = await withTransaction(async (transaction) => (
+            (await prepareMessageSend(transaction, transactionContext)).earlyResult
+        ));
+        if (preflight) return preflight;
 
-            if (conversation.conversationType === "CUSTOMER_BRANCH"
-                && user.role === "Customer"
-                && (Number(conversation.branchIsActive) !== 1
-                    || Number(conversation.branchIsDeleted) !== 0)) {
-                throw new AppError("Không thể gửi tin nhắn đến chi nhánh không hoạt động.", 409, undefined, {
-                    code: "CHAT_BRANCH_INACTIVE"
-                });
-            }
-
-            const message = await chatModel.createMessage({
-                conversationId,
-                senderId: userId,
-                content: normalizedContent,
-                clientMessageId
-            }, transaction);
-            await chatModel.touchConversation(conversationId, transaction);
-            return { message: addSenderDetails(message, user), created: true };
-        });
+        return await cloudinaryService.persistUploadedImage(
+            imageBuffer,
+            `website/chat/${conversationId}`,
+            async (imageUrl) => withTransaction(async (transaction) =>
+                // Re-check access and idempotency inside the write transaction for concurrency safety.
+                sendInTransaction(transaction, { ...transactionContext, imageUrl }))
+        );
     } catch (error) {
         if (!chatModel.isUniqueViolation(error)) throw error;
         const existing = await chatModel.findMessageByClientId(
@@ -355,8 +405,8 @@ async function sendMessage(userId, conversationId, { content, clientMessageId })
             clientMessageId
         );
         if (!existing) throw error;
-        assertSameMessage(existing, normalizedContent);
-        const currentSender = sender || await loadUser(userId);
+        assertSameMessage(existing, normalizedContent, hasImage);
+        const currentSender = senderRef.user || await loadUser(userId);
         return { message: addSenderDetails(existing, currentSender), created: false };
     }
 }

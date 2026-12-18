@@ -83,4 +83,44 @@ describe('chatService', () => {
       clientMessageId,
     })).rejects.toBe(conflict)
   })
+
+  it('uploads an image message as multipart through the shared request builder', async () => {
+    const imageFile = new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47])], 'photo.png', {
+      type: 'image/png',
+    })
+    axiosClient.post.mockResolvedValue({ status: 'success', data: { created: true } })
+
+    await chatService.sendMessage(12, {
+      content: 'Còn sách không?',
+      clientMessageId: 'b7d9e2f4-1a2b-4c3d-9e8f-0a1b2c3d4e5f',
+      imageFile,
+    })
+
+    expect(axiosClient.post).toHaveBeenCalledTimes(1)
+    const [url, data, config] = axiosClient.post.mock.calls[0]
+    expect(url).toBe('/chat/conversations/12/messages')
+    expect(data).toBeInstanceOf(FormData)
+    expect(JSON.parse(data.get('payload'))).toEqual({
+      content: 'Còn sách không?',
+      clientMessageId: 'b7d9e2f4-1a2b-4c3d-9e8f-0a1b2c3d4e5f',
+    })
+    expect(data.get('imageFile')).toBe(imageFile)
+    expect(config).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } })
+  })
+
+  it('keeps the JSON body request when imageFile is absent or null', async () => {
+    axiosClient.post.mockResolvedValue({ status: 'success', data: { created: true } })
+
+    await chatService.sendMessage(12, {
+      content: 'Tin nhắn chữ',
+      clientMessageId: 'a1a2a3a4-b5b6-c7c8-d9e0-f1f2f3f4f5f6',
+      imageFile: null,
+    })
+
+    expect(axiosClient.post).toHaveBeenCalledWith('/chat/conversations/12/messages', {
+      content: 'Tin nhắn chữ',
+      clientMessageId: 'a1a2a3a4-b5b6-c7c8-d9e0-f1f2f3f4f5f6',
+    })
+    expect(axiosClient.post.mock.calls[0]).toHaveLength(2)
+  })
 })
