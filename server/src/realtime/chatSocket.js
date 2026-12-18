@@ -141,7 +141,7 @@ function createChatSocket(httpServer) {
             credentials: true
         },
         allowRequest: (request, callback) => {
-            callback(null, request.headers.origin === clientUrl);
+            callback(null, request.headers.origin === undefined || request.headers.origin === clientUrl);
         }
     });
     chatEventPublisher.registerSocketServer(io);

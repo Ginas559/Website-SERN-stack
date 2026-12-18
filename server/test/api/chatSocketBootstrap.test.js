@@ -94,9 +94,9 @@ function waitForSocketDisconnect(socket, timeoutMs = 4000) {
     });
 }
 
-function connectWithAuth(auth) {
+function connectWithAuth(auth, extraHeaders = { Origin: clientUrl }) {
     const socket = createClient(baseUrl, {
-        extraHeaders: { Origin: clientUrl },
+        extraHeaders,
         auth,
         reconnection: false,
         timeout: 3000
@@ -104,8 +104,8 @@ function connectWithAuth(auth) {
     return socket;
 }
 
-async function expectAuthenticationFailure(auth, expectedCode) {
-    const socket = connectWithAuth(auth);
+async function expectAuthenticationFailure(auth, expectedCode, extraHeaders) {
+    const socket = connectWithAuth(auth, extraHeaders);
     try {
         const error = await new Promise((resolve, reject) => {
             socket.once("connect_error", resolve);
@@ -161,6 +161,25 @@ describe("Socket.IO bootstrap", () => {
         assert.equal(response.headers.get("access-control-allow-credentials"), "true");
     });
 
+    it("allows polling requests without Origin", async () => {
+        const response = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`);
+        const responseBody = await response.text();
+
+        assert.equal(response.status, 200);
+        assert.match(responseBody, /^0\{/);
+    });
+
+    it("allows polling requests with the configured Origin", async () => {
+        const response = await fetch(
+            `${baseUrl}/socket.io/?EIO=4&transport=polling`,
+            { headers: { Origin: clientUrl } }
+        );
+        const responseBody = await response.text();
+
+        assert.equal(response.status, 200);
+        assert.match(responseBody, /^0\{/);
+    });
+
     for (const role of ["Customer", "Employee", "Manager", "Admin"]) {
         it(`accepts a Socket.IO handshake for ${role}`, async () => {
             stubActiveUser(role);
@@ -175,6 +194,10 @@ describe("Socket.IO bootstrap", () => {
 
     it("rejects a handshake without an access token", async () => {
         await expectAuthenticationFailure(undefined, "AUTH_REQUIRED");
+    });
+
+    it("still requires an access token when Origin is absent", async () => {
+        await expectAuthenticationFailure(undefined, "AUTH_REQUIRED", {});
     });
 
     it("rejects a malformed or invalid access token", async () => {
