@@ -3,6 +3,7 @@ const { body, param } = require("express-validator");
 const controller = require("../controllers/branchController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { attachStaffBranchScope } = require("../middleware/branchScopeMiddleware");
 
 const idParamValidation = [
     param("id")
@@ -17,13 +18,14 @@ publicRouter.get("/", controller.getPublicAll);
 publicRouter.get("/:id", idParamValidation, validate, controller.getPublicById);
 
 const adminRouter = express.Router();
-adminRouter.use(protect, restrictTo("Admin"));
+adminRouter.use(protect);
 
-adminRouter.get("/", controller.adminGetAll);
-adminRouter.get("/:id", idParamValidation, validate, controller.adminGetById);
+adminRouter.get("/", restrictTo("Admin", "Manager", "Employee"), attachStaffBranchScope, controller.adminGetAll);
+adminRouter.get("/:id", restrictTo("Admin", "Manager", "Employee"), attachStaffBranchScope, idParamValidation, validate, controller.adminGetById);
 
 adminRouter.post(
     "/",
+    restrictTo("Admin"),
     [
         body("code")
             .trim()
@@ -82,6 +84,7 @@ adminRouter.post(
 
 adminRouter.put(
     "/:id",
+    restrictTo("Admin"),
     [
         ...idParamValidation,
         body("code")
@@ -140,12 +143,14 @@ adminRouter.put(
     controller.adminUpdate
 );
 
-adminRouter.delete("/:id", idParamValidation, validate, controller.adminDelete);
+adminRouter.delete("/:id", restrictTo("Admin"), idParamValidation, validate, controller.adminDelete);
 
-adminRouter.get("/:id/inventory", idParamValidation, validate, controller.adminGetInventory);
+adminRouter.get("/:id/inventory", restrictTo("Admin", "Manager", "Employee"), attachStaffBranchScope, idParamValidation, validate, controller.adminGetInventory);
 
 adminRouter.put(
     "/:id/inventory/:bookId",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [
         ...idParamValidation,
         param("bookId")

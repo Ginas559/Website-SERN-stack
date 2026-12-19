@@ -1,5 +1,19 @@
 const userService = require("../services/userService");
 const authService = require("../services/authService");
+const AppError = require("../utils/AppError");
+
+const MANAGER_VISIBLE_ROLES = ["Employee", "Shipper"];
+const ROLE_ALIASES = {
+    admin: "Admin",
+    customer: "Customer",
+    manager: "Manager",
+    employee: "Employee",
+    shipper: "Shipper"
+};
+
+function canonicalRole(value) {
+    return ROLE_ALIASES[String(value).toLowerCase()] || value;
+}
 
 async function getProfile(req, res, next) {
     try {
@@ -40,7 +54,15 @@ async function getAccountStatus(req, res, next) {
 
 async function adminGetAll(req, res, next) {
     try {
-        const result = await userService.getAdminUsers(req.query);
+        let query = req.query;
+        if (req.user.role === "Manager") {
+            const requestedRole = req.query.role ? canonicalRole(req.query.role) : null;
+            const role = requestedRole && MANAGER_VISIBLE_ROLES.includes(requestedRole)
+                ? requestedRole
+                : MANAGER_VISIBLE_ROLES;
+            query = { ...req.query, branchId: req.scopedBranchId, role };
+        }
+        const result = await userService.getAdminUsers(query);
         return res.status(200).json(result);
     } catch (error) {
         next(error);
@@ -68,6 +90,11 @@ async function adminCreateStaff(req, res, next) {
 async function adminGetById(req, res, next) {
     try {
         const user = await userService.getAdminUserById(req.params.id);
+        if (req.user.role === "Manager"
+            && (!MANAGER_VISIBLE_ROLES.includes(user.role)
+                || Number(user.branch_id) !== Number(req.scopedBranchId))) {
+            throw new AppError("Bạn không có quyền truy cập tài khoản này.", 403);
+        }
         return res.status(200).json(user);
     } catch (error) {
         next(error);

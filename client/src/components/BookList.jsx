@@ -74,6 +74,7 @@ function BookList({
     onSelectBook,
     loading = false,
     onRetry,
+    canShop = true,
 }) {
     const [isbnLookupOpen, setIsbnLookupOpen] = useState(false);
     const [activeThumb, setActiveThumb] = useState("max");
@@ -320,6 +321,7 @@ function BookList({
                             <BookCard
                                 key={book.id}
                                 book={book}
+                                canShop={canShop}
                                 onSelectBook={onSelectBook}
                             />
                         ))}

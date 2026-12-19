@@ -3,13 +3,16 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/userController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { attachStaffBranchScope } = require("../middleware/branchScopeMiddleware");
 
 const router = express.Router();
 
-router.use(protect, restrictTo("Admin"));
+router.use(protect);
 
 router.get(
     "/",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [
         query("page")
             .optional()
@@ -75,6 +78,7 @@ router.get(
 
 router.post(
     "/staff",
+    restrictTo("Admin"),
     [
         body("fullName")
             .isString()
@@ -155,6 +159,7 @@ router.post(
 
 router.patch(
     "/staff/:id/branch",
+    restrictTo("Admin"),
     [
         param("id").isUUID().withMessage("ID nhân viên không hợp lệ."),
         body("branchId").isInt({ min: 1, max: 2147483647 }).withMessage("ID chi nhánh đích không hợp lệ.").toInt(),
@@ -168,6 +173,7 @@ router.patch(
 
 router.patch(
     "/staff/:id/role",
+    restrictTo("Admin"),
     [
         param("id").isUUID().withMessage("ID nhân viên không hợp lệ."),
         body("role").isIn(["Manager", "Employee", "Shipper"]).withMessage("Vai trò nhân viên không hợp lệ."),
@@ -180,6 +186,8 @@ router.patch(
 
 router.get(
     "/:id",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [
         param("id")
             .isUUID()
@@ -192,6 +200,7 @@ router.get(
 
 router.patch(
     "/:id/status",
+    restrictTo("Admin"),
     [
         param("id")
             .isUUID()
@@ -218,6 +227,7 @@ router.patch(
 
 router.patch(
     "/:id/block",
+    restrictTo("Admin"),
     [
         param("id")
             .isUUID()
@@ -248,6 +258,7 @@ router.patch(
 
 router.patch(
     "/:id/restore",
+    restrictTo("Admin"),
     [
         param("id")
             .isUUID()

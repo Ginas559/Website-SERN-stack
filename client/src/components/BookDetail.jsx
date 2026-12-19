@@ -17,6 +17,7 @@ function BookDetail({
     onAddToCart,
     onBuyNow,
     currentUser,
+    canShop = true,
     onRequireLogin,
     initialReviewTab = 'reviews',
     scrollToReviews = false,
@@ -268,6 +269,7 @@ function BookDetail({
                         Hình ảnh sản phẩm có thể thay đổi theo từng đợt phát hành
                     </div>
 
+                    {canShop ? (
                     <div className="detail-gallery-buy-panel">
                         <div className="detail-buy-heading">
                             <span>Số lượng</span>
@@ -331,6 +333,7 @@ function BookDetail({
                             <div className="detail-out-stock-message">Sản phẩm hiện chưa có sẵn để đặt mua.</div>
                         )}
                     </div>
+                    ) : null}
 
                     {addedNotice !== null ? (
                         <div className="detail-added-notice" role="status">
@@ -495,6 +498,7 @@ function BookDetail({
                             <BookCard
                                 key={relBook.id}
                                 book={relBook}
+                                canShop={canShop}
                                 onSelectBook={onSelectBook}
                             />
                         ))}

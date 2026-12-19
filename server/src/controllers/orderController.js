@@ -1,6 +1,7 @@
 const orderService = require("../services/orderService");
 const orderAssignmentService = require("../services/orderAssignmentService");
 const auditLogService = require("../services/auditLogService");
+const AppError = require("../utils/AppError");
 
 async function createOrder(req, res, next) {
     try {
@@ -55,7 +56,10 @@ async function updateStatus(req, res, next) {
 
 async function getAllOrdersForAdmin(req, res, next) {
     try {
-        const result = await orderService.getAllOrdersForAdmin(req.query);
+        const filters = req.scopedBranchId !== null && req.scopedBranchId !== undefined
+            ? { ...req.query, branchId: req.scopedBranchId }
+            : req.query;
+        const result = await orderService.getAllOrdersForAdmin(filters);
         return res.status(200).json({
             status: "success",
             data: result
@@ -65,8 +69,38 @@ async function getAllOrdersForAdmin(req, res, next) {
     }
 }
 
+async function updateAdminOrderStatus(req, res, next) {
+    try {
+        const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
+        if (req.scopedBranchId !== null && req.scopedBranchId !== undefined
+            && Number(beforeOrder.branch_id) !== Number(req.scopedBranchId)) {
+            throw new AppError("Bạn không có quyền thao tác trên chi nhánh khác.", 403);
+        }
+        const result = await orderService.updateOrderStatus(req.params.id, req.body.status, {
+            currentStatus: req.body.currentStatus,
+            note: req.body.note,
+            actorRole: req.user.role,
+            actorId: req.user.id
+        });
+        await auditLogService.recordBestEffort(req, { action: "UPDATE_ORDER_STATUS", entityType: "ORDER", entityId: req.params.id, beforeData: beforeOrder, afterData: result });
+        return res.status(200).json({
+            status: "success",
+            message: "Cập nhật trạng thái đơn hàng thành công.",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function assignOrderToShipper(req, res, next) {
     try {
+        if (req.scopedBranchId !== null && req.scopedBranchId !== undefined) {
+            const order = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
+            if (Number(order.branch_id) !== Number(req.scopedBranchId)) {
+                throw new AppError("Bạn không có quyền thao tác trên chi nhánh khác.", 403);
+            }
+        }
         const result = await orderAssignmentService.assignInternalOrderToShipper({
             orderId: req.params.id,
             shipperId: req.body.shipperId,
@@ -230,6 +264,7 @@ module.exports = {
     createOrder,
     cancelOrder,
     updateStatus,
+    updateAdminOrderStatus,
     getEmployeeOrders,
     getEmployeeOrderDetails,
     updateEmployeeOrderStatus,

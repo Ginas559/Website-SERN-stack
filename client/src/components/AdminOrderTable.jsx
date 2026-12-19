@@ -66,6 +66,8 @@ function AdminOrderTable({
   branchFilter = 'all',
   branches = [],
   onBranchFilterChange,
+  userRole = 'Admin',
+  branchScoped = false,
   sortBy = 'createdAt',
   sortOrder = 'DESC',
   onSearchChange,
@@ -82,6 +84,8 @@ function AdminOrderTable({
   onAssignOrder,
 }) {
   const [detailModalOrder, setDetailModalOrder] = useState(null)
+  // KAN-203: BE gốc (orderAssignmentService) khóa cứng chỉ Admin mới được phân công shipper
+  const canAssignShippers = userRole === 'Admin'
   const [statusModalOrder, setStatusModalOrder] = useState(null)
   const [nextStatus, setNextStatus] = useState(1)
   const [adminNote, setAdminNote] = useState('')
@@ -92,6 +96,11 @@ function AdminOrderTable({
   const [assignmentNote, setAssignmentNote] = useState('')
   const [assignmentError, setAssignmentError] = useState('')
   const [isAssigning, setIsAssigning] = useState(false)
+
+  // KAN-203: Employee không được hủy đơn VNPAY đã thanh toán (server cũng chặn)
+  const hideVnpayCancelOption = userRole === 'Employee'
+    && statusModalOrder?.payment_method === 'VNPAY'
+    && Number(statusModalOrder?.status) >= 1
 
   const assignmentOrderBranchId = Number(assignmentModalOrder?.branch_id ?? assignmentModalOrder?.branchInfo?.id ?? 0)
   const assignmentOrderBranchName = assignmentModalOrder?.branchInfo?.name || assignmentModalOrder?.current_branch_name || ''
@@ -248,17 +257,19 @@ function AdminOrderTable({
             <option value="INTERNAL">Nội thành · Shipper nội bộ</option>
             <option value="GHN">Ngoại thành · GHN</option>
           </select>
-          <select
-            className="admin-filter-select"
-            value={branchFilter}
-            onChange={(e) => onBranchFilterChange?.(e.target.value)}
-            title="Lọc theo chi nhánh xử lý đơn"
-          >
-            <option value="all">Tất cả chi nhánh</option>
-            {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
-              <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
-            ))}
-          </select>
+          {!branchScoped && (
+            <select
+              className="admin-filter-select"
+              value={branchFilter}
+              onChange={(e) => onBranchFilterChange?.(e.target.value)}
+              title="Lọc theo chi nhánh xử lý đơn"
+            >
+              <option value="all">Tất cả chi nhánh</option>
+              {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+              ))}
+            </select>
+          )}
           <select
             className="admin-filter-select"
             value={paymentMethodFilter}
@@ -424,7 +435,7 @@ function AdminOrderTable({
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       <div className="admin-order-action-buttons" onClick={(event) => event.stopPropagation()}>
-                        {isInternalOrder(order) && order.status === 1 && (!order.assignment_id || ['REJECTED', 'CANCELLED'].includes(order.assignment_status)) && (
+                        {canAssignShippers && isInternalOrder(order) && order.status === 1 && (!order.assignment_id || ['REJECTED', 'CANCELLED'].includes(order.assignment_status)) && (
                           <button
                             type="button"
                             className="admin-btn-action assign"
@@ -771,7 +782,9 @@ function AdminOrderTable({
                   <option value="1">Đã xác nhận / sẵn sàng giao (1)</option>
                   <option value="2">Đang giao hàng (2)</option>
                   <option value="3">Hoàn thành (3)</option>
-                  <option value="4">Hủy đơn hàng (4 - Hoàn trả kho)</option>
+                  {!hideVnpayCancelOption && (
+                    <option value="4">Hủy đơn hàng (4 - Hoàn trả kho)</option>
+                  )}
                 </select>
               </div>
 

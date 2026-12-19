@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import Header from '../components/layout/Header'
 import store from '../store'
-import { buildRouteUrl, parseRouteFromSearch, sanitizeRoute } from '../utils/navigationHistory'
+import { ALLOWED_ADMIN_TABS_BY_ROLE, buildRouteUrl, parseRouteFromSearch, sanitizeRoute } from '../utils/navigationHistory'
 
 const withStore = (ui) => <Provider store={store}>{ui}</Provider>
 
@@ -12,112 +12,140 @@ afterEach(() => {
   cleanup()
 })
 
-describe('Employee order navigation', () => {
-  it('allows only Employees to open branch order management', () => {
+describe('KAN-203 shared admin route scoping', () => {
+  it('exposes the per-role admin tab matrix with role defaults', () => {
+    expect(ALLOWED_ADMIN_TABS_BY_ROLE.Admin).toEqual([
+      'overview', 'books', 'categories', 'orders', 'promotions', 'users', 'branches', 'reviews', 'audit-logs',
+    ])
+    expect(ALLOWED_ADMIN_TABS_BY_ROLE.Manager).toEqual(['overview', 'orders', 'users', 'branches'])
+    expect(ALLOWED_ADMIN_TABS_BY_ROLE.Employee).toEqual(['orders', 'branches'])
+  })
+
+  it('lets Admin, Manager and Employee open the admin dashboard but not other roles', () => {
+    expect(sanitizeRoute({ tab: 'admin' }, { hasAdminRole: true, hasUser: true })).toEqual({
+      tab: 'admin', bookId: null, adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'admin' }, { isManager: true, hasUser: true })).toEqual({
+      tab: 'admin', bookId: null, adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'admin' }, { isEmployee: true, hasUser: true })).toEqual({
+      tab: 'admin', bookId: null, adminTab: 'orders',
+    })
+    expect(sanitizeRoute({ tab: 'admin' }, { isShipper: true, hasUser: true })).toEqual({
+      tab: 'shipper', bookId: null, adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'admin' }, { hasUser: true })).toEqual({
+      tab: 'books', bookId: null, adminTab: 'overview',
+    })
+  })
+
+  it('clamps adminTab to the role matrix and each role default', () => {
+    expect(sanitizeRoute({ tab: 'admin', adminTab: 'books' }, { isManager: true, hasUser: true }).adminTab).toBe('overview')
+    expect(sanitizeRoute({ tab: 'admin', adminTab: 'audit-logs' }, { isManager: true, hasUser: true }).adminTab).toBe('overview')
+    expect(sanitizeRoute({ tab: 'admin', adminTab: 'users' }, { isEmployee: true, hasUser: true }).adminTab).toBe('orders')
+    expect(sanitizeRoute({ tab: 'admin', adminTab: 'reviews' }, { hasAdminRole: true, hasUser: true }).adminTab).toBe('reviews')
+    expect(sanitizeRoute({ tab: 'admin', adminTab: 'bogus' }, { hasAdminRole: true, hasUser: true }).adminTab).toBe('overview')
+  })
+
+  it('maps legacy manager-staff route into the shared admin dashboard', () => {
+    expect(sanitizeRoute({ tab: 'manager-staff' }, { isManager: true, hasUser: true })).toEqual({
+      tab: 'admin',
+      bookId: null,
+      adminTab: 'users',
+    })
+    expect(sanitizeRoute({ tab: 'manager-staff' }, { hasUser: true })).toEqual({
+      tab: 'account',
+      bookId: null,
+      adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'manager-staff' }, { hasAdminRole: true, hasUser: true })).toEqual({
+      tab: 'account',
+      bookId: null,
+      adminTab: 'overview',
+    })
+  })
+
+  it('maps legacy employee-orders route into the shared admin dashboard', () => {
     expect(sanitizeRoute({ tab: 'employee-orders' }, { isEmployee: true, hasUser: true })).toEqual({
-      tab: 'employee-orders', bookId: null, adminTab: 'overview',
+      tab: 'admin', bookId: null, adminTab: 'orders',
     })
     expect(sanitizeRoute({ tab: 'employee-orders' }, { hasUser: true })).toEqual({
       tab: 'account', bookId: null, adminTab: 'overview',
     })
   })
 
-  it('shows the employee order navigation only for Employees', async () => {
-    const user = userEvent.setup()
-    const navigateTo = vi.fn()
-    const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />))
-    expect(screen.queryByRole('button', { name: 'Đơn chi nhánh' })).not.toBeInTheDocument()
-    rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Employee' }} isEmployee />))
-    await user.click(screen.getByRole('button', { name: 'Đơn chi nhánh' }))
-    expect(navigateTo).toHaveBeenCalledWith({ tab: 'employee-orders' })
-  })
-})
-
-describe('Manager staff navigation', () => {
-  it('allows the Manager route and redirects other roles away from it', () => {
-    const managerRoute = { tab: 'manager-staff' }
-    expect(sanitizeRoute(managerRoute, { isManager: true, hasUser: true })).toEqual({
-      tab: 'manager-staff',
-      bookId: null,
-      adminTab: 'overview',
-    })
-    expect(sanitizeRoute(managerRoute, { hasUser: true })).toEqual({
-      tab: 'account',
-      bookId: null,
-      adminTab: 'overview',
-    })
-    expect(sanitizeRoute(managerRoute, { hasAdminRole: true, hasUser: true })).toEqual({
-      tab: 'account',
-      bookId: null,
-      adminTab: 'overview',
-    })
-  })
-
-  describe('Chat navigation', () => {
-    it('allows Customer, Employee, Manager, and Admin to open the chat route', () => {
-      expect(sanitizeRoute({ tab: 'chat' }, { isCustomer: true, hasUser: true })).toEqual({
-        tab: 'chat',
-        bookId: null,
-        adminTab: 'overview',
-      })
-      expect(sanitizeRoute({ tab: 'chat' }, { isEmployee: true, hasUser: true }).tab).toBe('chat')
-      expect(sanitizeRoute({ tab: 'chat' }, { isManager: true, hasUser: true }).tab).toBe('chat')
-      expect(sanitizeRoute({ tab: 'chat' }, { hasAdminRole: true, hasUser: true }).tab).toBe('chat')
-      expect(sanitizeRoute({ tab: 'chat' }, { hasUser: true })).toEqual({
-        tab: 'account',
-        bookId: null,
-        adminTab: 'overview',
-      })
-      expect(sanitizeRoute({ tab: 'chat' })).toEqual({
-        tab: 'books',
-        bookId: null,
-        adminTab: 'overview',
-      })
-    })
-
-    it('shows the Chat entry only to a supported signed-in role', async () => {
-      const user = userEvent.setup()
-      const navigateTo = vi.fn()
-      const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} />))
-
-      expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
-      rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Shipper' }} isShipper />))
-      expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
-
-      for (const role of ['Customer', 'Employee', 'Manager', 'Admin']) {
-        rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role }} />))
-        await user.click(screen.getByRole('button', { name: 'Chat' }))
-      }
-      expect(navigateTo).toHaveBeenCalledTimes(4)
-      expect(navigateTo).toHaveBeenCalledWith({ tab: 'chat' })
-    })
-  })
-
-  it('preserves the Manager route through URL parsing and building', () => {
+  it('preserves the legacy routes through URL parsing and building', () => {
     const route = parseRouteFromSearch('?tab=manager-staff')
     expect(route.tab).toBe('manager-staff')
     expect(buildRouteUrl(route, '/')).toBe('/?tab=manager-staff')
+    const adminRoute = parseRouteFromSearch('?tab=admin&adminTab=branches')
+    expect(adminRoute).toEqual({ tab: 'admin', bookId: null, adminTab: 'branches' })
+    expect(buildRouteUrl(adminRoute, '/')).toBe('/?tab=admin&adminTab=branches')
   })
 
-  it('shows the staff navigation only for Managers and navigates to the staff page', async () => {
+  it('shows a single Quản trị pill for Admin, Manager and Employee only', async () => {
     const user = userEvent.setup()
     const navigateTo = vi.fn()
-    const { rerender } = render(
-      withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />)
-    )
+    const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Customer' }} />))
+    expect(screen.queryByRole('button', { name: 'Quản trị' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Đơn chi nhánh' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nhân viên' })).not.toBeInTheDocument()
 
-    rerender(
-      withStore(
-        <Header
-          activeTab="books"
-          navigateTo={navigateTo}
-          user={{ role: 'Manager' }}
-          isManager
-        />
-      )
-    )
-    await user.click(screen.getByRole('button', { name: 'Nhân viên' }))
-    expect(navigateTo).toHaveBeenCalledWith({ tab: 'manager-staff' })
+    for (const flags of [
+      { user: { role: 'Admin' }, hasAdminRole: true },
+      { user: { role: 'Manager' }, isManager: true },
+      { user: { role: 'Employee' }, isEmployee: true },
+    ]) {
+      rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} {...flags} />))
+      expect(screen.getAllByRole('button', { name: 'Quản trị' })).toHaveLength(1)
+      await user.click(screen.getByRole('button', { name: 'Quản trị' }))
+    }
+    expect(navigateTo).toHaveBeenCalledTimes(3)
+    expect(navigateTo).toHaveBeenCalledWith({ tab: 'admin' })
+  })
+
+  it('marks the Quản trị pill active when the admin tab is open', () => {
+    render(withStore(<Header activeTab="admin" navigateTo={vi.fn()} user={{ role: 'Manager' }} isManager />))
+    expect(screen.getByRole('button', { name: 'Quản trị' })).toHaveClass('active')
+  })
+})
+
+describe('Chat navigation', () => {
+  it('allows Customer, Employee, Manager, and Admin to open the chat route', () => {
+    expect(sanitizeRoute({ tab: 'chat' }, { isCustomer: true, hasUser: true })).toEqual({
+      tab: 'chat',
+      bookId: null,
+      adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'chat' }, { isEmployee: true, hasUser: true }).tab).toBe('chat')
+    expect(sanitizeRoute({ tab: 'chat' }, { isManager: true, hasUser: true }).tab).toBe('chat')
+    expect(sanitizeRoute({ tab: 'chat' }, { hasAdminRole: true, hasUser: true }).tab).toBe('chat')
+    expect(sanitizeRoute({ tab: 'chat' }, { hasUser: true })).toEqual({
+      tab: 'account',
+      bookId: null,
+      adminTab: 'overview',
+    })
+    expect(sanitizeRoute({ tab: 'chat' })).toEqual({
+      tab: 'books',
+      bookId: null,
+      adminTab: 'overview',
+    })
+  })
+
+  it('shows the Chat entry only to a supported signed-in role', async () => {
+    const user = userEvent.setup()
+    const navigateTo = vi.fn()
+    const { rerender } = render(withStore(<Header activeTab="books" navigateTo={navigateTo} />))
+
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+    rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role: 'Shipper' }} isShipper />))
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+
+    for (const role of ['Customer', 'Employee', 'Manager', 'Admin']) {
+      rerender(withStore(<Header activeTab="books" navigateTo={navigateTo} user={{ role }} />))
+      await user.click(screen.getByRole('button', { name: 'Chat' }))
+    }
+    expect(navigateTo).toHaveBeenCalledTimes(4)
+    expect(navigateTo).toHaveBeenCalledWith({ tab: 'chat' })
   })
 })

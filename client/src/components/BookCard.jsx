@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { addToWishlist, removeFromWishlist } from '../store/slices/wishlistSlice';
 import { BookIcon, HeartIcon } from './common/Icons';
 
-function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
+function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp, canShop = true }) {
     const dispatch = useDispatch();
     const reduxWishlist = useSelector((state) => state.wishlist);
     const isAuthenticated = Boolean(sessionStorage.getItem('accessToken'));
@@ -127,15 +127,17 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp }) {
                         </span>
                     )}
 
-                    <button 
-                        type="button"
-                        className="book-card-heart-btn"
-                        onClick={handleHeartClick}
-                        title={isFavorite ? 'Bỏ thích' : 'Thêm vào yêu thích'}
-                        aria-label={isFavorite ? 'Bỏ thích' : 'Thêm vào yêu thích'}
-                    >
-                        <HeartIcon size={20} />
-                    </button>
+                    {canShop && (
+                        <button 
+                            type="button"
+                            className="book-card-heart-btn"
+                            onClick={handleHeartClick}
+                            title={isFavorite ? 'Bỏ thích' : 'Thêm vào yêu thích'}
+                            aria-label={isFavorite ? 'Bỏ thích' : 'Thêm vào yêu thích'}
+                        >
+                            <HeartIcon size={20} />
+                        </button>
+                    )}
                 </div>
 
                 {categoryName && (

@@ -170,9 +170,12 @@ async function getAdminUsers(queryParams = {}) {
         throw new AppError("ID chi nhánh không hợp lệ.", 400);
     }
 
-    const normalizedRole = role
-        ? ({ admin: "Admin", customer: "Customer", manager: "Manager", employee: "Employee", shipper: "Shipper" }[String(role).toLowerCase()] || role)
-        : role;
+    const roleAliasMap = { admin: "Admin", customer: "Customer", manager: "Manager", employee: "Employee", shipper: "Shipper" };
+    const normalizedRole = Array.isArray(role)
+        ? role.map((item) => roleAliasMap[String(item).toLowerCase()] || item)
+        : role
+            ? (roleAliasMap[String(role).toLowerCase()] || role)
+            : role;
 
     return userModel.findAllForAdmin({
         page,

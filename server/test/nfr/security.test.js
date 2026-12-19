@@ -66,8 +66,9 @@ describe("NFR Security: Auth, RBAC, Payload Limit & Integrity", () => {
     });
 
     it("TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin", async () => {
+        // KAN-203: /api/admin/branches (doc) mo cho Manager/Employee theo chi nhánh,
+        // được kiểm chứng riêng trong test/api/roleScopedAdmin.test.js.
         const adminOnlyRoutes = [
-            "/api/admin/branches",
             "/api/admin/flash-sales",
             "/api/admin/store-policies/shipping",
             "/api/admin/audit-logs",
