@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AdminBookModal from '../components/AdminBookModal'
 import AdminCategoryModal from '../components/AdminCategoryModal'
@@ -72,6 +72,25 @@ describe('AdminCategoryModal image selection', () => {
 })
 
 describe('AdminBookModal image selection', () => {
+  it('shows an invalid image file error in the shared alert banner', async () => {
+    const user = userEvent.setup()
+    const invalidFile = new File(['not an image'], 'book.gif', { type: 'image/gif' })
+    render(
+      <AdminBookModal
+        isOpen
+        mode="create"
+        categories={[]}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />
+    )
+
+    fireEvent.change(document.querySelector('input[name="imageFile"]'), {
+      target: { files: [invalidFile] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.')
+  })
+
   it('forwards a validated file while preserving the book payload', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn().mockResolvedValue({})
