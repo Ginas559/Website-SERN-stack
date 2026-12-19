@@ -1347,6 +1347,7 @@ async function releaseExpiredVnpayOrdersInternal() {
         try {
             const cancelled = await cancelOrder(exp.id, null, {
                 actorRole: "Admin",
+                currentStatus: 0,
                 reason: "Tự động hủy do quá thời gian chờ thanh toán VNPAY (15 phút)"
             });
             cancelledResults.push(cancelled);

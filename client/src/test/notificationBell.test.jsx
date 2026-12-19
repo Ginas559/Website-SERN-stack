@@ -204,7 +204,7 @@ describe('Client UI: NotificationBell popover', () => {
     await user.click(screen.getByRole('button', { name: 'Thông báo' }))
     await user.click(screen.getByRole('button', { name: /Tin nhắn mới từ/ }))
     expect(markNotificationRead).toHaveBeenCalledTimes(1)
-    expect(navigateTo).toHaveBeenLastCalledWith({ tab: 'chat' })
+    expect(navigateTo).toHaveBeenLastCalledWith({ tab: 'chat' }, { viewOptions: { conversationId: 'conv-1' } })
   })
 
   it('falls back to the chat tab when the notification carries no route', async () => {

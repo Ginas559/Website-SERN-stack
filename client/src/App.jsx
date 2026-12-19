@@ -631,7 +631,18 @@ function App() {
           dispatch(syncGuestCart())
           dispatch(syncGuestWishlist())
         }
-        const authenticatedRoute = { tab: 'books', bookId: null, adminTab: 'overview' }
+        const authenticatedRoute = sanitizeRoute(
+          { tab: 'books', bookId: null, adminTab: 'overview' },
+          {
+            hasAdminRole: hasAdminRole(data.user),
+            isCustomer: isUserCustomer(data.user),
+            isShipper: isUserShipper(data.user),
+            isManager: isUserManager(data.user),
+            isEmployee: isUserEmployee(data.user),
+            hasUser: Boolean(data.user),
+            hasCheckoutItems: false,
+          }
+        )
         applyRouteState(authenticatedRoute)
         syncBrowserUrl(authenticatedRoute, { replace: true })
         setMessage('Đăng nhập thành công.')
@@ -764,7 +775,7 @@ function App() {
       ) : activeTab === 'chat' && (
         isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
       ) ? (
-        <ChatWorkspace currentUser={user} />
+        <ChatWorkspace currentUser={user} initialConversationId={bookViewOptions?.conversationId || null} />
       ) : activeTab === 'community' ? (
         <CommunityPage user={user} navigateTo={navigateTo} />
       ) : activeTab === 'checkout' && canShop ? (

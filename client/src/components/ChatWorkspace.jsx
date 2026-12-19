@@ -101,7 +101,8 @@ function getMessageAuthor(message, conversation, currentUser) {
     || message.senderRole || 'Người tham gia'
 }
 
-export default function ChatWorkspace({ currentUser = null }) {
+export default function ChatWorkspace({ currentUser = null, initialConversationId = null }) {
+  const handledInitialConversationRef = useRef(null)
   const role = currentUser?.role
   const isCustomer = role === 'Customer'
   const isEmployee = role === 'Employee'
@@ -275,6 +276,16 @@ export default function ChatWorkspace({ currentUser = null }) {
         if (!append) return items
         return [...new Map([...current, ...items].map((item) => [String(item.id), item])).values()]
       })
+      if (
+        initialConversationId
+        && String(handledInitialConversationRef.current) !== String(initialConversationId)
+      ) {
+        const matched = items.find((item) => String(item.id) === String(initialConversationId))
+        if (matched) {
+          handledInitialConversationRef.current = String(initialConversationId)
+          selectConversation(matched)
+        }
+      }
       setConversationPage(page)
       setHasMoreConversations(Boolean(result?.hasMore))
       return true
@@ -286,7 +297,27 @@ export default function ChatWorkspace({ currentUser = null }) {
     } finally {
       if (requestId === conversationRequestId.current) setConversationsLoading(false)
     }
-  }, [])
+  }, [initialConversationId, selectConversation])
+
+  useEffect(() => {
+    if (
+      !initialConversationId
+      || String(handledInitialConversationRef.current) === String(initialConversationId)
+    ) {
+      return undefined
+    }
+    const matched = conversations.find((item) => String(item.id) === String(initialConversationId))
+    if (!matched) return undefined
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      handledInitialConversationRef.current = String(initialConversationId)
+      selectConversation(matched)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [initialConversationId, conversations, selectConversation])
 
   const markConversationRead = useCallback(async (conversationId) => {
     const client = socketRef.current

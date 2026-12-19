@@ -90,7 +90,14 @@ export default function NotificationBell({ user, navigateTo }) {
   const handleSelectItem = (item) => {
     if (!item.isRead) dispatch(markAsRead(item.id))
     setIsOpen(false)
-    if (typeof navigateTo === 'function') navigateTo(resolveRoute(item))
+    if (typeof navigateTo === 'function') {
+      const conversationId = item.category === 'CHAT' ? item.metadata?.conversationId : null
+      if (conversationId) {
+        navigateTo(resolveRoute(item), { viewOptions: { conversationId } })
+      } else {
+        navigateTo(resolveRoute(item))
+      }
+    }
   }
 
   const handleLoadMore = () => {

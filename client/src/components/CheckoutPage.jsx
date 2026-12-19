@@ -265,7 +265,7 @@ function CheckoutPage({
 
     const shippingRule = useShippingRule();
     const quoteAddress = activeAddress.trim();
-    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}|${selectedBranchId}`;
     const previousShippingQuoteKeyRef = useRef(shippingQuoteKey);
 
     useEffect(() => {

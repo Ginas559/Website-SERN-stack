@@ -91,7 +91,9 @@ function generatePaymentUrl(order, { ipAddr = "127.0.0.1", returnUrl = null } = 
 
     const cleanIp = ipAddr && typeof ipAddr === "string" ? ipAddr.split(",")[0].trim() : "127.0.0.1";
     const amount = Math.round(Number(order.total) * 100);
-    const createDate = formatVnpayDate();
+    const now = new Date();
+    const createDate = formatVnpayDate(now);
+    const expireDate = formatVnpayDate(new Date(now.getTime() + 15 * 60 * 1000));
 
     const rawParams = {
         vnp_Version: "2.1.0",
@@ -106,6 +108,7 @@ function generatePaymentUrl(order, { ipAddr = "127.0.0.1", returnUrl = null } = 
         vnp_ReturnUrl: actualReturnUrl,
         vnp_IpAddr: cleanIp,
         vnp_CreateDate: createDate,
+        vnp_ExpireDate: expireDate,
     };
 
     const sortedParams = sortObject(rawParams);

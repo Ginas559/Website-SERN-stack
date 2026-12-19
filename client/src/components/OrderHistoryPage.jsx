@@ -507,6 +507,9 @@ function OrderHistoryPage({
                 ? `Lý do: ${ghnInfo.cancelReason.charAt(0).toUpperCase() + ghnInfo.cancelReason.slice(1)}`
                 : 'Đơn hàng đã hủy'
 
+              const packedBranchLabel = order.branchInfo?.name
+                ? `Đã xuất kho ${order.branchInfo.name}`
+                : 'Đã xuất kho chi nhánh'
               const trackerSteps = statusNum === 4
                 ? [
                     { key: 'created', label: 'Đặt hàng', sub: formatDate(order.createdAt), done: true },
@@ -543,7 +546,7 @@ function OrderHistoryPage({
                        {
                          key: 'packed',
                          label: 'Đóng gói',
-                         sub: statusNum >= 2 ? 'Đã xuất kho Thủ Đức' : isInternalAssignmentPending ? 'Shop đã gửi yêu cầu giao hàng' : isInternalAssignmentRejected ? 'Shop đang sắp xếp nhân viên giao hàng phù hợp' : statusNum === 1 ? 'Shop đang soạn sách' : order.payment_method === 'VNPAY' ? 'Chờ thanh toán VNPAY' : 'Chờ shop xác nhận',
+                         sub: statusNum >= 2 ? packedBranchLabel : isInternalAssignmentPending ? 'Shop đã gửi yêu cầu giao hàng' : isInternalAssignmentRejected ? 'Shop đang sắp xếp nhân viên giao hàng phù hợp' : statusNum === 1 ? 'Shop đang soạn sách' : order.payment_method === 'VNPAY' ? 'Chờ thanh toán VNPAY' : 'Chờ shop xác nhận',
                          done: statusNum >= 2 || isInternalAssignmentPending,
                          active: statusNum === 1 || statusNum === 0
                        },
