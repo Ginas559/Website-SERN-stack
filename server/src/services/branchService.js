@@ -59,7 +59,7 @@ function normalizeOptionalPhone(value) {
         ? `0${trimmed.slice(2)}`
         : trimmed;
     if (!PHONE_REGEX.test(normalized)) {
-        throw new AppError("Số điện thoại chi nhánh không hợp lệ (yêu cầu 10 chữ số Việt Nam).", 400);
+        throw new AppError("Số điện thoại chi nhánh không hợp lệ (yêu cầu 10 chữ số di động Việt Nam, bắt đầu bằng 03, 05, 07, 08 hoặc 09).", 400);
     }
     return normalized;
 }

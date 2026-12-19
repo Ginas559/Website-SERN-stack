@@ -1,6 +1,7 @@
 import { useState } from "react";
 import BookCard from "./BookCard";
 import IsbnLookupModal from "./IsbnLookupModal";
+import { MaterialCommunityIcon } from "./common/Icons";
 
 const MAX_PRICE_FILTER = 2147483647;
 
@@ -167,11 +168,17 @@ function BookList({
             <div className="books-header">
                 <h1 className="books-title">Cửa Hàng Sách</h1>
                 <div className="books-header-actions">
-                    <div style={{ color: "#e7b26a", fontWeight: "700" }}>
+                    <div className="books-result-count">
                         Tìm thấy: {total} cuốn sách
                     </div>
-                    <button type="button" className="isbn-lookup-open-button" onClick={() => setIsbnLookupOpen(true)}>
-                        Quét ISBN
+                    <button
+                        type="button"
+                        className="isbn-lookup-open-button"
+                        onClick={() => setIsbnLookupOpen(true)}
+                        title="Quét hoặc nhập mã vạch ISBN-13 để tra cứu nhanh sách"
+                    >
+                        <MaterialCommunityIcon name="barcode-scan" size={18} />
+                        <span>Quét ISBN</span>
                     </button>
                 </div>
             </div>
