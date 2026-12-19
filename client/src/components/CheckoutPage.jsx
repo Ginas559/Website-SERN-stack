@@ -296,13 +296,16 @@ function CheckoutPage({
                 if (!isCurrent) return;
                 setIsLoadingFee(true);
                 setShippingError('');
+                const parsedBranchId = Number(selectedBranchId);
                 return shippingService.calculateFee({
                     provinceId: Number(selectedProvinceId),
                     toDistrictId: Number(selectedDistrictId),
                     toWardCode: String(selectedWardCode),
                     orderTotal: subtotal,
                     weightInGrams: estimatedWeightGrams,
-                    address: quoteAddress
+                    address: quoteAddress,
+                    // KAN-204: noi thanh tinh km tu dung chi nhánh khach hang chon lay hang
+                    ...(Number.isInteger(parsedBranchId) && parsedBranchId > 0 ? { branchId: parsedBranchId } : {})
                 });
             })
             .then((res) => {
@@ -322,7 +325,7 @@ function CheckoutPage({
         return () => {
             isCurrent = false;
         };
-    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey]);
+    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, selectedBranchId]);
 
     const isNonHcmAddress = useMemo(() => {
         if (selectedProvinceId) {

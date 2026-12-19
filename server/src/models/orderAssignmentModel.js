@@ -47,7 +47,7 @@ async function findBranchForUpdate(branchId, transaction = null) {
     const lockHint = transaction ? "WITH (UPDLOCK, HOLDLOCK)" : "";
     const result = await new sql.Request(executor)
         .input("branchId", sql.Int, branchId)
-        .query(`SELECT TOP 1 id, is_active, isDelete
+        .query(`SELECT TOP 1 id, code, name, address, phone, is_active, isDelete
                 FROM dbo.branches ${lockHint}
                 WHERE id = @branchId`);
     return result.recordset[0] || null;

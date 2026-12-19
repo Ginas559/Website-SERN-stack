@@ -213,7 +213,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             provinceId: orderPayload.provinceId,
             weightInGrams: estimatedWeightGrams,
             orderTotal: subtotal,
-            address
+            address,
+            // KAN-204: phat sinh tu dung chi nhánh cua don
+            branchId
         });
     } else {
         throw new AppError("Vui lòng chọn Tỉnh/Thành, Quận/Huyện và Phường/Xã từ danh sách GHN.", 400);

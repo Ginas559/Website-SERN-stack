@@ -64,6 +64,36 @@
   background: #ffedd5;
 }
 
+.shipper-branch-card {
+  flex: 0 1 340px;
+  padding: 14px 18px;
+  border: 1px solid #f5d49d;
+  border-radius: 14px;
+  background: #fff8ed;
+  box-shadow: 0 6px 16px rgb(15 23 42 / 5%);
+}
+
+.shipper-branch-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #92400e;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.shipper-branch-address,
+.shipper-branch-phone {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .shipper-refresh-btn:disabled,
 .shipper-action:disabled {
   cursor: not-allowed;
@@ -616,6 +646,33 @@
   margin: 0;
   color: #64748b;
   line-height: 1.45;
+}
+
+.shipper-map-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.shipper-gmaps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid #cbecef;
+  border-radius: 999px;
+  background: #f0fbfc;
+  color: #007f96;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shipper-gmaps-link:hover {
+  border-color: #008fa3;
+  background: #e0f4f7;
 }
 
 .shipper-map-close {
