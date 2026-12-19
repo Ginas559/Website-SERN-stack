@@ -13,6 +13,7 @@ const messageSelectBody = `msg.id,
                     sender.username AS senderUsername,
                     sender.role AS senderRole,
                     msg.content,
+                    msg.image_url AS imageUrl,
                     msg.client_message_id AS clientMessageId,
                     msg.created_at AS createdAt
                 FROM dbo.Messages AS msg
@@ -302,8 +303,18 @@ async function listConversations(user, { page, limit }) {
                              AND c.conversation_type IN ('EMPLOYEE_MANAGER', 'ADMIN_MANAGER')
                         THEN peer.avatar
                         ELSE NULL
-                    END AS peerAvatar
+                    END AS peerAvatar,
+                    last_msg.lastMessageContent,
+                    last_msg.lastMessageImageUrl
                 FROM dbo.Conversations AS c
+                OUTER APPLY (
+                    SELECT TOP 1
+                        lm.content AS lastMessageContent,
+                        lm.image_url AS lastMessageImageUrl
+                    FROM dbo.Messages AS lm
+                    WHERE lm.conversation_id = c.id
+                    ORDER BY lm.id DESC
+                ) AS last_msg
                 LEFT JOIN dbo.branches AS branch ON branch.id = c.branch_id
                 LEFT JOIN dbo.Users AS customer ON customer.id = c.customer_id
                 LEFT JOIN dbo.Users AS peer
@@ -372,20 +383,22 @@ async function findMessageByClientId(conversationId, senderId, clientMessageId, 
     return result.recordset[0] || null;
 }
 
-async function createMessage({ conversationId, senderId, content, clientMessageId }, executor) {
+async function createMessage({ conversationId, senderId, content, imageUrl = null, clientMessageId }, executor) {
     const request = await createRequest(executor);
     const result = await request
         .input("conversationId", sql.Int, conversationId)
         .input("senderId", sql.Char(36), senderId)
         .input("content", sql.NVarChar(2000), content)
+        .input("imageUrl", sql.NVarChar(255), imageUrl)
         .input("clientMessageId", sql.UniqueIdentifier, clientMessageId)
         .query(`INSERT INTO dbo.Messages (
                     conversation_id,
                     sender_id,
                     content,
+                    image_url,
                     client_message_id
                 )
-                VALUES (@conversationId, @senderId, @content, @clientMessageId);
+                VALUES (@conversationId, @senderId, @content, @imageUrl, @clientMessageId);
 
                 SELECT TOP 1
                     ${messageSelectBody}

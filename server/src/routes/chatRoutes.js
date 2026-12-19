@@ -4,6 +4,7 @@ const controller = require("../controllers/chatController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
 const { CHAT_ROLES } = require("../services/chatPolicy");
+const { imageUploadMiddleware } = require("../middleware/imageUploadMiddleware");
 const { validateChatMessageContent, normalizeChatMessageContent } = require("../utils/chatMessageContent");
 
 const router = express.Router();
@@ -109,6 +110,7 @@ router.patch(
 
 router.post(
     "/conversations/:conversationId/messages",
+    imageUploadMiddleware,
     [
         param("conversationId")
             .isInt({ min: 1, max: 2147483647 })
@@ -116,16 +118,24 @@ router.post(
             .bail()
             .toInt(),
         body("content")
-            .custom((content) => validateChatMessageContent(content).error !== "invalid_type")
+            .custom((content, { req }) => (
+                validateChatMessageContent(content, { allowEmpty: Boolean(req.file) }).error !== "invalid_type"
+            ))
             .withMessage("Nội dung tin nhắn không hợp lệ.")
             .bail()
-            .custom((content) => validateChatMessageContent(content).error !== "empty")
+            .custom((content, { req }) => (
+                validateChatMessageContent(content, { allowEmpty: Boolean(req.file) }).error !== "empty"
+            ))
             .withMessage("Nội dung tin nhắn không được để trống.")
             .bail()
-            .custom((content) => validateChatMessageContent(content).error !== "too_long")
+            .custom((content, { req }) => (
+                validateChatMessageContent(content, { allowEmpty: Boolean(req.file) }).error !== "too_long"
+            ))
             .withMessage("Tin nhắn không được vượt quá 2000 ký tự.")
             .bail()
-            .customSanitizer(normalizeChatMessageContent),
+            .customSanitizer((content, { req }) => (
+                normalizeChatMessageContent(content, { allowEmpty: Boolean(req.file) })
+            )),
         body("clientMessageId")
             .isUUID()
             .withMessage("clientMessageId phải là UUID hợp lệ.")

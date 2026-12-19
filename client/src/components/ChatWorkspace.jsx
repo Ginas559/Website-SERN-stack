@@ -8,6 +8,7 @@ import {
   isChatSocketTransportError,
 } from '../services/chatSocket'
 import { mergeReadReceipt } from '../utils/chatReadReceipt'
+import { validateImageFile } from '../utils/imageUpload'
 import userService from '../services/userService'
 import Avatar from './common/avatar/Avatar'
 import { MaterialCommunityIcon } from './common/Icons'
@@ -154,6 +155,26 @@ export default function ChatWorkspace({ currentUser = null }) {
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
   const sendRequestId = useRef(0)
+  const [selectedImage, setSelectedImage] = useState(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('')
+  const fileInputRef = useRef(null)
+  const previewUrlRef = useRef('')
+
+  const revokePreviewUrl = useCallback(() => {
+    if (previewUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(previewUrlRef.current)
+    }
+    previewUrlRef.current = ''
+  }, [])
+
+  useEffect(() => revokePreviewUrl, [revokePreviewUrl])
+
+  const clearSelectedImage = useCallback(() => {
+    setSelectedImage(null)
+    setImagePreviewUrl('')
+    revokePreviewUrl()
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }, [revokePreviewUrl])
 
   const selectConversation = useCallback((conversation) => {
     if (String(activeConversationRef.current?.id) !== String(conversation?.id)) {
@@ -162,11 +183,12 @@ export default function ChatWorkspace({ currentUser = null }) {
       setDraft('')
       setRetryAttempt(null)
       setSendError('')
+      clearSelectedImage()
     }
     activeConversationRef.current = conversation
     setActiveConversation(conversation)
     setSocketError('')
-  }, [])
+  }, [clearSelectedImage])
 
   const loadBranches = useCallback(async () => {
     setBranchesLoading(true)
@@ -557,8 +579,11 @@ export default function ChatWorkspace({ currentUser = null }) {
   ), [activeConversation, branches, branchesLoaded, isCustomer, isEmployee])
   const normalizedDraft = draft.trim()
   const isDraftTooLong = normalizedDraft.length > 2000
+  const canSend = (Boolean(normalizedDraft) || Boolean(selectedImage))
+    && !isDraftTooLong && !sending && !activeBranchIsUnavailable
   const retryingSameMessage = String(retryAttempt?.conversationId) === String(activeConversation?.id)
     && retryAttempt?.content === normalizedDraft
+    && Boolean(retryAttempt?.imageFile) === Boolean(selectedImage)
 
   const handleOpenBranch = async (event) => {
     event.preventDefault()
@@ -611,7 +636,7 @@ export default function ChatWorkspace({ currentUser = null }) {
 
   const handleSend = async (event) => {
     event.preventDefault()
-    if (!activeConversation || !normalizedDraft || isDraftTooLong || sending || activeBranchIsUnavailable) return
+    if (!activeConversation || !canSend) return
 
     const requestConversationId = activeConversation.id
     const requestId = ++sendRequestId.current
@@ -623,6 +648,7 @@ export default function ChatWorkspace({ currentUser = null }) {
           conversationId: requestConversationId,
           content: normalizedDraft,
           clientMessageId: createClientMessageId(),
+          imageFile: selectedImage || null,
         }
     } catch (error) {
       setSendError(getErrorMessage(error, 'Không thể tạo mã tin nhắn an toàn.'))
@@ -634,7 +660,13 @@ export default function ChatWorkspace({ currentUser = null }) {
     try {
       const client = socketRef.current
       let result
-      if (client?.connected) {
+      if (attempt.imageFile) {
+        result = unwrapData(await chatService.sendMessage(requestConversationId, {
+          content: attempt.content,
+          clientMessageId: attempt.clientMessageId,
+          imageFile: attempt.imageFile,
+        }))
+      } else if (client?.connected) {
         try {
           result = await emitChatEvent(client, CHAT_EVENTS.sendMessage, {
             conversationId: requestConversationId,
@@ -669,6 +701,7 @@ export default function ChatWorkspace({ currentUser = null }) {
         setDraft('')
         setRetryAttempt(null)
         setSendError('')
+        clearSelectedImage()
       }
       await loadConversations(1)
     } catch (error) {
@@ -688,6 +721,23 @@ export default function ChatWorkspace({ currentUser = null }) {
   const handleDraftChange = (event) => {
     setDraft(event.target.value)
     setSendError('')
+  }
+
+  const handleImageSelect = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const validationError = validateImageFile(file)
+    if (validationError) {
+      setSendError(validationError)
+      clearSelectedImage()
+      return
+    }
+    setSendError('')
+    revokePreviewUrl()
+    const previewUrl = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : ''
+    previewUrlRef.current = previewUrl
+    setImagePreviewUrl(previewUrl)
+    setSelectedImage(file)
   }
 
   return (
@@ -906,7 +956,22 @@ export default function ChatWorkspace({ currentUser = null }) {
                         <span className="customer-chat-message-author">
                           {getMessageAuthor(message, activeConversation, currentUser)}
                         </span>
-                        <p>{message.content}</p>
+                        {message.imageUrl && (
+                          <a
+                            className="customer-chat-message-image-link"
+                            href={message.imageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <img
+                              className="customer-chat-message-image"
+                              src={message.imageUrl}
+                              alt="Ảnh đính kèm trong tin nhắn"
+                              loading="lazy"
+                            />
+                          </a>
+                        )}
+                        {Boolean(message.content) && <p>{message.content}</p>}
                         <time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time>
                       </article>
                     )
@@ -916,6 +981,38 @@ export default function ChatWorkspace({ currentUser = null }) {
 
               <form className="customer-chat-composer" onSubmit={handleSend}>
                 {sendError && <p className="customer-chat-inline-error" role="alert">{sendError}</p>}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={handleImageSelect}
+                />
+                {selectedImage && (
+                  <div className="customer-chat-image-preview">
+                    {imagePreviewUrl && (
+                      <img
+                        className="customer-chat-image-preview-thumb"
+                        src={imagePreviewUrl}
+                        alt="Xem trước ảnh đính kèm"
+                      />
+                    )}
+                    <span
+                      className="customer-chat-image-preview-name"
+                      title={selectedImage.name}
+                    >
+                      {selectedImage.name}
+                    </span>
+                    <button
+                      type="button"
+                      className="customer-chat-image-preview-remove"
+                      aria-label="Xóa ảnh đính kèm"
+                      onClick={clearSelectedImage}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                 <label className="customer-chat-sr-only" htmlFor="customer-chat-message">Nội dung tin nhắn</label>
                 <textarea
                   id="customer-chat-message"
@@ -930,13 +1027,23 @@ export default function ChatWorkspace({ currentUser = null }) {
                   disabled={activeBranchIsUnavailable || sending}
                 />
                 <div className="customer-chat-composer-footer">
+                  <button
+                    type="button"
+                    className="customer-chat-attach-button"
+                    aria-label="Đính kèm ảnh"
+                    title="Đính kèm ảnh"
+                    disabled={sending || activeBranchIsUnavailable}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <MaterialCommunityIcon name="image-outline" size={18} />
+                  </button>
                   <span className={isDraftTooLong ? 'is-invalid' : ''}>
                     {normalizedDraft.length}/2000
                   </span>
                   <button
                     type="submit"
                     className="customer-chat-primary-button"
-                    disabled={!normalizedDraft || isDraftTooLong || sending || activeBranchIsUnavailable}
+                    disabled={!canSend}
                   >
                     {sending ? 'Đang gửi...' : retryingSameMessage ? 'Thử gửi lại' : 'Gửi tin nhắn'}
                   </button>

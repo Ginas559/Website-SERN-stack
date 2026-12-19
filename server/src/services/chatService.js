@@ -2,8 +2,12 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
 const userModel = require("../models/userModel");
+const cloudinaryService = require("./cloudinaryService");
 const { assertChatRole } = require("./chatPolicy");
 const { validateChatMessageContent } = require("../utils/chatMessageContent");
+
+const DIRECT_CONVERSATION_TYPES = new Set(["EMPLOYEE_MANAGER", "ADMIN_MANAGER"]);
+const STAFF_NOTIFICATION_ROLES = new Set(["Employee", "Manager", "Admin"]);
 
 function assertActiveUser(user) {
     if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
@@ -32,6 +36,7 @@ async function withTransaction(operation) {
     const pool = await connectDB();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
+
     try {
         const result = await operation(transaction);
         await transaction.commit();
@@ -74,8 +79,9 @@ function resolveDirectType(first, second) {
     throw new AppError("Chỉ cho phép Employee–Manager hoặc Admin–Manager chat trực tiếp.", 403);
 }
 
-function assertSameMessage(existing, content) {
-    if (existing.content !== content) {
+function assertSameMessage(existing, content, hasImage = false) {
+    if (existing.content !== content
+        || Boolean(existing.imageUrl) !== Boolean(hasImage)) {
         throw new AppError("clientMessageId đã được dùng cho nội dung khác.", 409, undefined, {
             code: "CHAT_IDEMPOTENCY_CONFLICT"
         });
@@ -99,6 +105,71 @@ function projectMessageForRole(message, role) {
     return { ...message, senderName: null, senderUsername: null };
 }
 
+function normalizeRecipientIds(ids, senderId) {
+    const normalizedSender = typeof senderId === "string" ? senderId.trim().toLowerCase() : "";
+    const seen = new Set();
+    const recipients = [];
+
+    for (const id of Array.isArray(ids) ? ids : []) {
+        if (typeof id !== "string") continue;
+
+        const normalized = id.trim();
+        const key = normalized.toLowerCase();
+        if (!normalized || key === normalizedSender || seen.has(key)) continue;
+
+        seen.add(key);
+        recipients.push(normalized);
+    }
+
+    return recipients;
+}
+
+async function getNotificationRecipientsForMessage(user, conversation) {
+    if (!user || !conversation) return [];
+
+    if (conversation.conversationType === "CUSTOMER_BRANCH") {
+        if (user.role === "Customer") {
+            const branchId = conversation.branchId;
+            if (branchId === null || branchId === undefined) return [];
+
+            return normalizeRecipientIds(
+                await userModel.findEmployeeIdsByBranch(branchId),
+                user.id
+            );
+        }
+
+        if (STAFF_NOTIFICATION_ROLES.has(user.role)) {
+            return normalizeRecipientIds([conversation.customerId], user.id);
+        }
+
+        return [];
+    }
+
+    if (DIRECT_CONVERSATION_TYPES.has(conversation.conversationType)) {
+        return normalizeRecipientIds(
+            [conversation.directUserOneId, conversation.directUserTwoId],
+            user.id
+        );
+    }
+
+    return [];
+}
+
+function shouldHideSenderName(user, conversation) {
+    return Boolean(conversation && user)
+        && conversation.conversationType === "CUSTOMER_BRANCH"
+        && user.role !== "Customer";
+}
+
+async function resolveNotificationRecipientsSafe(user, conversation) {
+    try {
+        return await getNotificationRecipientsForMessage(user, conversation);
+    } catch (error) {
+        console.error("Failed to resolve chat notification recipients:", error);
+        return [];
+    }
+}
+
 async function openBranchConversation(customerId, branchId) {
     try {
         return await withTransaction(async (transaction) => {
@@ -119,6 +190,7 @@ async function openBranchConversation(customerId, branchId) {
             if (existing) {
                 return { conversation: existing, created: false };
             }
+
             if (Number(branch.isDelete) !== 0 || Number(branch.isActive) !== 1) {
                 throw new AppError("Không tìm thấy chi nhánh đang hoạt động.", 404);
             }
@@ -129,16 +201,20 @@ async function openBranchConversation(customerId, branchId) {
                 customerId
             }, transaction);
             await chatModel.addMember(conversation.id, customerId, transaction);
+
             return { conversation, created: true };
         });
     } catch (error) {
         if (!chatModel.isUniqueViolation(error)) throw error;
+
         const branch = await chatModel.getBranch(branchId, null, { includeDeleted: true });
         const existing = await chatModel.findCustomerBranchConversation(customerId, branchId);
         if (existing) return { conversation: existing, created: false };
+
         if (!branch || Number(branch.isDelete) !== 0 || Number(branch.isActive) !== 1) {
             throw new AppError("Không tìm thấy chi nhánh đang hoạt động.", 404);
         }
+
         throw error;
     }
 }
@@ -149,6 +225,7 @@ async function openDirectConversation(userId, targetUserId) {
     }
 
     let resolvedConversationType;
+
     try {
         return await withTransaction(async (transaction) => {
             const orderedIds = canonicalPair(userId, targetUserId);
@@ -171,6 +248,7 @@ async function openDirectConversation(userId, targetUserId) {
 
             const conversationType = resolveDirectType(currentUser, targetUser);
             resolvedConversationType = conversationType;
+
             const [directUserOneId, directUserTwoId] = canonicalPair(currentUser.id, targetUser.id);
             const existing = await chatModel.findDirectConversation(
                 conversationType,
@@ -188,10 +266,12 @@ async function openDirectConversation(userId, targetUserId) {
             }, transaction);
             await chatModel.addMember(conversation.id, directUserOneId, transaction);
             await chatModel.addMember(conversation.id, directUserTwoId, transaction);
+
             return { conversation, created: true };
         });
     } catch (error) {
         if (!chatModel.isUniqueViolation(error) || !resolvedConversationType) throw error;
+
         const [directUserOneId, directUserTwoId] = canonicalPair(userId, targetUserId);
         const existing = await chatModel.findDirectConversation(
             resolvedConversationType,
@@ -199,6 +279,7 @@ async function openDirectConversation(userId, targetUserId) {
             directUserTwoId
         );
         if (existing) return { conversation: existing, created: false };
+
         throw error;
     }
 }
@@ -207,6 +288,7 @@ async function listConversations(userId, { page = 1, limit = 30 } = {}) {
     const user = await loadUser(userId);
     const rows = await chatModel.listConversations(user, { page, limit });
     const hasMore = rows.length > limit;
+
     return {
         items: rows.slice(0, limit),
         page,
@@ -271,6 +353,7 @@ async function listMessages(userId, conversationId, { beforeId = null, limit = 3
         const hasMore = rows.length > limit;
         const messages = rows.slice(0, limit).reverse()
             .map((message) => projectMessageForRole(message, user.role));
+
         return {
             messages,
             nextBeforeId: messages.length ? messages[0].id : null,
@@ -297,138 +380,155 @@ async function markRead(userId, conversationId) {
     });
 }
 
-const DIRECT_CONVERSATION_TYPES = new Set(["EMPLOYEE_MANAGER", "ADMIN_MANAGER"]);
-const STAFF_NOTIFICATION_ROLES = new Set(["Employee", "Manager", "Admin"]);
-
-function normalizeRecipientIds(ids, senderId) {
-    const normalizedSender = typeof senderId === "string" ? senderId.trim().toLowerCase() : "";
-    const seen = new Set();
-    const recipients = [];
-    for (const id of Array.isArray(ids) ? ids : []) {
-        if (typeof id !== "string") continue;
-        const normalized = id.trim();
-        const key = normalized.toLowerCase();
-        if (!normalized || key === normalizedSender || seen.has(key)) continue;
-        seen.add(key);
-        recipients.push(normalized);
-    }
-    return recipients;
-}
-
-async function getNotificationRecipientsForMessage(user, conversation) {
-    if (!user || !conversation) return [];
-
-    if (conversation.conversationType === "CUSTOMER_BRANCH") {
-        if (user.role === "Customer") {
-            const branchId = conversation.branchId;
-            if (branchId === null || branchId === undefined) return [];
-            return normalizeRecipientIds(await userModel.findEmployeeIdsByBranch(branchId), user.id);
-        }
-        if (STAFF_NOTIFICATION_ROLES.has(user.role)) {
-            return normalizeRecipientIds([conversation.customerId], user.id);
-        }
-        return [];
-    }
-
-    if (DIRECT_CONVERSATION_TYPES.has(conversation.conversationType)) {
-        return normalizeRecipientIds(
-            [conversation.directUserOneId, conversation.directUserTwoId],
-            user.id
-        );
-    }
-
-    return [];
-}
-
-function shouldHideSenderName(user, conversation) {
-    return Boolean(conversation && user)
-        && conversation.conversationType === "CUSTOMER_BRANCH"
-        && user.role !== "Customer";
-}
-
-async function resolveNotificationRecipientsSafe(user, conversation) {
-    try {
-        return await getNotificationRecipientsForMessage(user, conversation);
-    } catch (error) {
-        console.error("Failed to resolve chat notification recipients:", error);
-        return [];
+function assertBranchAcceptsMessages(conversation, user) {
+    if (conversation.conversationType === "CUSTOMER_BRANCH"
+        && user.role === "Customer"
+        && (Number(conversation.branchIsActive) !== 1
+            || Number(conversation.branchIsDeleted) !== 0)) {
+        throw new AppError("Không thể gửi tin nhắn đến chi nhánh không hoạt động.", 409, undefined, {
+            code: "CHAT_BRANCH_INACTIVE"
+        });
     }
 }
 
-async function sendMessage(userId, conversationId, { content, clientMessageId }) {
-    const contentValidation = validateChatMessageContent(content);
+async function prepareMessageSend(transaction, {
+    userId,
+    conversationId,
+    normalizedContent,
+    clientMessageId,
+    hasImage,
+    senderRef
+}) {
+    const user = await loadUser(userId, transaction, "update");
+    senderRef.user = user;
+
+    const conversation = await chatModel.findAccessibleConversation(
+        user,
+        conversationId,
+        transaction,
+        "update"
+    );
+    if (!conversation) {
+        throw new AppError("Không tìm thấy hội thoại.", 404);
+    }
+
+    const existing = await chatModel.findMessageByClientId(
+        conversationId,
+        userId,
+        clientMessageId,
+        transaction
+    );
+    if (existing) {
+        assertSameMessage(existing, normalizedContent, hasImage);
+        return {
+            earlyResult: {
+                message: addSenderDetails(existing, user),
+                created: false
+            }
+        };
+    }
+
+    assertBranchAcceptsMessages(conversation, user);
+    return { earlyResult: null, user, conversation };
+}
+
+async function sendInTransaction(transaction, context) {
+    const prepared = await prepareMessageSend(transaction, context);
+    if (prepared.earlyResult) {
+        return prepared.earlyResult;
+    }
+
+    const message = await chatModel.createMessage({
+        conversationId: context.conversationId,
+        senderId: context.userId,
+        content: context.normalizedContent,
+        imageUrl: context.imageUrl,
+        clientMessageId: context.clientMessageId
+    }, transaction);
+    await chatModel.touchConversation(context.conversationId, transaction);
+
+    context.notificationRef.target = {
+        user: prepared.user,
+        conversation: prepared.conversation
+    };
+
+    return {
+        message: addSenderDetails(message, prepared.user),
+        created: true
+    };
+}
+
+async function sendMessage(userId, conversationId, {
+    content = "",
+    clientMessageId,
+    imageBuffer = null
+}) {
+    const hasImage = Boolean(imageBuffer);
+    const contentValidation = validateChatMessageContent(content, { allowEmpty: hasImage });
     if (contentValidation.error) {
         throw new AppError("Nội dung tin nhắn phải từ 1 đến 2000 ký tự.", 400);
     }
+
     const { normalizedContent } = contentValidation;
+    const senderRef = {};
+    const notificationRef = {};
+    const transactionContext = {
+        userId,
+        conversationId,
+        normalizedContent,
+        clientMessageId,
+        hasImage,
+        senderRef,
+        notificationRef
+    };
 
-    let sender;
-    let notificationTarget = null;
     let result;
+
     try {
-        result = await withTransaction(async (transaction) => {
-            const user = await loadUser(userId, transaction, "update");
-            sender = user;
-            const conversation = await chatModel.findAccessibleConversation(
-                user,
-                conversationId,
-                transaction,
-                "update"
+        if (!imageBuffer) {
+            result = await withTransaction(async (transaction) =>
+                sendInTransaction(transaction, { ...transactionContext, imageUrl: null }));
+        } else {
+            // Xác thực trước để retry hoặc request không có quyền không upload ảnh lên Cloudinary.
+            const preflight = await withTransaction(async (transaction) => (
+                (await prepareMessageSend(transaction, transactionContext)).earlyResult
+            ));
+            if (preflight) return preflight;
+
+            result = await cloudinaryService.persistUploadedImage(
+                imageBuffer,
+                `website/chat/${conversationId}`,
+                async (imageUrl) => withTransaction(async (transaction) =>
+                    // Kiểm tra lại quyền và idempotency trong transaction ghi để xử lý cạnh tranh.
+                    sendInTransaction(transaction, { ...transactionContext, imageUrl }))
             );
-            if (!conversation) {
-                throw new AppError("Không tìm thấy hội thoại.", 404);
-            }
-
-            const existing = await chatModel.findMessageByClientId(
-                conversationId,
-                userId,
-                clientMessageId,
-                transaction
-            );
-            if (existing) {
-                assertSameMessage(existing, normalizedContent);
-                return { message: addSenderDetails(existing, user), created: false };
-            }
-
-            if (conversation.conversationType === "CUSTOMER_BRANCH"
-                && user.role === "Customer"
-                && (Number(conversation.branchIsActive) !== 1
-                    || Number(conversation.branchIsDeleted) !== 0)) {
-                throw new AppError("Không thể gửi tin nhắn đến chi nhánh không hoạt động.", 409, undefined, {
-                    code: "CHAT_BRANCH_INACTIVE"
-                });
-            }
-
-            const message = await chatModel.createMessage({
-                conversationId,
-                senderId: userId,
-                content: normalizedContent,
-                clientMessageId
-            }, transaction);
-            await chatModel.touchConversation(conversationId, transaction);
-            notificationTarget = { user, conversation };
-            return { message: addSenderDetails(message, user), created: true };
-        });
+        }
     } catch (error) {
         if (!chatModel.isUniqueViolation(error)) throw error;
+
         const existing = await chatModel.findMessageByClientId(
             conversationId,
             userId,
             clientMessageId
         );
         if (!existing) throw error;
-        assertSameMessage(existing, normalizedContent);
-        const currentSender = sender || await loadUser(userId);
-        return { message: addSenderDetails(existing, currentSender), created: false };
+
+        assertSameMessage(existing, normalizedContent, hasImage);
+        const currentSender = senderRef.user || await loadUser(userId);
+        return {
+            message: addSenderDetails(existing, currentSender),
+            created: false
+        };
     }
 
-    if (result.created && notificationTarget) {
-        const { user, conversation } = notificationTarget;
+    if (result.created && notificationRef.target) {
+        const { user, conversation } = notificationRef.target;
         result.notificationRecipients = await resolveNotificationRecipientsSafe(user, conversation);
         result.notificationSenderName = shouldHideSenderName(user, conversation)
             ? null
             : (result.message && result.message.senderName) || null;
     }
+
     return result;
 }
 
