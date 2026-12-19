@@ -34,7 +34,6 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
     publication_year: mode === 'edit' && book && book.publication_year ? String(book.publication_year) : '',
     edition: mode === 'edit' && book ? (book.edition || '') : '',
     price: mode === 'edit' && book && book.price !== undefined ? String(book.price) : '',
-    purchase_price: mode === 'edit' && book && (book.purchase_price !== undefined || book.purchasePrice !== undefined) ? String(book.purchase_price ?? book.purchasePrice) : '',
     discount: mode === 'edit' && book && book.discount !== undefined ? String(book.discount) : '0',
     quantity: mode === 'edit' && book && (book.quantity !== undefined || book.stock !== undefined || book.stockQuantity !== undefined) ? String(book.quantity ?? book.stockQuantity ?? book.stock) : '0',
     publication_date: mode === 'edit' && book && (book.publication_date || book.publicationDate) ? String(book.publication_date || book.publicationDate).slice(0, 10) : '',
@@ -152,16 +151,6 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       setError('Tỉ lệ giảm giá phải từ 0% đến 100%.')
       return
     }
-    const quantityNum = Number(formData.quantity || 0)
-    if (quantityNum < 0) {
-      setError('Số lượng tồn kho không được nhỏ hơn 0.')
-      return
-    }
-    const purchaseNum = Number(formData.purchase_price || 0)
-    if (purchaseNum < 0) {
-      setError('Giá nhập kho không được nhỏ hơn 0.')
-      return
-    }
 
     setSubmitting(true)
     try {
@@ -173,9 +162,7 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
         publication_year: publicationYear,
         edition: formData.edition.trim() || null,
         price: priceNum,
-        purchase_price: purchaseNum,
         discount: discountNum,
-        ...(mode !== 'edit' ? { quantity: quantityNum } : {}),
         publication_date: formData.publication_date || null,
         image: formData.image.trim() || null,
         description: formData.description.trim() || null,
@@ -258,17 +245,6 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
               />
             </div>
             <div className="admin-form-group">
-              <label>Giá nhập (VNĐ)</label>
-              <input
-                type="number"
-                name="purchase_price"
-                value={formData.purchase_price}
-                onChange={handleChange}
-                placeholder="VD: 50000"
-                min="0"
-              />
-            </div>
-            <div className="admin-form-group">
               <label>Giảm giá (%)</label>
               <input
                 type="number"
@@ -280,32 +256,18 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
                 max="100"
               />
             </div>
-            <div className="admin-form-group">
-              {mode === 'edit' ? (
-                <>
-                  <label>Tổng tồn kho (đang hoạt động)</label>
-                  <input
-                    type="number"
-                    name="quantity"
-                    value={formData.quantity}
-                    readOnly
-                    title="Điều chỉnh tồn kho theo chi nhánh ở mục Chi nhánh → Kho hàng"
-                  />
-                </>
-              ) : (
-                <>
-                  <label>Tồn kho tại chi nhánh mặc định</label>
-                  <input
-                    type="number"
-                    name="quantity"
-                    value={formData.quantity}
-                    onChange={handleChange}
-                    placeholder="VD: 100"
-                    min="0"
-                  />
-                </>
-              )}
-            </div>
+            {mode === 'edit' && (
+              <div className="admin-form-group">
+                <label>Tổng tồn kho (đang hoạt động)</label>
+                <input
+                  type="number"
+                  name="quantity"
+                  value={formData.quantity}
+                  readOnly
+                  title="Điều chỉnh tồn kho theo chi nhánh ở mục Chi nhánh → Kho hàng"
+                />
+              </div>
+            )}
           </div>
           <div className="admin-form-row">
             <div className="admin-form-group flex-2">

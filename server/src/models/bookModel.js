@@ -3,9 +3,9 @@ const branchInventoryModel = require("./branchInventoryModel");
 const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
-const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount, purchase_price";
+const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount";
 const publicBookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount";
-const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.isbn, INSERTED.publisher, INSERTED.publication_year, INSERTED.edition, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount, INSERTED.purchase_price";
+const insertedBookColumns = "INSERTED.id, INSERTED.title, INSERTED.author, INSERTED.isbn, INSERTED.publisher, INSERTED.publication_year, INSERTED.edition, INSERTED.price, INSERTED.description, INSERTED.image, INSERTED.publication_date, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.quantity, INSERTED.discount";
 const effectivePriceSql = `CASE
     WHEN sale.discount_percent IS NOT NULL THEN ROUND(b.price * (100.0 - sale.discount_percent) / 100.0, 0)
     ELSE ROUND(b.price * (100.0 - b.discount) / 100.0, 0)
@@ -75,7 +75,6 @@ async function create({
     publication_date = null,
     quantity = 0,
     discount = 0,
-    purchase_price = 0,
     categoryIds = [],
     defaultBranchId = null,
 }) {
@@ -101,11 +100,10 @@ async function create({
             .input("publication_date", sql.DateTime, publication_date)
             .input("quantity", sql.Int, quantity)
             .input("discount", sql.Int, discount)
-            .input("purchase_price", sql.Int, purchase_price)
             .query(`INSERT INTO dbo.books 
-                    (title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount, purchase_price) 
+                    (title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, quantity, discount) 
                     OUTPUT ${insertedBookColumns} 
-                    VALUES (@title, @author, @isbn, @publisher, @publication_year, @edition, @price, @description, @image, @publication_date, @quantity, @discount, @purchase_price)`);
+                    VALUES (@title, @author, @isbn, @publisher, @publication_year, @edition, @price, @description, @image, @publication_date, @quantity, @discount)`);
 
         const createdBook = result.recordset[0];
 
@@ -387,10 +385,6 @@ async function update(id, fields = {}, categoryIds = null) {
         if (fields.discount !== undefined) {
             bookReq.input("discount", sql.Int, fields.discount);
             setClauses.push("discount = @discount");
-        }
-        if (fields.purchase_price !== undefined) {
-            bookReq.input("purchase_price", sql.Int, fields.purchase_price);
-            setClauses.push("purchase_price = @purchase_price");
         }
 
         let updatedBook = null;
