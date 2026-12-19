@@ -1,6 +1,5 @@
 const { sql, connectDB } = require("../config/connectDB");
 const branchInventoryModel = require("./branchInventoryModel");
-const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
 const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount";
@@ -465,36 +464,6 @@ async function restore(id, transaction = null) {
     return result.recordset[0] || null;
 }
 
-async function setCategories(bookId, categoryIds = []) {
-    const pool = await connectDB();
-    const transaction = new sql.Transaction(pool);
-    let isTransactionActive = false;
-
-    try {
-        await transaction.begin();
-        isTransactionActive = true;
-
-        const checkReq = new sql.Request(transaction);
-        checkReq.input("id", sql.Int, bookId);
-        const checkResult = await checkReq.query("SELECT TOP 1 id FROM dbo.books WHERE id = @id AND isDelete = 0");
-        if (!checkResult.recordset[0]) {
-            await transaction.rollback();
-            isTransactionActive = false;
-            return false;
-        }
-
-        await syncBookCategories(transaction, bookId, categoryIds);
-        await transaction.commit();
-        isTransactionActive = false;
-        return true;
-    } catch (error) {
-        if (isTransactionActive) {
-            await transaction.rollback().catch(() => null);
-        }
-        throw error;
-    }
-}
-
 async function findRelatedBooks(bookId, categoryIds = [], limit = 4) {
     if (!Array.isArray(categoryIds) || categoryIds.length === 0) return [];
     const validIds = categoryIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0);
@@ -532,32 +501,6 @@ async function findByIsbn(isbn, { includeDeleted = false } = {}) {
     return result.recordset[0] || null;
 }
 
-async function deductStock(bookId, quantity, transaction = null) {
-    const pool = await connectDB();
-    const executor = transaction || pool;
-    const req = new sql.Request(executor);
-    const result = await req
-        .input("id", sql.Int, Number(bookId))
-        .input("quantity", sql.Int, Number(quantity))
-        .query(`UPDATE dbo.books 
-                SET quantity = quantity - @quantity, updatedAt = GETDATE() 
-                OUTPUT ${insertedBookColumns} 
-                WHERE id = @id AND isDelete = 0 AND quantity >= @quantity`);
-
-    const updated = result.recordset[0];
-    if (!updated) {
-        const checkReq = new sql.Request(executor);
-        checkReq.input("id", sql.Int, Number(bookId));
-        const checkResult = await checkReq.query("SELECT id, title, quantity, isDelete FROM dbo.books WHERE id = @id");
-        const book = checkResult.recordset[0];
-        if (!book || book.isDelete === 1) {
-            throw new AppError("Sách không tồn tại hoặc đã ngừng kinh doanh.", 404);
-        }
-        throw new AppError(`Ấn phẩm "${book.title}" không đủ số lượng tồn kho (chỉ còn ${book.quantity} cuốn).`, 409);
-    }
-    return updated;
-}
-
 async function restoreStock(bookId, quantity, transaction = null) {
     const pool = await connectDB();
     const executor = transaction || pool;
@@ -582,8 +525,6 @@ module.exports = {
     update,
     softDelete,
     restore,
-    setCategories,
     findRelatedBooks,
-    deductStock,
     restoreStock,
 };

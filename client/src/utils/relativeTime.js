@@ -31,5 +31,3 @@ export function formatRelativeTime(dateInput, now = Date.now()) {
   if (elapsed < 30 * DAY_MS) return `${Math.floor(elapsed / DAY_MS)} ngày trước`
   return formatDateSlash(date)
 }
-
-export default formatRelativeTime

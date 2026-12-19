@@ -98,13 +98,7 @@ async function updateBranchBookStock(branchId, bookId, quantity, auditRequest = 
     return result;
 }
 
-async function getBookBranchStocks(bookId) {
-    const normalizedBookId = parsePositiveInt(bookId, "ID sách");
-    return branchInventoryModel.getStockSummaryByBook(normalizedBookId);
-}
-
 module.exports = {
     getBranchInventory,
-    updateBranchBookStock,
-    getBookBranchStocks
+    updateBranchBookStock
 };

@@ -50,20 +50,6 @@ async function findPasswordById(id) {
     return result.recordset[0] || null;
 }
 
-async function create({ id, username, fullName, email, phone, address, passwordHash }) {
-    const pool = await connectDB();
-    const result = await pool.request()
-        .input("id", sql.Char(36), id)
-        .input("username", sql.NVarChar(255), username)
-        .input("fullName", sql.NVarChar(255), fullName)
-        .input("email", sql.NVarChar(255), email)
-        .input("phone", sql.NVarChar(255), phone)
-        .input("address", sql.NVarChar(255), address)
-        .input("password", sql.VarChar(255), passwordHash)
-        .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password]) OUTPUT ${insertedPublicColumns} VALUES (@id, @username, @fullName, @email, @phone, @address, @password)`);
-    return result.recordset[0];
-}
-
 async function createPendingUserWithEmailOtp({
     id,
     username,
@@ -989,20 +975,12 @@ async function restore(id, transaction = null) {
     }
 }
 
-async function changeStatus(id, { isDelete, blockReason = null } = {}) {
-    if (Number(isDelete) === 1) {
-        return block(id, blockReason);
-    }
-    return restore(id);
-}
-
 module.exports = {
     findByEmail,
     findByCccd,
     findByUsername,
     findById,
     findPasswordById,
-    create,
     createPendingUserWithEmailOtp,
     findEmailVerificationOtp,
     clearExpiredEmailOtpLock,
@@ -1033,6 +1011,5 @@ module.exports = {
     updateStaffAssignment,
     findActiveManagerByBranchForUpdate,
     block,
-    restore,
-    changeStatus
+    restore
 };

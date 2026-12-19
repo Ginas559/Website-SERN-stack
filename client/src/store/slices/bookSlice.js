@@ -103,21 +103,6 @@ const bookSlice = createSlice({
   name: 'books',
   initialState,
   reducers: {
-    setSelectedBook: (state, action) => {
-      state.selectedBook = action.payload
-      if (action.payload === null) {
-        state.bookDetailLoading = false
-        state.bookDetailError = null
-        state.bookDetailRequestId = null
-        state.selectedBookAttemptedId = null
-        state.selectedBookNeedsReload = false
-      }
-    },
-    clearBookError: (state) => {
-      state.clientBooksError = null
-      state.bookDetailError = null
-      state.adminBooksError = null
-    },
     invalidateBooks: (state) => {
       state.booksNeedsReload = true
       state.adminBooksNeedsReload = true
@@ -247,5 +232,5 @@ const bookSlice = createSlice({
   },
 })
 
-export const { setSelectedBook, clearBookError, invalidateBooks } = bookSlice.actions
+export const { invalidateBooks } = bookSlice.actions
 export default bookSlice.reducer

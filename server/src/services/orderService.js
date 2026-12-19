@@ -17,11 +17,9 @@ const notificationService = require("./notificationService");
 const AppError = require("../utils/AppError");
 const {
     SUPPORTED_PAYMENT_METHODS,
-    calculateDiscountedUnitPrice,
     calculateEffectiveUnitPrice,
     calculateEffectiveDiscount,
     isFlashSaleActive,
-    calculateShippingFee,
     calculateSelectedItemsTotals,
     calculateOrderAmounts,
     getPromotionScope
@@ -1378,12 +1376,7 @@ module.exports = {
     createPaymentUrlForOrder: paymentService.createPaymentUrlForOrder,
     processPaymentReturn: paymentService.processPaymentReturn,
     processPaymentIPN: paymentService.processPaymentIPN,
-    generatePaymentUrl: paymentService.generatePaymentUrl,
-    verifyPaymentSignature: paymentService.verifyPaymentSignature,
     getShippingRule,
-    calculateItemPrice: calculateDiscountedUnitPrice,
-    calculateShippingFee,
-    calculateDiscountValue: discountService.calculateDiscountValue,
     validatePhoneNumber,
     validateReceiverName,
     validateAddress

@@ -103,27 +103,6 @@ async function create(orderData, transaction = null) {
     }
 }
 
-async function createWithItems(orderData, items = [], externalTransaction = null) {
-    const pool = await connectDB();
-    const isInternal = !externalTransaction;
-    const tx = externalTransaction || new sql.Transaction(pool);
-
-    if (isInternal) await tx.begin();
-
-    try {
-        const createdOrder = await create(orderData, tx);
-        const createdItems = await orderItemModel.createMany(createdOrder.id, items, tx);
-
-        if (isInternal) await tx.commit();
-        return { ...createdOrder, items: createdItems };
-    } catch (error) {
-        if (isInternal) {
-            try { await tx.rollback(); } catch { void error; }
-        }
-        throw error;
-    }
-}
-
 async function findById(id, { includeItems = true, employeeId = null } = {}) {
     const pool = await connectDB();
     const request = pool.request().input("id", sql.Char(36), id);
@@ -532,7 +511,6 @@ async function findAllForAdmin({
 
 module.exports = {
     create,
-    createWithItems,
     findById,
     findNonterminalByBranchId,
     findByUserId,
