@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ManagerStaffPage from '../components/ManagerStaffPage'
 import userService from '../services/userService'
+import chatService from '../services/chatService'
 
 vi.mock('../services/userService', () => ({
   default: { getManagerStaff: vi.fn() },
+}))
+
+vi.mock('../services/chatService', () => ({
+  default: { openDirectConversation: vi.fn() },
 }))
 
 afterEach(() => {
@@ -222,5 +227,99 @@ describe('ManagerStaffPage', () => {
     userService.getManagerStaff.mockResolvedValue(withoutBranch)
     render(<ManagerStaffPage />)
     expect(await screen.findByText(/thuộc phạm vi chi nhánh của bạn\./)).toBeInTheDocument()
+  })
+
+  it('filters the current page by role pills without issuing new requests', async () => {
+    const user = userEvent.setup()
+    render(<ManagerStaffPage />)
+    await screen.findByText('Employee One')
+    expect(userService.getManagerStaff).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Employee' }))
+    expect(screen.getByText('Employee One')).toBeInTheDocument()
+    expect(screen.queryByText('Shipper One')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Shipper' }))
+    expect(screen.getByText('Shipper One')).toBeInTheDocument()
+    expect(screen.queryByText('Employee One')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tất cả' }))
+    expect(screen.getByText('Employee One')).toBeInTheDocument()
+    expect(screen.getByText('Shipper One')).toBeInTheDocument()
+    expect(userService.getManagerStaff).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows full staff information in the detail dialog and closes it with Escape', async () => {
+    const user = userEvent.setup()
+    render(<ManagerStaffPage />)
+    await screen.findByText('Employee One')
+
+    const detailButtons = screen.getAllByRole('button', { name: 'Xem chi tiết' })
+    await user.click(detailButtons[0])
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết nhân viên' })
+    expect(within(dialog).getByText('staff_employee')).toBeInTheDocument()
+    expect(within(dialog).getByText('employee@example.com')).toBeInTheDocument()
+    expect(within(dialog).getByText('Employee')).toBeInTheDocument()
+    expect(within(dialog).getByText('Chi nhánh Củ Chi (CN02)')).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('offers messaging only for verified employees and opens the direct conversation', async () => {
+    const navigateTo = vi.fn()
+    const user = userEvent.setup()
+    userService.getManagerStaff.mockResolvedValueOnce({
+      ...staffResponse,
+      total: 3,
+      users: [
+        ...staffResponse.users,
+        {
+          id: 'employee-2',
+          username: 'staff_pending',
+          full_name: 'Pending Employee',
+          email: 'pending@example.com',
+          phone_number: '0900000002',
+          role: 'Employee',
+          isVerified: false,
+        },
+      ],
+    })
+    chatService.openDirectConversation.mockResolvedValue({ conversationId: 'conv-1' })
+
+    render(<ManagerStaffPage navigateTo={navigateTo} />)
+    await screen.findByText('Employee One')
+
+    const chatButtons = screen.getAllByRole('button', { name: 'Nhắn tin' })
+    expect(chatButtons).toHaveLength(1)
+    expect(screen.queryByText('Pending Employee')).toBeInTheDocument()
+
+    await user.click(chatButtons[0])
+    await waitFor(() => expect(chatService.openDirectConversation).toHaveBeenCalledWith('employee-1'))
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith({ tab: 'chat' }))
+  })
+
+  it('does not render messaging or admin chat actions without a navigate handler', async () => {
+    render(<ManagerStaffPage />)
+    await screen.findByText('Employee One')
+
+    expect(screen.queryByRole('button', { name: 'Nhắn tin' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chat với Admin' })).not.toBeInTheDocument()
+  })
+
+  it('routes the admin chat button and reloads the list from the header actions', async () => {
+    const navigateTo = vi.fn()
+    const user = userEvent.setup()
+    render(<ManagerStaffPage navigateTo={navigateTo} />)
+    await screen.findByText('Employee One')
+    expect(userService.getManagerStaff).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Chat với Admin' }))
+    expect(navigateTo).toHaveBeenCalledWith({ tab: 'chat' })
+
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await waitFor(() => expect(userService.getManagerStaff).toHaveBeenCalledTimes(2))
+    expect(userService.getManagerStaff).toHaveBeenNthCalledWith(2, { page: 1, limit: 10, search: '' })
   })
 })

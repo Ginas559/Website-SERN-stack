@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import orderService from '../services/orderService'
+import StaffWorkspaceHeader from './common/StaffWorkspaceHeader.jsx'
+import StaffDetailModal from './common/StaffDetailModal.jsx'
+import { MaterialCommunityIcon } from './common/Icons.jsx'
 import './EmployeeOrdersPage.css'
 
 const STATUS_LABELS = {
@@ -9,6 +12,15 @@ const STATUS_LABELS = {
   3: 'Hoàn thành',
   4: 'Đã hủy',
 }
+
+const QUICK_FILTERS = [
+  { value: 'all', label: 'Tất cả' },
+  { value: '0', label: 'Chờ xử lý' },
+  { value: '1', label: 'Đã xác nhận' },
+  { value: '2', label: 'Đang giao' },
+  { value: '3', label: 'Hoàn thành' },
+  { value: '4', label: 'Đã hủy' },
+]
 
 function getData(response) {
   return response?.data || response || {}
@@ -24,11 +36,37 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('vi-VN')
 }
 
-export default function EmployeeOrdersPage() {
+function isPaidVnpayOrder(order) {
+  return String(order?.payment_method || '').toUpperCase() === 'VNPAY' && Number(order?.status) >= 1
+}
+
+function getQuickActions(order) {
+  const status = Number(order.status)
+  const canCancel = !isPaidVnpayOrder(order)
+  if (status === 0) {
+    return [
+      { target: 1, label: 'Xác nhận đơn', primary: true },
+      ...(canCancel ? [{ target: 4, label: 'Hủy đơn', primary: false }] : []),
+    ]
+  }
+  if (status === 1) {
+    return [
+      { target: 2, label: 'Bắt đầu giao hàng', primary: true },
+      ...(canCancel ? [{ target: 4, label: 'Hủy đơn', primary: false }] : []),
+    ]
+  }
+  if (status === 2) {
+    return [{ target: 3, label: 'Hoàn thành đơn', primary: true }]
+  }
+  return []
+}
+
+export default function EmployeeOrdersPage({ navigateTo = null }) {
   const [orders, setOrders] = useState([])
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [statusFilter, setStatusFilter] = useState('all')
+  const [quickQuery, setQuickQuery] = useState('')
   const [loadedRequestKey, setLoadedRequestKey] = useState('')
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
@@ -41,7 +79,9 @@ export default function EmployeeOrdersPage() {
   const [message, setMessage] = useState('')
 
   const requestKey = `${page}:${statusFilter}:${refreshKey}`
-  const loading = loadedRequestKey !== requestKey
+  const hasLoadedOnce = loadedRequestKey !== ''
+  const loading = !hasLoadedOnce || loadedRequestKey !== requestKey
+  const refreshing = loading && hasLoadedOnce
 
   useEffect(() => {
     let current = true
@@ -80,11 +120,10 @@ export default function EmployeeOrdersPage() {
     }
   }, [])
 
-  const handleStatusUpdate = async (event) => {
-    event.preventDefault()
+  const submitStatusUpdate = async (targetStatus) => {
     if (!selectedOrder) return
-    const isPaidVnpay = String(selectedOrder.payment_method || '').toUpperCase() === 'VNPAY' && Number(selectedOrder.status) >= 1
-    if (isPaidVnpay && Number(nextStatus) === 4) {
+    const status = Number(targetStatus)
+    if (isPaidVnpayOrder(selectedOrder) && status === 4) {
       setMessage('Nhân viên không được hủy đơn VNPAY đã thanh toán.')
       return
     }
@@ -92,13 +131,13 @@ export default function EmployeeOrdersPage() {
     setMessage('')
     try {
       const response = await orderService.updateEmployeeOrderStatus(selectedOrder.id, {
-        status: Number(nextStatus),
+        status,
         currentStatus: Number(selectedOrder.status),
         ...(note.trim() ? { note: note.trim() } : {}),
       })
       const updated = getData(response)
       setSelectedOrder((current) => ({ ...current, ...updated }))
-      setNextStatus(String(updated.status ?? nextStatus))
+      setNextStatus(String(updated.status ?? status))
       setNote('')
       setMessage(response?.message || 'Đã cập nhật trạng thái đơn hàng.')
       setRefreshKey((value) => value + 1)
@@ -110,56 +149,126 @@ export default function EmployeeOrdersPage() {
     }
   }
 
+  const handleStatusUpdate = (event) => {
+    event.preventDefault()
+    submitStatusUpdate(nextStatus)
+  }
+
+  const closeDetail = () => {
+    setSelectedOrderId('')
+    setSelectedOrder(null)
+    setMessage('')
+  }
+
+  const pageStats = useMemo(() => {
+    const countByStatus = (status) => orders.filter((order) => Number(order.status) === status).length
+    return [
+      { label: 'Tổng trên trang', value: orders.length, tone: 'neutral' },
+      { label: 'Chờ xử lý', value: countByStatus(0), tone: 'warning' },
+      { label: 'Đang giao', value: countByStatus(2), tone: 'info' },
+      { label: 'Hoàn thành', value: countByStatus(3), tone: 'success' },
+    ]
+  }, [orders])
+
+  const visibleOrders = useMemo(() => {
+    const query = quickQuery.trim().toLowerCase()
+    if (!query) return orders
+    return orders.filter((order) => {
+      const recipient = order.recipientName || order.receiverName || order.shippingInfo?.receiverName || ''
+      return String(order.id).toLowerCase().includes(query) || recipient.toLowerCase().includes(query)
+    })
+  }, [orders, quickQuery])
+
+  const quickActions = selectedOrder ? getQuickActions(selectedOrder) : []
+
   return (
     <section className="employee-orders-page">
-      <header className="employee-orders-header">
-        <div>
-          <p className="employee-orders-eyebrow">Vận hành chi nhánh</p>
-          <h1>Đơn hàng chi nhánh</h1>
-          <p>Danh sách chỉ bao gồm đơn được gán cho chi nhánh hiện tại của bạn.</p>
+      <StaffWorkspaceHeader
+        eyebrow="Vận hành chi nhánh"
+        title="Đơn hàng chi nhánh"
+        titleId="employee-orders-title"
+        description="Danh sách chỉ bao gồm đơn được gán cho chi nhánh hiện tại của bạn."
+        stats={pageStats}
+        actions={(
+          <>
+            <button type="button" className="employee-orders-action" onClick={() => setRefreshKey((value) => value + 1)}>
+              <MaterialCommunityIcon name="refresh" size={15} />
+              Làm mới
+            </button>
+            {typeof navigateTo === 'function' && (
+              <button type="button" className="employee-orders-action" onClick={() => navigateTo({ tab: 'chat' })}>
+                <MaterialCommunityIcon name="message" size={15} />
+                Chat tư vấn
+              </button>
+            )}
+          </>
+        )}
+      />
+
+      <div className="employee-orders-toolbar">
+        <div className="employee-orders-pills" role="group" aria-label="Lọc theo trạng thái">
+          {QUICK_FILTERS.map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              className={`employee-orders-pill ${statusFilter === filter.value ? 'active' : ''}`}
+              onClick={() => { setPage(1); setStatusFilter(filter.value) }}
+            >
+              {filter.label}
+            </button>
+          ))}
         </div>
-        <label className="employee-orders-filter">
-          Trạng thái
-          <select value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}>
-            <option value="all">Tất cả</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-      </header>
+        <div className="employee-orders-toolbar__inputs">
+          <input
+            type="search"
+            className="employee-orders-quick-search"
+            value={quickQuery}
+            onChange={(event) => setQuickQuery(event.target.value)}
+            placeholder="Lọc nhanh mã đơn hoặc tên người nhận trên trang"
+            maxLength="255"
+            aria-label="Lọc nhanh đơn hàng trên trang hiện tại"
+          />
+          <label className="employee-orders-filter">
+            Trạng thái
+            <select value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}>
+              <option value="all">Tất cả</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
 
       {error && <div className="employee-orders-alert error" role="alert">{error}</div>}
-      {loading ? <div className="employee-orders-empty">Đang tải đơn hàng...</div> : (
-        <div className="employee-orders-table-wrap">
-          <table className="employee-orders-table">
-            <thead><tr><th>Mã đơn hàng</th><th>Ngày tạo</th><th>Người nhận</th><th>Trạng thái</th><th>Tổng tiền</th><th /></tr></thead>
-            <tbody>
-              {orders.length === 0 ? (
-                <tr><td colSpan="6" className="employee-orders-empty">Chi nhánh hiện chưa có đơn hàng phù hợp.</td></tr>
-              ) : orders.map((order) => (
-                <tr key={order.id}>
-                  <td className="employee-order-id">{order.id}</td>
-                  <td>{formatDate(order.createdAt)}</td>
-                  <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
-                  <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
-                  <td>{formatMoney(order.total)}</td>
-                  <td><button type="button" className="employee-order-open" onClick={() => openOrder(order.id)}>Chi tiết</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {totalPages > 1 && <div className="employee-orders-pagination">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
-            <span>Trang {page} / {totalPages}</span>
-            <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
-          </div>}
-        </div>
-      )}
+      <div className={`employee-orders-table-wrap${refreshing ? ' is-refreshing' : ''}`} aria-busy={loading}>
+        <table className="employee-orders-table">
+          <thead><tr><th>Mã đơn hàng</th><th>Ngày tạo</th><th>Người nhận</th><th>Trạng thái</th><th>Tổng tiền</th><th /></tr></thead>
+          <tbody>
+            {!hasLoadedOnce ? (
+              <tr><td colSpan="6" className="employee-orders-empty">Đang tải đơn hàng...</td></tr>
+            ) : orders.length === 0 ? (
+              <tr><td colSpan="6" className="employee-orders-empty">Chi nhánh hiện chưa có đơn hàng phù hợp.</td></tr>
+            ) : visibleOrders.length === 0 ? (
+              <tr><td colSpan="6" className="employee-orders-empty">Không có đơn khớp bộ lọc nhanh trên trang này.</td></tr>
+            ) : visibleOrders.map((order) => (
+              <tr key={order.id}>
+                <td className="employee-order-id">{order.id}</td>
+                <td>{formatDate(order.createdAt)}</td>
+                <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
+                <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
+                <td>{formatMoney(order.total)}</td>
+                <td><button type="button" className="employee-order-open" onClick={() => openOrder(order.id)}>Chi tiết</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {totalPages > 1 && <div className="employee-orders-pagination">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
+          <span>Trang {page} / {totalPages}</span>
+          <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
+        </div>}
+      </div>
 
-      {selectedOrderId && <section className="employee-order-detail" aria-live="polite">
-        <div className="employee-order-detail-heading">
-          <h2>Chi tiết đơn hàng</h2>
-          <button type="button" onClick={() => { setSelectedOrderId(''); setSelectedOrder(null); setMessage('') }}>Đóng</button>
-        </div>
+      <StaffDetailModal open={Boolean(selectedOrderId)} title="Chi tiết đơn hàng" onClose={closeDetail}>
         {detailLoading ? <p>Đang tải chi tiết...</p> : selectedOrder && <>
           <p><strong>Mã:</strong> {selectedOrder.id}</p>
           <p><strong>Chi nhánh xử lý:</strong> {selectedOrder.branchInfo?.name || selectedOrder.current_branch_name || 'Chi nhánh'}{selectedOrder.branchInfo?.code || selectedOrder.current_branch_code ? ` (${selectedOrder.branchInfo?.code || selectedOrder.current_branch_code})` : ''} · {selectedOrder.branchInfo?.address || selectedOrder.current_branch_address || 'Địa chỉ chi nhánh chưa có trong đơn cũ'}</p>
@@ -171,13 +280,30 @@ export default function EmployeeOrdersPage() {
             <span>{item.book_title || item.title || `Sách #${item.book_id}`} × {item.quantity}</span>
             <span>{formatMoney(item.total)}</span>
           </li>)}</ul>
+          {quickActions.length > 0 && (
+            <div className="employee-order-quick-actions">
+              <p className="employee-order-quick-actions__label">Thao tác nhanh</p>
+              <div className="employee-order-quick-actions__buttons">
+                {quickActions.map((action) => (
+                  <button
+                    key={`${action.target}-${action.label}`}
+                    type="button"
+                    className={`employee-order-quick-action ${action.primary ? 'primary' : 'secondary'}`}
+                    disabled={saving}
+                    onClick={() => submitStatusUpdate(action.target)}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <form className="employee-order-status-form" onSubmit={handleStatusUpdate}>
             <label htmlFor="employee-order-status">Cập nhật trạng thái</label>
             <div className="employee-order-status-controls">
               <select id="employee-order-status" value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>
                 {Object.entries(STATUS_LABELS).map(([value, label]) => {
-                  const isPaidVnpay = String(selectedOrder.payment_method || '').toUpperCase() === 'VNPAY' && Number(selectedOrder.status) >= 1
-                  if (Number(value) === 4 && isPaidVnpay) return null
+                  if (Number(value) === 4 && isPaidVnpayOrder(selectedOrder)) return null
                   return <option key={value} value={value}>{label}</option>
                 })}
               </select>
@@ -187,7 +313,7 @@ export default function EmployeeOrdersPage() {
           </form>
         </>}
         {message && <div className="employee-orders-alert" role="status">{message}</div>}
-      </section>}
+      </StaffDetailModal>
     </section>
   )
 }

@@ -717,9 +717,9 @@ function App() {
       ) : activeTab === 'shipper' && isShipper ? (
         <ShipperAssignments />
       ) : activeTab === 'manager-staff' && isManager ? (
-        <ManagerStaffPage />
+        <ManagerStaffPage navigateTo={navigateTo} />
       ) : activeTab === 'employee-orders' && isEmployee ? (
-        <EmployeeOrdersPage />
+        <EmployeeOrdersPage navigateTo={navigateTo} />
       ) : activeTab === 'chat' && (
         isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
       ) ? (
