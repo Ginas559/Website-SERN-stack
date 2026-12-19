@@ -25,6 +25,7 @@ const branchRoutes = require("./routes/branchRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const communityRoutes = require("./routes/communityRoutes");
 const errorHandler = require("./middleware/errorMiddleware");
 
 const app = express();
@@ -67,6 +68,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/shipper", shipperRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/community", communityRoutes);
 app.use("/api/payment", orderRoutes);
 app.use("/api/shipping", shippingRoutes);
 app.use("/api", reviewRoutes);

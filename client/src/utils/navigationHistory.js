@@ -1,4 +1,4 @@
-const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'employee-orders', 'account', 'chat'])
+const VALID_TABS = new Set(['books', 'cart', 'wishlist', 'orders', 'checkout', 'admin', 'shipper', 'manager-staff', 'employee-orders', 'account', 'chat', 'community'])
 const VALID_ADMIN_TABS = new Set(['overview', 'books', 'categories', 'orders', 'promotions', 'users', 'branches', 'reviews', 'audit-logs'])
 const MAX_INT32 = 2147483647
 

@@ -16,6 +16,7 @@ import ShipperAssignments from './components/ShipperAssignments'
 import ManagerStaffPage from './components/ManagerStaffPage'
 import EmployeeOrdersPage from './components/EmployeeOrdersPage'
 import ChatWorkspace from './components/ChatWorkspace'
+import CommunityPage from './components/CommunityPage'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
@@ -762,6 +763,8 @@ function App() {
         isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
       ) ? (
         <ChatWorkspace currentUser={user} />
+      ) : activeTab === 'community' ? (
+        <CommunityPage user={user} navigateTo={navigateTo} />
       ) : activeTab === 'checkout' ? (
         <CheckoutPage 
           checkoutItems={checkoutData.items}
