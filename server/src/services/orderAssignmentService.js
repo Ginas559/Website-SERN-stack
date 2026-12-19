@@ -3,6 +3,7 @@ const { sql } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const notificationService = require("./notificationService");
 const { ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
 
 function parseGhnInfo(value) {
@@ -367,6 +368,13 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
         }
 
         await transaction.commit();
+
+        await notificationService.notifyOrderStatusChangeSafe({
+            userId: assignment.orderUserId,
+            orderId: assignment.order_id,
+            status: updatedOrder.status ?? 3
+        });
+
         return updated;
     } catch (error) {
         try {

@@ -1,6 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const chatModel = require("../models/chatModel");
+const userModel = require("../models/userModel");
 const { assertChatRole } = require("./chatPolicy");
 const { validateChatMessageContent } = require("../utils/chatMessageContent");
 
@@ -296,6 +297,64 @@ async function markRead(userId, conversationId) {
     });
 }
 
+const DIRECT_CONVERSATION_TYPES = new Set(["EMPLOYEE_MANAGER", "ADMIN_MANAGER"]);
+const STAFF_NOTIFICATION_ROLES = new Set(["Employee", "Manager", "Admin"]);
+
+function normalizeRecipientIds(ids, senderId) {
+    const normalizedSender = typeof senderId === "string" ? senderId.trim().toLowerCase() : "";
+    const seen = new Set();
+    const recipients = [];
+    for (const id of Array.isArray(ids) ? ids : []) {
+        if (typeof id !== "string") continue;
+        const normalized = id.trim();
+        const key = normalized.toLowerCase();
+        if (!normalized || key === normalizedSender || seen.has(key)) continue;
+        seen.add(key);
+        recipients.push(normalized);
+    }
+    return recipients;
+}
+
+async function getNotificationRecipientsForMessage(user, conversation) {
+    if (!user || !conversation) return [];
+
+    if (conversation.conversationType === "CUSTOMER_BRANCH") {
+        if (user.role === "Customer") {
+            const branchId = conversation.branchId;
+            if (branchId === null || branchId === undefined) return [];
+            return normalizeRecipientIds(await userModel.findEmployeeIdsByBranch(branchId), user.id);
+        }
+        if (STAFF_NOTIFICATION_ROLES.has(user.role)) {
+            return normalizeRecipientIds([conversation.customerId], user.id);
+        }
+        return [];
+    }
+
+    if (DIRECT_CONVERSATION_TYPES.has(conversation.conversationType)) {
+        return normalizeRecipientIds(
+            [conversation.directUserOneId, conversation.directUserTwoId],
+            user.id
+        );
+    }
+
+    return [];
+}
+
+function shouldHideSenderName(user, conversation) {
+    return Boolean(conversation && user)
+        && conversation.conversationType === "CUSTOMER_BRANCH"
+        && user.role !== "Customer";
+}
+
+async function resolveNotificationRecipientsSafe(user, conversation) {
+    try {
+        return await getNotificationRecipientsForMessage(user, conversation);
+    } catch (error) {
+        console.error("Failed to resolve chat notification recipients:", error);
+        return [];
+    }
+}
+
 async function sendMessage(userId, conversationId, { content, clientMessageId }) {
     const contentValidation = validateChatMessageContent(content);
     if (contentValidation.error) {
@@ -304,8 +363,10 @@ async function sendMessage(userId, conversationId, { content, clientMessageId })
     const { normalizedContent } = contentValidation;
 
     let sender;
+    let notificationTarget = null;
+    let result;
     try {
-        return await withTransaction(async (transaction) => {
+        result = await withTransaction(async (transaction) => {
             const user = await loadUser(userId, transaction, "update");
             sender = user;
             const conversation = await chatModel.findAccessibleConversation(
@@ -345,6 +406,7 @@ async function sendMessage(userId, conversationId, { content, clientMessageId })
                 clientMessageId
             }, transaction);
             await chatModel.touchConversation(conversationId, transaction);
+            notificationTarget = { user, conversation };
             return { message: addSenderDetails(message, user), created: true };
         });
     } catch (error) {
@@ -359,6 +421,15 @@ async function sendMessage(userId, conversationId, { content, clientMessageId })
         const currentSender = sender || await loadUser(userId);
         return { message: addSenderDetails(existing, currentSender), created: false };
     }
+
+    if (result.created && notificationTarget) {
+        const { user, conversation } = notificationTarget;
+        result.notificationRecipients = await resolveNotificationRecipientsSafe(user, conversation);
+        result.notificationSenderName = shouldHideSenderName(user, conversation)
+            ? null
+            : (result.message && result.message.senderName) || null;
+    }
+    return result;
 }
 
 module.exports = {
@@ -371,5 +442,6 @@ module.exports = {
     projectMessageForRole,
     listMessages,
     markRead,
-    sendMessage
+    sendMessage,
+    getNotificationRecipientsForMessage
 };

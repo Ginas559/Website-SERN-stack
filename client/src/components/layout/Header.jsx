@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { BookIcon, CartIcon, HeartIcon, MessageSquareIcon, PackageIcon, ShieldCheckIcon, UserIcon, MaterialCommunityIcon } from '../common/Icons'
+import {
+  BookIcon,
+  CartIcon,
+  HeartIcon,
+  MessageSquareIcon,
+  PackageIcon,
+  ShieldCheckIcon,
+  UserIcon,
+  MaterialCommunityIcon,
+} from '../common/Icons'
+import NotificationBell from '../NotificationBell'
 import BookStoreMark from '../common/BookStoreMark'
 import './Header.css'
 
@@ -13,7 +23,7 @@ export default function Header({
   isShipper = false,
   isManager = false,
   isEmployee = false,
-  onQuickSearch = null
+  onQuickSearch = null,
 }) {
   const [searchValue, setSearchValue] = useState('')
 
@@ -27,8 +37,10 @@ export default function Header({
   }
 
   const accountDisplayLabel = user?.fullName
-    ? (user.fullName.length > 12 ? 'Tài khoản' : user.fullName)
-    : (user?.username || 'Tài khoản')
+    ? user.fullName.length > 12
+      ? 'Tài khoản'
+      : user.fullName
+    : user?.username || 'Tài khoản'
 
   return (
     <header className="lumina-header-root">
@@ -48,7 +60,9 @@ export default function Header({
           <div className="lumina-topbar-right">
             <span className="topbar-item">
               <MaterialCommunityIcon name="map-marker" className="topbar-icon" size={14} />
-              <span className="topbar-text">1 Võ Văn Ngân, Phường Linh Trung, Thủ Đức, TP. Hồ Chí Minh</span>
+              <span className="topbar-text">
+                1 Võ Văn Ngân, Phường Linh Trung, Thủ Đức, TP. Hồ Chí Minh
+              </span>
             </span>
           </div>
         </div>
@@ -56,7 +70,7 @@ export default function Header({
 
       <div className="lumina-main-header">
         <div className="lumina-header-container">
-          <div 
+          <div
             className="lumina-brand"
             onClick={() => navigateTo({ tab: 'books', bookId: null })}
             role="button"
@@ -81,7 +95,16 @@ export default function Header({
                 onChange={(e) => setSearchValue(e.target.value)}
               />
               <button type="button" className="lumina-search-btn" onClick={handleSearchSubmit}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
@@ -98,7 +121,7 @@ export default function Header({
               title="Cửa hàng sách"
             >
               <BookIcon className="pill-icon" size={16} />
-                <span className="pill-label">Cửa hàng sách</span>
+              <span className="pill-label">Cửa hàng sách</span>
             </button>
 
             <button
@@ -108,7 +131,7 @@ export default function Header({
               title="Giỏ hàng"
             >
               <CartIcon className="pill-icon" size={16} />
-                <span className="pill-label">Giỏ hàng</span>
+              <span className="pill-label">Giỏ hàng</span>
               <span className="pill-badge">{cartBadgeCount}</span>
             </button>
 
@@ -194,6 +217,8 @@ export default function Header({
                 <span className="pill-label">Giao hàng</span>
               </button>
             )}
+
+            <NotificationBell user={user} navigateTo={navigateTo} />
 
             <button
               type="button"

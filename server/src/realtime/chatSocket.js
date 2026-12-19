@@ -6,46 +6,17 @@ const chatApplicationService = require("../services/chatApplicationService");
 const chatService = require("../services/chatService");
 const chatEventPublisher = require("./chatEventPublisher");
 const {
+    userRoomName,
+    createSocketError,
+    disconnectAtAccessTokenExpiry
+} = require("./shared/socketServer");
+const {
     CHAT_EVENTS,
     CHAT_ERROR_CODES,
     parseConversationPayload,
     parseSendMessagePayload,
     conversationRoomName
 } = require("./chatEventContract");
-
-const MAX_TIMEOUT_MS = 2_147_483_647;
-
-function createSocketError(code, message) {
-    const error = new Error(message);
-    error.data = { code };
-    return error;
-}
-
-function disconnectAtAccessTokenExpiry(socket) {
-    const expiresAt = socket.data.user.exp * 1000;
-    let timer;
-
-    const clearExpiryTimer = () => {
-        clearTimeout(timer);
-    };
-
-    const scheduleDisconnect = () => {
-        const remainingMs = expiresAt - Date.now();
-        if (remainingMs <= 0) {
-            socket.disconnect(true);
-            return;
-        }
-
-        timer = setTimeout(scheduleDisconnect, Math.min(remainingMs, MAX_TIMEOUT_MS));
-    };
-
-    socket.once("disconnect", clearExpiryTimer);
-    scheduleDisconnect();
-}
-
-function userRoomName(userId) {
-    return `user:${userId}`;
-}
 
 function acknowledgementError(code, message) {
     return {
