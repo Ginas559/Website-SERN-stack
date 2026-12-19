@@ -72,6 +72,7 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       clearImageSelection()
       setImageError('')
     }
+    setError('')
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
@@ -81,22 +82,25 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
     if (!file) {
       clearImageSelection()
       setImageError('')
+      setError('')
       return
     }
 
     const validationError = validateImageFile(file)
     clearImageSelection()
     setImageError(validationError)
-    setError(validationError)
+    setError(validationError || '')
     if (!validationError) {
       imagePreviewUrl.current = URL.createObjectURL(file)
       setImageFile(file)
       setImagePreview(imagePreviewUrl.current)
+      setError('')
     }
   }
 
   const handleCategoryToggle = (catId) => {
     setCategorySelectionChanged(true)
+    setError('')
     setFormData((prev) => {
       const exists = prev.categoryIds.includes(catId)
       const nextCategoryIds = exists
@@ -141,13 +145,21 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       setError('Năm xuất bản phải là số nguyên từ 1000 đến 2100.')
       return
     }
+    if (!/^\d+$/.test(formData.price.trim())) {
+      setError('Giá bán sách phải là số nguyên lớn hơn 0.')
+      return
+    }
     const priceNum = Number(formData.price)
-    if (!priceNum || priceNum <= 0) {
+    if (!Number.isSafeInteger(priceNum) || priceNum <= 0) {
       setError('Giá bán sách phải lớn hơn 0.')
       return
     }
+    if (!/^\d+$/.test(formData.discount.trim())) {
+      setError('Tỉ lệ giảm giá phải là số nguyên từ 0% đến 100%.')
+      return
+    }
     const discountNum = Number(formData.discount || 0)
-    if (discountNum < 0 || discountNum > 100) {
+    if (!Number.isSafeInteger(discountNum) || discountNum < 0 || discountNum > 100) {
       setError('Tỉ lệ giảm giá phải từ 0% đến 100%.')
       return
     }
@@ -171,7 +183,12 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       await onSave(payload, book?.id, imageFile)
       onClose()
     } catch (err) {
-      setError(err.message || 'Không thể lưu ấn phẩm.')
+      const message =
+        typeof err === 'string'
+          ? err
+          : err?.message
+            || err?.response?.data?.message
+      setError(typeof message === 'string' && message.trim() ? message : 'Không thể lưu ấn phẩm.')
     } finally {
       setSubmitting(false)
     }
@@ -184,8 +201,12 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
           <h3>{mode === 'edit' ? 'Chỉnh sửa ấn phẩm' : 'Thêm ấn phẩm mới'}</h3>
           <button type="button" className="admin-modal-close" onClick={onClose}>×</button>
         </div>
-        <form onSubmit={handleSubmit} className="admin-modal-form">
-          {error && <div className="admin-form-error">{error}</div>}
+        <form onSubmit={handleSubmit} className="admin-modal-form" noValidate>
+          {error && (
+            <div className="admin-modal-error-banner" role="alert" aria-live="polite">
+              {error}
+            </div>
+          )}
           <div className="admin-form-row">
             <div className="admin-form-group flex-2">
               <label>Tiêu đề sách *</label>
@@ -210,7 +231,13 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
               />
             </div>
           </div>
-          {formData.isbn.trim() ? <IsbnBarcode isbn={formData.isbn} showActions /> : null}
+          {formData.isbn.trim() ? (
+            <IsbnBarcode
+              isbn={formData.isbn}
+              showActions
+              exportErrorClassName="admin-modal-error-banner"
+            />
+          ) : null}
           <div className="admin-form-row">
             <div className="admin-form-group flex-1">
               <label>ISBN-13 *</label>

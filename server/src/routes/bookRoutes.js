@@ -92,11 +92,11 @@ router.post(
             .isLength({ max: 100 })
             .withMessage("Phiên bản sách không được vượt quá 100 ký tự."),
         body("price")
-            .isInt({ min: 1 })
+            .isInt({ min: 1, max: 2147483647 })
             .withMessage("Giá bán sách phải lớn hơn 0."),
         body("quantity")
             .optional()
-            .isInt({ min: 0 })
+            .isInt({ min: 0, max: 2147483647 })
             .withMessage("Số lượng tồn kho không được nhỏ hơn 0."),
         body("discount")
             .optional()
@@ -121,7 +121,7 @@ router.post(
             .isArray()
             .withMessage("Danh sách thể loại phải là mảng ID."),
         body("categoryIds.*")
-            .isInt({ min: 1 })
+            .isInt({ min: 1, max: 2147483647 })
             .withMessage("Mỗi ID thể loại phải là số nguyên dương."),
     ],
     validate,
@@ -188,11 +188,11 @@ router.put(
             .withMessage("Phiên bản sách không được vượt quá 100 ký tự."),
         body("price")
             .optional()
-            .isInt({ min: 1 })
+            .isInt({ min: 1, max: 2147483647 })
             .withMessage("Giá bán sách phải lớn hơn 0."),
         body("quantity")
             .optional()
-            .isInt({ min: 0 })
+            .isInt({ min: 0, max: 2147483647 })
             .withMessage("Số lượng tồn kho không được nhỏ hơn 0."),
         body("discount")
             .optional()
@@ -217,7 +217,7 @@ router.put(
             .isArray()
             .withMessage("Danh sách thể loại phải là mảng ID."),
         body("categoryIds.*")
-            .isInt({ min: 1 })
+            .isInt({ min: 1, max: 2147483647 })
             .withMessage("Mỗi ID thể loại phải là số nguyên dương."),
     ],
     validate,

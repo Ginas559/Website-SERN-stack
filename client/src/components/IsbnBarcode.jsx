@@ -88,7 +88,7 @@ function getBarcodeSvgMarkup(svgElement) {
     return new XMLSerializer().serializeToString(svg)
 }
 
-function IsbnBarcode({ isbn, showActions = false }) {
+function IsbnBarcode({ isbn, showActions = false, exportErrorClassName = 'isbn-barcode-export-error' }) {
     const digits = String(isbn || '').replace(/\D/g, '');
     const pattern = getEan13Pattern(digits);
     const svgRef = useRef(null)
@@ -195,7 +195,11 @@ function IsbnBarcode({ isbn, showActions = false }) {
                     <button type="button" onClick={handlePrint}>In</button>
                 </div>
             ) : null}
-            {showActions && exportError ? <p className="isbn-barcode-export-error" role="alert">{exportError}</p> : null}
+            {showActions && exportError ? (
+                <div className={exportErrorClassName} role="alert" aria-live="polite">
+                    {exportError}
+                </div>
+            ) : null}
         </div>
     );
 }

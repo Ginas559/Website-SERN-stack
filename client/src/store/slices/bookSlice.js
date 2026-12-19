@@ -1,6 +1,20 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import bookService from '../../services/bookService'
 
+function normalizeBookThunkError(error) {
+  const message =
+    typeof error === 'string'
+      ? error
+      : error?.response?.data?.message
+        || error?.message
+  return {
+    message: typeof message === 'string' && message.trim()
+      ? message
+      : 'Không thể lưu ấn phẩm.',
+    status: error?.status || error?.response?.status,
+  }
+}
+
 export const fetchBooks = createAsyncThunk(
   'books/fetchBooks',
   async (params, { rejectWithValue }) => {
@@ -43,7 +57,7 @@ export const createBook = createAsyncThunk(
         : { data: payload }
       return await bookService.create(request.data, request.imageFile)
     } catch (error) {
-      return rejectWithValue(error.message)
+      return rejectWithValue(normalizeBookThunkError(error))
     }
   }
 )
@@ -54,7 +68,7 @@ export const updateBook = createAsyncThunk(
     try {
       return await bookService.update(id, data, imageFile)
     } catch (error) {
-      return rejectWithValue(error.message)
+      return rejectWithValue(normalizeBookThunkError(error))
     }
   }
 )

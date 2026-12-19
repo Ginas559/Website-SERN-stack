@@ -1,5 +1,6 @@
 const { sql, connectDB } = require("../config/connectDB");
 const branchInventoryModel = require("./branchInventoryModel");
+const AppError = require("../utils/AppError");
 
 const MAX_INT32 = 2147483647;
 const bookColumns = "id, title, author, isbn, publisher, publication_year, edition, price, description, image, publication_date, createdAt, updatedAt, isDelete, quantity, discount";
@@ -20,16 +21,12 @@ const activeSaleApplySql = `OUTER APPLY (
 
 async function syncBookCategories(transaction, bookId, categoryIds) {
     if (!Array.isArray(categoryIds)) {
-        const error = new Error("categoryIds phải là một danh sách mảng.");
-        error.statusCode = 400;
-        throw error;
+        throw new AppError("categoryIds phải là một danh sách mảng.", 400);
     }
 
     for (const cid of categoryIds) {
         if (typeof cid !== "number" || !Number.isInteger(cid) || cid <= 0) {
-            const error = new Error("Mỗi ID thể loại phải là một số nguyên dương hợp lệ.");
-            error.statusCode = 400;
-            throw error;
+            throw new AppError("Mỗi ID thể loại phải là một số nguyên dương hợp lệ.", 400);
         }
     }
 
@@ -42,9 +39,7 @@ async function syncBookCategories(transaction, bookId, categoryIds) {
 
         for (const cid of cleanIds) {
             if (!existingIds.has(cid)) {
-                const error = new Error(`Thể loại với ID ${cid} không tồn tại hoặc đã bị ẩn.`);
-                error.statusCode = 400;
-                throw error;
+                throw new AppError(`Thể loại với ID ${cid} không tồn tại hoặc đã bị ẩn.`, 400);
             }
         }
     }
@@ -109,6 +104,16 @@ async function create({
         if (categoryIds !== null && categoryIds !== undefined) {
             await syncBookCategories(transaction, createdBook.id, categoryIds);
         }
+
+        const categoryResult = Array.isArray(categoryIds)
+            ? [...new Set(categoryIds)].filter((id) => Number.isInteger(id) && id > 0)
+            : [];
+        createdBook.categories = categoryResult.length > 0
+            ? (await new sql.Request(transaction)
+                .query(`SELECT c.id, c.name, c.description, c.image
+                        FROM dbo.categories c
+                        WHERE c.id IN (${categoryResult.join(",")}) AND c.isDelete = 0`)).recordset
+            : [];
 
         await branchInventoryModel.seedBookAcrossBranches(transaction, createdBook.id, {
             defaultBranchId,
@@ -517,6 +522,7 @@ async function restoreStock(bookId, quantity, transaction = null) {
 
 module.exports = {
     create,
+    syncBookCategories,
     findById,
     findByIdClient,
     findByIsbn,

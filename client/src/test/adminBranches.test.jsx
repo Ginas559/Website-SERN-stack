@@ -413,6 +413,145 @@ describe('Admin branch CRUD and inventory', () => {
     expect(payload).toEqual(expect.objectContaining({ title: 'Sách Mới', price: 120000, discount: 0 }))
   })
 
+  it('shows a backend create-book error from the modal', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue({
+      message: 'ISBN này đã được gán cho một ấn phẩm đang kinh doanh.',
+      status: 409,
+    })
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={onSave} />)
+
+    const field = (name) => document.querySelector(`input[name="${name}"]`)
+    await user.type(field('title'), 'Sách Mới')
+    await user.type(field('author'), 'Tác Giả')
+    await user.type(field('isbn'), '9780132350884')
+    await user.type(field('publisher'), 'Nhà Xuất Bản')
+    await user.type(field('price'), '120000')
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('ISBN này đã được gán cho một ấn phẩm đang kinh doanh.')
+  })
+
+  it('shows a backend update-book error from the modal', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue({
+      message: 'ISBN này đã được gán cho một ấn phẩm đang kinh doanh.',
+      status: 409,
+    })
+    render(<AdminBookModal
+      isOpen
+      mode="edit"
+      categories={[]}
+      onClose={vi.fn()}
+      onSave={onSave}
+      book={{
+        id: 150,
+        title: 'Sách Biên Tập',
+        author: 'Tác Giả',
+        isbn: '9780132350884',
+        publisher: 'Nhà xuất bản Trẻ',
+        price: 100000,
+        discount: 10,
+        quantity: 16,
+      }}
+    />)
+
+    await user.click(screen.getByRole('button', { name: 'Cập nhật' }))
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('ISBN này đã được gán cho một ấn phẩm đang kinh doanh.')
+  })
+
+  it('uses a fallback when a rejected book operation has no usable message', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue({ message: '' })
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={onSave} />)
+
+    const field = (name) => document.querySelector(`input[name="${name}"]`)
+    await user.type(field('title'), 'Sách Mới')
+    await user.type(field('author'), 'Tác Giả')
+    await user.type(field('isbn'), '9780132350884')
+    await user.type(field('publisher'), 'Nhà Xuất Bản')
+    await user.type(field('price'), '120000')
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Không thể lưu ấn phẩm.')
+  })
+
+  it('shows required-field errors in the shared alert banner', async () => {
+    const user = userEvent.setup()
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={vi.fn()} />)
+
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tiêu đề sách không được để trống.')
+  })
+
+  it('shows invalid ISBN format in the shared alert banner', async () => {
+    const user = userEvent.setup()
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={vi.fn()} />)
+
+    const field = (name) => document.querySelector(`input[name="${name}"]`)
+    await user.type(field('title'), 'Sách Mới')
+    await user.type(field('author'), 'Tác Giả')
+    await user.type(field('isbn'), '123')
+    await user.type(field('publisher'), 'Nhà Xuất Bản')
+    await user.type(field('price'), '120000')
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ISBN phải là mã ISBN-13 hợp lệ bắt đầu bằng 978 hoặc 979.')
+  })
+
+  it('clears the shared alert banner when the user edits data', async () => {
+    const user = userEvent.setup()
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={vi.fn()} />)
+
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await user.type(document.querySelector('input[name="title"]'), 'Sách Mới')
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('keeps a backend validation message in the shared alert banner', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn().mockRejectedValue({
+      message: 'Giá bán sách phải lớn hơn 0.',
+      status: 400,
+    })
+    render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={onSave} />)
+
+    const field = (name) => document.querySelector(`input[name="${name}"]`)
+    await user.type(field('title'), 'Sách Mới')
+    await user.type(field('author'), 'Tác Giả')
+    await user.type(field('isbn'), '9780132350884')
+    await user.type(field('publisher'), 'Nhà Xuất Bản')
+    await user.type(field('price'), '120000')
+    await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Giá bán sách phải lớn hơn 0.')
+  })
+
+  it('shows barcode export errors in the shared alert banner', async () => {
+    const user = userEvent.setup()
+    const originalOpen = window.open
+    window.open = vi.fn(() => null)
+    render(<AdminBookModal
+      isOpen
+      mode="create"
+      categories={[]}
+      onClose={vi.fn()}
+      onSave={vi.fn()}
+    />)
+
+    await user.type(document.querySelector('input[name="isbn"]'), '9780132350884')
+    await user.click(screen.getByRole('button', { name: 'In' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trình duyệt đã chặn cửa sổ in mã vạch.')
+    window.open = originalOpen
+  })
+
   it('uses the valid branches admin tab in route URLs', () => {
     const route = parseRouteFromSearch('?tab=admin&adminTab=branches')
     expect(route).toEqual({ tab: 'admin', bookId: null, adminTab: 'branches' })
