@@ -156,3 +156,60 @@ test("rejects malformed chat folders before contacting Cloudinary", async (t) =>
     }
     assert.equal(uploadAttempts, 0);
 });
+
+test("accepts the shared community folder and its uuid subfolder", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    const folders = [];
+    stubs.stub(cloudinary.uploader, "upload_stream", (options, callback) => {
+        folders.push(options.folder);
+        const stream = new Writable({
+            write(chunk, encoding, done) {
+                done();
+            },
+        });
+        stream.on("finish", () => callback(null, {
+            secure_url: `https://res.cloudinary.com/unit-test-cloud/image/upload/${options.folder}/photo.png`,
+            public_id: `${options.folder}/photo`,
+        }));
+        return stream;
+    });
+
+    const plain = await cloudinaryService.uploadImage(Buffer.from("image"), "website/community");
+    const nested = await cloudinaryService.uploadImage(
+        Buffer.from("image"),
+        "website/community/11111111-1111-4111-8111-111111111111"
+    );
+
+    assert.deepEqual(folders, [
+        "website/community",
+        "website/community/11111111-1111-4111-8111-111111111111",
+    ]);
+    assert.equal(plain.publicId, "website/community/photo");
+    assert.equal(nested.publicId, "website/community/11111111-1111-4111-8111-111111111111/photo");
+    assert.equal(nested.managed, true);
+});
+
+test("rejects malformed community folders before contacting Cloudinary", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    let uploadAttempts = 0;
+    stubs.stub(cloudinary.uploader, "upload_stream", () => {
+        uploadAttempts += 1;
+        return new Writable({ write(chunk, encoding, done) { done(); } });
+    });
+
+    for (const folder of [
+        "website/community/../books",
+        "website/community/11111111-1111-4111-8111-111111111111/extra",
+        "website/communityposts",
+    ]) {
+        await assert.rejects(
+            cloudinaryService.uploadImage(Buffer.from("image"), folder),
+            (error) => error.statusCode === 500
+                && error.message === "Thư mục lưu ảnh không hợp lệ.",
+            `folder ${folder} must be rejected`
+        );
+    }
+    assert.equal(uploadAttempts, 0);
+});

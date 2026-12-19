@@ -6,8 +6,11 @@ function createRequest(url, method, data, imageFile) {
   return axiosClient({ url, method, data: request.data, ...request.config })
 }
 
+const fetchPublicBooks = (params) => axiosClient.get('/books', { params })
+
 const bookService = {
-  getAll: (params) => axiosClient.get('/books', { params }),
+  getAll: fetchPublicBooks,
+  getPublicBooks: fetchPublicBooks,
   getById: (id) => axiosClient.get(`/books/${id}`),
   getByIsbn: (isbn) => axiosClient.get(`/books/isbn/${encodeURIComponent(isbn)}`),
   getAdminBooks: (params) => axiosClient.get('/admin/books', { params }),

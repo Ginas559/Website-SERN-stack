@@ -23,7 +23,7 @@ function getConfiguredClient() {
 function validateManagedFolder(folder) {
     if (
         typeof folder !== "string"
-        || !/^website\/(?:books|categories|avatars\/[0-9a-f-]{36}|chat\/\d+)$/i.test(folder)
+        || !/^website\/(?:books|categories|avatars\/[0-9a-f-]{36}|chat\/\d+|community(?:\/[0-9a-f-]{36})?)$/i.test(folder)
     ) {
         throw new AppError("Thư mục lưu ảnh không hợp lệ.", 500);
     }

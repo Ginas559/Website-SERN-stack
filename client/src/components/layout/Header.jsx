@@ -126,6 +126,16 @@ export default function Header({
 
             <button
               type="button"
+              className={`lumina-nav-pill-btn community-pill ${activeTab === 'community' ? 'active' : ''}`}
+              onClick={() => navigateTo({ tab: 'community' })}
+              title="Cộng đồng đọc sách"
+            >
+              <MaterialCommunityIcon name="account-group-outline" className="pill-icon" size={16} />
+              <span className="pill-label">Cộng đồng</span>
+            </button>
+
+            <button
+              type="button"
               className={`lumina-nav-pill-btn cart-pill ${activeTab === 'cart' ? 'active' : ''}`}
               onClick={() => navigateTo({ tab: 'cart' })}
               title="Giỏ hàng"
