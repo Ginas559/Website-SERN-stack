@@ -17,7 +17,6 @@ function bookSnapshot(book) {
         publication_date: book.publication_date,
         quantity: book.quantity,
         discount: book.discount,
-        purchase_price: book.purchase_price,
         isDelete: book.isDelete,
     };
 }

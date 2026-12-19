@@ -390,25 +390,27 @@ describe('Admin branch CRUD and inventory', () => {
     expect(payload).toEqual(expect.objectContaining({ title: 'Sách Biên Tập', price: 100000 }))
   })
 
-  it('keeps the initial stock field writable for a new book', async () => {
+  it('omits purchase price and initial stock inputs when creating a new book', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn().mockResolvedValue({})
     render(<AdminBookModal isOpen mode="create" categories={[]} onClose={vi.fn()} onSave={onSave} />)
 
     const field = (name) => document.querySelector(`input[name="${name}"]`)
+    expect(field('purchase_price')).toBeNull()
+    expect(field('quantity')).toBeNull()
+
     await user.type(field('title'), 'Sách Mới')
     await user.type(field('author'), 'Tác Giả Mới')
     await user.type(field('isbn'), '9780132350884')
     await user.type(field('publisher'), 'Nhà xuất bản Tổng Hợp')
     await user.type(field('price'), '120000')
-    const stockInput = field('quantity')
-    expect(stockInput).not.toHaveAttribute('readonly')
-    await user.clear(stockInput)
-    await user.type(stockInput, '40')
 
     await user.click(screen.getByRole('button', { name: 'Thêm ấn phẩm' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
-    expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({ quantity: 40 }))
+    const payload = onSave.mock.calls[0][0]
+    expect(payload).not.toHaveProperty('purchase_price')
+    expect(payload).not.toHaveProperty('quantity')
+    expect(payload).toEqual(expect.objectContaining({ title: 'Sách Mới', price: 120000, discount: 0 }))
   })
 
   it('uses the valid branches admin tab in route URLs', () => {

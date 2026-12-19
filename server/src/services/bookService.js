@@ -140,7 +140,6 @@ async function createBook({
     publication_date = null,
     quantity = 0,
     discount = 0,
-    purchase_price = 0,
     categoryIds = [],
 }, { imageBuffer } = {}) {
     const normalizedTitle = validateRequiredText(title, "Tiêu đề sách không được để trống.", "Tiêu đề sách không được vượt quá 255 ký tự.");
@@ -157,7 +156,6 @@ async function createBook({
     const normalizedPrice = validateNumber(price, "Giá bán sách phải lớn hơn 0.", { min: 1 });
     const normalizedQuantity = validateNumber(quantity, "Số lượng tồn kho không được nhỏ hơn 0.", { min: 0 });
     const normalizedDiscount = validateNumber(discount, "Tỉ lệ giảm giá phải từ 0% đến 100%.", { min: 0, max: 100 });
-    const normalizedPurchasePrice = validateNumber(purchase_price, "Giá nhập kho không được nhỏ hơn 0.", { min: 0 });
 
     let createdBook;
     try {
@@ -177,7 +175,6 @@ async function createBook({
                 publication_date: validatePublicationDate(publication_date),
                 quantity: normalizedQuantity,
                 discount: normalizedDiscount,
-                purchase_price: normalizedPurchasePrice,
                 categoryIds: normalizedCategoryIds,
             })
         );
@@ -227,7 +224,6 @@ async function updateBook(id, updateData, { imageBuffer } = {}) {
     if (updateData.publication_date !== undefined) payload.publication_date = validatePublicationDate(updateData.publication_date);
     if (updateData.quantity !== undefined) payload.quantity = validateNumber(updateData.quantity, "Số lượng tồn kho không được nhỏ hơn 0.", { min: 0 });
     if (updateData.discount !== undefined) payload.discount = validateNumber(updateData.discount, "Tỉ lệ giảm giá phải từ 0% đến 100%.", { min: 0, max: 100 });
-    if (updateData.purchase_price !== undefined) payload.purchase_price = validateNumber(updateData.purchase_price, "Giá nhập kho không được nhỏ hơn 0.", { min: 0 });
 
     const categoryIds = updateData.categoryIds === undefined
         ? null

@@ -102,10 +102,6 @@ router.post(
             .optional()
             .isInt({ min: 0, max: 100 })
             .withMessage("Tỉ lệ giảm giá phải từ 0% đến 100%."),
-        body("purchase_price")
-            .optional()
-            .isInt({ min: 0 })
-            .withMessage("Giá nhập kho không được nhỏ hơn 0."),
         body("description")
             .optional({ values: "null" })
             .isString()
@@ -202,10 +198,6 @@ router.put(
             .optional()
             .isInt({ min: 0, max: 100 })
             .withMessage("Tỉ lệ giảm giá phải từ 0% đến 100%."),
-        body("purchase_price")
-            .optional()
-            .isInt({ min: 0 })
-            .withMessage("Giá nhập kho không được nhỏ hơn 0."),
         body("description")
             .optional({ values: "null" })
             .isString()
