@@ -680,50 +680,6 @@
     box-shadow: 0 7px 18px rgba(11, 31, 48, 0.06);
 }
 
-.filter-result-summary {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid #e2e8f0;
-}
-
-.filter-result-icon {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    background: #e6f4f8;
-    color: #0088a9;
-}
-
-.filter-result-icon svg {
-    width: 19px;
-    height: 19px;
-    fill: currentColor;
-}
-
-.filter-result-summary > span:last-child {
-    display: grid;
-    gap: 2px;
-}
-
-.filter-result-summary strong {
-    color: #0f172a;
-    font-size: 0.96rem;
-}
-
-.filter-result-summary > span:last-child > span {
-    color: #64748b;
-    font-size: 0.82rem;
-}
-
-.filter-result-summary b {
-    color: #0088a9;
-}
-
 .filter-input, .filter-select {
     background: #f8fafc;
     border: 1.5px solid #cbd5e1;
@@ -757,33 +713,6 @@
 .filter-btn-reset:hover {
     background: #e2e8f0;
     color: #0f172a;
-}
-
-.filter-btn-scan {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    border: 0;
-    border-radius: 8px;
-    padding: 10px 14px;
-    background: #0088a9;
-    color: #ffffff;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.filter-btn-scan:hover {
-    background: #007390;
-    transform: translateY(-1px);
-}
-
-.filter-btn-scan svg {
-    width: 17px;
-    height: 17px;
-    fill: currentColor;
 }
 
 .price-slider-row {
@@ -1467,13 +1396,6 @@
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.035em;
-}
-
-.detail-buy-panel {
-    padding: 17px 17px 18px;
-    border: 0;
-    border-radius: 6px;
-    background: #f1f8fa;
 }
 
 .detail-buy-heading {
@@ -2285,86 +2207,6 @@
 .empty-state p {
     color: #64748b;
     margin: 0;
-}
-
-.app-navbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 24px;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-}
-
-.app-brand {
-    font-family: 'Be Vietnam Pro', sans-serif;
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: #0f172a;
-    cursor: pointer;
-    text-decoration: none;
-}
-
-.app-nav-links {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.nav-btn {
-    background: none;
-    border: 0;
-    color: #475569;
-    font: inherit;
-    font-weight: 700;
-    padding: 8px 16px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: color .2s, background .2s;
-    flex-shrink: 0;
-    min-width: max-content;
-}
-
-.nav-btn:hover {
-    color: #0088a9;
-    background: #f1f5f9;
-}
-
-.nav-btn.active {
-    color: #ffffff;
-    background: #0088a9;
-}
-
-.nav-btn-account {
-    flex-shrink: 0;
-    min-width: max-content;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border-radius: 20px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    background: #f8fafc;
-    color: #0f172a;
-    border: 1.5px solid #cbd5e1;
-    transition: all 0.2s ease;
-}
-
-.nav-btn-account:hover {
-    background: #ffffff;
-    border-color: #0088a9;
-    color: #0088a9;
-}
-
-.nav-btn-account.active {
-    background: #0088a9;
-    color: #ffffff;
-    border-color: #0088a9;
 }
 
 @media (max-width: 960px) {

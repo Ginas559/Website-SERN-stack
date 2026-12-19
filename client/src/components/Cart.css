@@ -35,33 +35,6 @@
     margin-left: 10px;
 }
 
-.cart-breadcrumbs {
-    font-size: 0.92rem;
-    color: #64748b;
-}
-
-.crumb-link {
-    cursor: pointer;
-    color: #0088a9;
-    font-weight: 600;
-    transition: color 0.2s ease;
-}
-
-.crumb-link:hover {
-    color: #007390;
-    text-decoration: underline;
-}
-
-.crumb-sep {
-    margin: 0 8px;
-    color: #94a3b8;
-}
-
-.crumb-current {
-    color: #0f172a;
-    font-weight: 600;
-}
-
 .cart-toast-container {
     position: fixed;
     top: 28px;
