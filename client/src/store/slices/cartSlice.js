@@ -144,9 +144,6 @@ const cartSlice = createSlice({
       state.syncWarning = null
       state.validationResult = null
     },
-    setCartItems: (state, action) => {
-      state.items = action.payload || []
-    },
     invalidateCart: (state) => {
       state.hasLoaded = false
       state.fetchStatus = 'idle'
@@ -254,6 +251,6 @@ const cartSlice = createSlice({
   },
 })
 
-export const { clearCartState, setCartItems, invalidateCart } = cartSlice.actions
+export const { clearCartState, invalidateCart } = cartSlice.actions
 export default cartSlice.reducer
 

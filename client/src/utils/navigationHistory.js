@@ -25,7 +25,7 @@ export function isPaymentReturnUrl(pathname = '', search = '') {
   return String(search || '').includes('vnp_SecureHash') || String(pathname || '').includes('/payment/vnpay-return')
 }
 
-export function getAppBasePath(pathname = '/') {
+function getAppBasePath(pathname = '/') {
   if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//') || pathname.includes('/payment/vnpay-return')) {
     return '/'
   }

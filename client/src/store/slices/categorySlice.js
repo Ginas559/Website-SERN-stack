@@ -78,19 +78,7 @@ const initialState = {
 const categorySlice = createSlice({
   name: 'categories',
   initialState,
-  reducers: {
-    clearCategoryError: (state) => {
-      state.error = null
-    },
-    invalidateCategories: (state) => {
-      state.adminLoaded = false
-      state.publicLoaded = false
-      state.adminFetchStatus = 'idle'
-      state.publicFetchStatus = 'idle'
-      state.requestId = null
-      state.publicRequestId = null
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchCategories.pending, (state, action) => {
@@ -176,5 +164,4 @@ const categorySlice = createSlice({
   },
 })
 
-export const { clearCategoryError, invalidateCategories } = categorySlice.actions
 export default categorySlice.reducer

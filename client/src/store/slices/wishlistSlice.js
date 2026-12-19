@@ -126,10 +126,6 @@ const wishlistSlice = createSlice({
       state.error = null
       state.syncWarning = null
     },
-    setWishlistItems: (state, action) => {
-      state.items = action.payload || []
-      state.totalItems = state.items.length
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -222,5 +218,5 @@ const wishlistSlice = createSlice({
   },
 })
 
-export const { clearWishlistState, setWishlistItems } = wishlistSlice.actions
+export const { clearWishlistState } = wishlistSlice.actions
 export default wishlistSlice.reducer

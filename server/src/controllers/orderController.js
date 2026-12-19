@@ -36,24 +36,6 @@ async function cancelOrder(req, res, next) {
     }
 }
 
-async function updateStatus(req, res, next) {
-    try {
-        const beforeOrder = await orderService.getOrderDetails(req.params.id, null, { actorRole: "Admin" });
-        const result = await orderService.updateOrderStatus(req.params.id, req.body.status, {
-            currentStatus: req.body.currentStatus,
-            note: req.body.note
-        });
-        await auditLogService.recordBestEffort(req, { action: "UPDATE_ORDER_STATUS", entityType: "ORDER", entityId: req.params.id, beforeData: beforeOrder, afterData: result });
-        return res.status(200).json({
-            status: "success",
-            message: "Cập nhật trạng thái đơn hàng thành công.",
-            data: result
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
 async function getAllOrdersForAdmin(req, res, next) {
     try {
         const filters = req.scopedBranchId !== null && req.scopedBranchId !== undefined
@@ -263,7 +245,6 @@ async function getShippingRule(req, res, next) {
 module.exports = {
     createOrder,
     cancelOrder,
-    updateStatus,
     updateAdminOrderStatus,
     getEmployeeOrders,
     getEmployeeOrderDetails,

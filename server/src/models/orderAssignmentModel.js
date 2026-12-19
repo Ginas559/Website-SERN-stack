@@ -86,17 +86,6 @@ async function findUnfinishedByBranchId(branchId, transaction) {
     return result.recordset[0] || null;
 }
 
-async function findAssignmentSnapshot(assignmentId, transaction = null) {
-    const executor = transaction || await connectDB();
-    const result = await new sql.Request(executor)
-        .input("assignmentId", sql.Char(36), assignmentId)
-        .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, o.branch_id AS orderBranchId
-                FROM dbo.order_assignments AS oa
-                INNER JOIN dbo.orders AS o ON o.id = oa.order_id
-                WHERE oa.id = @assignmentId`);
-    return result.recordset[0] || null;
-}
-
 async function findActiveByOrderId(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
@@ -368,7 +357,6 @@ module.exports = {
     findBranchForUpdate,
     findUnfinishedByShipperId,
     findUnfinishedByBranchId,
-    findAssignmentSnapshot,
     findActiveByOrderId,
     create,
     findForShipper,

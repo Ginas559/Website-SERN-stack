@@ -1,4 +1,4 @@
-export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
 
 const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 

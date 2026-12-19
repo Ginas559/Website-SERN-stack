@@ -1,17 +1,5 @@
 const storePolicyService = require("../services/storePolicyService");
 
-async function getShippingPolicy(req, res, next) {
-    try {
-        const policy = await storePolicyService.getShippingPolicy();
-        return res.status(200).json({
-            status: "success",
-            data: policy
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
 async function adminGetAllPolicies(req, res, next) {
     try {
         const policies = await storePolicyService.getAllPolicies();
@@ -57,7 +45,6 @@ async function adminUpdateShippingPolicy(req, res, next) {
 }
 
 module.exports = {
-    getShippingPolicy,
     adminGetAllPolicies,
     adminGetShippingPolicy,
     adminUpdateShippingPolicy

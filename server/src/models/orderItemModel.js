@@ -1,7 +1,6 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
-const orderItemColumns = "order_id, book_id, quantity, total, book_title, book_author, book_isbn, book_publisher, book_publication_year, book_edition, book_image, book_unit_price, book_original_unit_price, book_applied_discount_percent, book_promotion_type, createdAt, updatedAt";
 const insertedOrderItemColumns = "INSERTED.order_id, INSERTED.book_id, INSERTED.quantity, INSERTED.total, INSERTED.book_title, INSERTED.book_author, INSERTED.book_isbn, INSERTED.book_publisher, INSERTED.book_publication_year, INSERTED.book_edition, INSERTED.book_image, INSERTED.book_unit_price, INSERTED.book_original_unit_price, INSERTED.book_applied_discount_percent, INSERTED.book_promotion_type, INSERTED.createdAt, INSERTED.updatedAt";
 
 function handleOrderItemWriteError(error) {
@@ -149,27 +148,6 @@ async function findByOrderId(orderId) {
     return result.recordset;
 }
 
-async function findByOrderIdAndBookId(orderId, bookId) {
-    const pool = await connectDB();
-    const result = await pool.request()
-        .input("order_id", sql.Char(36), orderId)
-        .input("book_id", sql.Int, Number(bookId))
-        .query(`SELECT ${orderItemColumns}
-                FROM dbo.order_details
-                WHERE order_id = @order_id AND book_id = @book_id`);
-    return result.recordset[0] || null;
-}
-
-async function deleteByOrderId(orderId, transaction = null) {
-    const pool = await connectDB();
-    const executor = transaction || pool;
-    const req = new sql.Request(executor);
-    const result = await req
-        .input("order_id", sql.Char(36), orderId)
-        .query("DELETE FROM dbo.order_details WHERE order_id = @order_id");
-    return result.rowsAffected[0];
-}
-
 async function findByOrderIds(orderIds = []) {
     if (!Array.isArray(orderIds) || orderIds.length === 0) return [];
     const pool = await connectDB();
@@ -191,8 +169,6 @@ module.exports = {
     createMany,
     findByOrderId,
     findByOrderIds,
-    findByOrderIdAndBookId,
-    deleteByOrderId,
     handleOrderItemWriteError
 };
 
