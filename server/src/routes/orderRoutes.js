@@ -3,6 +3,7 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/orderController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { attachStaffBranchScope } = require("../middleware/branchScopeMiddleware");
 const { SUPPORTED_PAYMENT_METHODS } = require("../utils/pricing");
 
 const router = express.Router();
@@ -205,7 +206,8 @@ router.post(
 
 router.get(
     "/admin",
-    restrictTo("Admin"),
+    restrictTo("Admin", "Manager", "Employee"),
+    attachStaffBranchScope,
     [
         query("page")
             .optional()
@@ -271,7 +273,8 @@ router.get(
 
 router.post(
     "/admin/:id/assignment",
-    restrictTo("Admin"),
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [
         param("id")
             .isUUID()
@@ -294,6 +297,66 @@ router.post(
     ],
     validate,
     controller.assignOrderToShipper
+);
+
+router.post(
+    "/admin/:id/assign-shipper",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
+    [
+        param("id")
+            .isUUID()
+            .withMessage("Mã đơn hàng không hợp lệ (phải là UUID).")
+            .bail(),
+        body("shipperId")
+            .notEmpty()
+            .isUUID()
+            .withMessage("ID shipper không hợp lệ (phải là UUID).")
+            .bail(),
+        body("note")
+            .optional({ nullable: true })
+            .isString()
+            .withMessage("Ghi chú phân công phải là chuỗi.")
+            .bail()
+            .trim()
+            .isLength({ max: 1000 })
+            .withMessage("Ghi chú phân công không được vượt quá 1000 ký tự.")
+            .bail()
+    ],
+    validate,
+    controller.assignOrderToShipper
+);
+
+router.patch(
+    "/admin/:id/status",
+    restrictTo("Admin", "Manager", "Employee"),
+    attachStaffBranchScope,
+    [
+        param("id")
+            .isUUID()
+            .withMessage("Mã đơn hàng không hợp lệ (phải là UUID).")
+            .bail(),
+        body("status")
+            .notEmpty()
+            .withMessage("Trạng thái đơn hàng không được để trống.")
+            .bail()
+            .isInt({ min: 0, max: 4 })
+            .withMessage("Trạng thái đơn hàng phải là số nguyên từ 0 đến 4.")
+            .bail(),
+        body("currentStatus")
+            .optional()
+            .isInt({ min: 0, max: 4 })
+            .withMessage("Trạng thái hiện tại phải là số nguyên từ 0 đến 4.")
+            .bail(),
+        body("note")
+            .optional()
+            .trim()
+            .isLength({ max: 255 })
+            .withMessage("Ghi chú không được vượt quá 255 ký tự.")
+            .bail()
+    ],
+    validate,
+    controller.updateAdminOrderStatus
 );
 
 router.get(
@@ -364,7 +427,8 @@ router.patch(
 
 router.patch(
     "/:id/status",
-    restrictTo("Admin"),
+    restrictTo("Admin", "Manager", "Employee"),
+    attachStaffBranchScope,
     [
         param("id")
             .isUUID()
@@ -390,7 +454,7 @@ router.patch(
             .bail()
     ],
     validate,
-    controller.updateStatus
+    controller.updateAdminOrderStatus
 );
 
 module.exports = router;

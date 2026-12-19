@@ -13,8 +13,6 @@ import PaymentResult from './components/PaymentResult'
 import OrderHistoryPage from './components/OrderHistoryPage'
 import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
-import ManagerStaffPage from './components/ManagerStaffPage'
-import EmployeeOrdersPage from './components/EmployeeOrdersPage'
 import ChatWorkspace from './components/ChatWorkspace'
 import CommunityPage from './components/CommunityPage'
 import AppLayout from './components/layout/AppLayout'
@@ -30,7 +28,7 @@ import {
   receiveRealtimeNotification,
 } from './store/slices/notificationSlice'
 import { acquireNotificationSocket, NOTIFICATION_EVENTS } from './services/notificationSocket'
-import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl } from './utils/navigationHistory'
+import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl, canUseShoppingFeatures } from './utils/navigationHistory'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 const MAX_PRICE_FILTER = 2147483647
@@ -161,6 +159,8 @@ function App() {
   const isShipper = isUserShipper(user)
   const isManager = isUserManager(user)
   const isEmployee = isUserEmployee(user)
+  // KAN-203 Phase 3: quyền mua sắm (giỏ hàng / yêu thích / đơn mua / checkout) — helper dùng chung
+  const canShop = canUseShoppingFeatures(user)
 
   const [mode, setMode] = useState(resetToken ? 'reset' : 'login')
   const [form, setForm] = useState(() => createEmptyAuthForm(resetToken))
@@ -466,8 +466,10 @@ function App() {
           setUser(liveUser)
           setCheckoutData({ items: [], total: 0 })
           completedCheckoutRef.current = false
-          dispatch(fetchCart())
-          dispatch(fetchWishlist())
+          if (canUseShoppingFeatures(liveUser)) {
+            dispatch(fetchCart())
+            dispatch(fetchWishlist())
+          }
         }
         const sanitized = sanitizeRoute({ tab: activeTab, bookId: selectedBookId, adminTab }, {
           hasAdminRole: hasAdminRole(liveUser),
@@ -493,10 +495,11 @@ function App() {
   }, [activeTab, selectedBookId, adminTab, user, dispatch, applyRouteState, clearAuthenticatedSession])
 
   useEffect(() => {
-    if (localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')) {
-      dispatch(fetchCart())
-      dispatch(fetchWishlist())
-    }
+    if (!(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'))) return
+    // KAN-203 Phase 3: 4 role nội bộ không tải giỏ hàng / wishlist thừa
+    if (!canUseShoppingFeatures(readStoredUser())) return
+    dispatch(fetchCart())
+    dispatch(fetchWishlist())
   }, [dispatch])
 
   useEffect(() => {
@@ -624,8 +627,10 @@ function App() {
         localStorage.setItem('accessToken', data.accessToken)
         localStorage.setItem('user', JSON.stringify(data.user))
         setForm(createEmptyAuthForm())
-        dispatch(syncGuestCart())
-        dispatch(syncGuestWishlist())
+        if (canUseShoppingFeatures(data.user)) {
+          dispatch(syncGuestCart())
+          dispatch(syncGuestWishlist())
+        }
         const authenticatedRoute = { tab: 'books', bookId: null, adminTab: 'overview' }
         applyRouteState(authenticatedRoute)
         syncBrowserUrl(authenticatedRoute, { replace: true })
@@ -748,24 +753,21 @@ function App() {
             navigateTo({ tab: 'cart' }, { replace: true })
           }}
         />
-      ) : activeTab === 'admin' && hasAdminRoleAccess ? (
+      ) : activeTab === 'admin' && (hasAdminRoleAccess || isManager || isEmployee) ? (
         <AdminDashboard
+          userRole={user?.role}
           activeAdminTab={adminTab}
           onAdminTabChange={(nextAdminTab) => navigateTo({ tab: 'admin', adminTab: nextAdminTab })}
         />
       ) : activeTab === 'shipper' && isShipper ? (
         <ShipperAssignments />
-      ) : activeTab === 'manager-staff' && isManager ? (
-        <ManagerStaffPage />
-      ) : activeTab === 'employee-orders' && isEmployee ? (
-        <EmployeeOrdersPage />
       ) : activeTab === 'chat' && (
         isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
       ) ? (
         <ChatWorkspace currentUser={user} />
       ) : activeTab === 'community' ? (
         <CommunityPage user={user} navigateTo={navigateTo} />
-      ) : activeTab === 'checkout' ? (
+      ) : activeTab === 'checkout' && canShop ? (
         <CheckoutPage 
           checkoutItems={checkoutData.items}
           currentUser={user}
@@ -780,13 +782,13 @@ function App() {
             }
           }}
         />
-      ) : activeTab === 'orders' ? (
+      ) : activeTab === 'orders' && canShop && isUserCustomer(user) ? (
         <OrderHistoryPage
           onContinueShopping={() => navigateTo({ tab: 'books', bookId: null })}
           onGoToCart={() => navigateTo({ tab: 'cart' })}
           onSelectBook={handleSelectBook}
         />
-      ) : activeTab === 'cart' ? (
+      ) : activeTab === 'cart' && canShop ? (
         <CartPage
           onContinueShopping={() => navigateTo({ tab: 'books', bookId: null })}
           onCheckout={(items, total) => {
@@ -795,7 +797,7 @@ function App() {
             navigateTo({ tab: 'checkout' }, { allowCheckout: items.length > 0 })
           }}
         />
-      ) : activeTab === 'wishlist' ? (
+      ) : activeTab === 'wishlist' && canShop ? (
         <WishlistPage
           onContinueShopping={() => navigateTo({ tab: 'books', bookId: null })}
           onSelectBook={handleSelectBook}
@@ -805,6 +807,7 @@ function App() {
           selectedBook && Number(selectedBook.id) === Number(selectedBookId) ? (
             <BookDetail
               book={selectedBook}
+              canShop={canShop}
               onBack={() => navigateTo({ tab: 'books', bookId: null })}
               onSelectBook={handleSelectBook}
               onAddToCart={handleAddBookToCart}
@@ -843,6 +846,7 @@ function App() {
         ) : (
           <BookList 
             books={books}
+            canShop={canShop}
             total={total}
             page={page}
             totalPages={totalPages}

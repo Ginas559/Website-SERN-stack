@@ -214,7 +214,9 @@ function BranchFormModal({ branch, onClose, onSave }) {
   )
 }
 
-function AdminBranchManagement({ branches = [], loading = false, loadError = '', onRetryLoad, onCreate, onUpdate, onDelete, onError, onNotice, onCreateManager }) {
+function AdminBranchManagement({ branches = [], loading = false, loadError = '', onRetryLoad, onCreate, onUpdate, onDelete, onError, onNotice, onCreateManager, userRole = 'Admin', readOnlyInventory = false }) {
+  // KAN-203: Manager/Employee chỉ xem + vận hành chi nhánh của mình, CRUD chi nhánh là Admin-only
+  const canManageBranches = userRole === 'Admin'
   const [editingBranch, setEditingBranch] = useState(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -237,8 +239,9 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
   const [quantityDrafts, setQuantityDrafts] = useState({})
   const [savingBookId, setSavingBookId] = useState(null)
   const inventoryLockRef = useRef(new Set())
-  const selectedBranchId = selectedBranch?.id
-  const selectedBranchRecord = branches.find((branch) => branch.id === selectedBranchId) || selectedBranch
+  const activeSelectedBranch = selectedBranch || (!canManageBranches && branches.length > 0 ? branches[0] : null)
+  const selectedBranchId = activeSelectedBranch?.id
+  const selectedBranchRecord = branches.find((branch) => branch.id === selectedBranchId) || activeSelectedBranch
   const selectedBranchActive = !selectedBranchRecord
     || Number(selectedBranchRecord.is_active ?? selectedBranchRecord.isActive) === 1
     || selectedBranchRecord.is_active === true
@@ -381,7 +384,7 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
         ? { ...row, quantity: savedQuantity, ...(savedTotal !== null ? { total_quantity: savedTotal } : {}) }
         : row)))
       setQuantityDrafts((current) => ({ ...current, [bookId]: String(savedQuantity) }))
-      const successMessage = `Đã lưu tồn kho “${item.title}” tại ${selectedBranch?.name || 'chi nhánh'}: ${savedQuantity} cuốn.`
+      const successMessage = `Đã lưu tồn kho “${item.title}” tại ${activeSelectedBranch?.name || 'chi nhánh'}: ${savedQuantity} cuốn.`
       onNotice?.(successMessage)
     } catch (saveError) {
       const message = getErrorMessage(saveError, 'Không thể cập nhật tồn kho.')
@@ -401,7 +404,7 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
             <h2 className="branch-section-title"><MaterialCommunityIcon name="store" size={18} /> Chi nhánh</h2>
             <p className="branch-scope-note"><MapPinIcon size={15} /> HCMC only · GHN dùng chung một shop · Không hỗ trợ nhận tại cửa hàng</p>
           </div>
-          <button type="button" className="admin-btn-primary" onClick={() => { setEditingBranch(null); setCreateOpen(true) }}>+ Thêm chi nhánh</button>
+          {canManageBranches && <button type="button" className="admin-btn-primary" onClick={() => { setEditingBranch(null); setCreateOpen(true) }}>+ Thêm chi nhánh</button>}
         </div>
         {loadError && <div className="branch-error-banner" role="alert">{loadError} <button type="button" className="branch-inline-retry" onClick={onRetryLoad} disabled={loading}>Thử tải lại danh sách</button></div>}
         {branchActionError && (
@@ -449,9 +452,9 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
                       )}
                     </td>
                     <td><div className="branch-row-actions">
-                      <button type="button" className="admin-btn-action edit" onClick={() => { setEditingBranch(branch); setCreateOpen(false) }}>Sửa</button>
+                      {canManageBranches && <button type="button" className="admin-btn-action edit" onClick={() => { setEditingBranch(branch); setCreateOpen(false) }}>Sửa</button>}
                       <button type="button" className="admin-btn-action branch-inventory-action" onClick={() => { setSelectedBranch(branch); setInventoryPage(1); setInventorySearch(''); setLowStock(false); setInventory([]); setInventoryError(''); setInventoryLoading(true) }}>Kho hàng</button>
-                      {!isActive && staff && staff.verifiedManagers === 0 && onCreateManager && (
+                      {canManageBranches && !isActive && staff && staff.verifiedManagers === 0 && onCreateManager && (
                         <button
                           type="button"
                           className="admin-btn-action branch-manager-action"
@@ -462,15 +465,15 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
                           Gán Manager
                         </button>
                       )}
-                      <button type="button" className="admin-btn-action branch-activation-action" disabled={branchBusy} title={!isActive && staff && staff.verifiedManagers === 0 ? 'Cần đúng 1 Manager đã xác minh OTP cho chi nhánh này — bấm "Gán Manager" để tạo tài khoản.' : undefined} onClick={() => {
+                      {canManageBranches && <button type="button" className="admin-btn-action branch-activation-action" disabled={branchBusy} title={!isActive && staff && staff.verifiedManagers === 0 ? 'Cần đúng 1 Manager đã xác minh OTP cho chi nhánh này — bấm "Gán Manager" để tạo tài khoản.' : undefined} onClick={() => {
                         if (isActive) {
                           setBranchActionError('')
                           setDeactivateTarget(branch)
                           return
                         }
                         activateBranch(branch)
-                      }}>{branchBusy ? 'Đang lưu...' : isActive ? 'Tắt' : 'Kích hoạt'}</button>
-                      <button type="button" className="admin-btn-action branch-delete-action" disabled={isDefault || branchBusy} title={isDefault ? 'Không thể xóa chi nhánh mặc định' : 'Xóa chi nhánh'} onClick={() => { setBranchActionError(''); setDeleteTarget(branch) }}>Xóa</button>
+                      }}>{branchBusy ? 'Đang lưu...' : isActive ? 'Tắt' : 'Kích hoạt'}</button>}
+                      {canManageBranches && <button type="button" className="admin-btn-action branch-delete-action" disabled={isDefault || branchBusy} title={isDefault ? 'Không thể xóa chi nhánh mặc định' : 'Xóa chi nhánh'} onClick={() => { setBranchActionError(''); setDeleteTarget(branch) }}>Xóa</button>}
                     </div></td>
                   </tr>
                 )
@@ -480,11 +483,11 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
         </div>
       </section>
 
-      {selectedBranch && (
-        <section className="admin-table-container branch-inventory-panel" aria-label={`Tồn kho ${selectedBranch.name}`}>
+      {activeSelectedBranch && (
+        <section className="admin-table-container branch-inventory-panel" aria-label={`Tồn kho ${activeSelectedBranch.name}`}>
           <div className="admin-toolbar branch-inventory-toolbar">
-            <div><h2 className="branch-section-title"><MaterialCommunityIcon name="warehouse" size={18} /> Tồn kho · {selectedBranch.name}{!selectedBranchActive && ' · chưa hoạt động'}</h2><p className="branch-scope-note">Chỉ quản trị viên được phép điều chỉnh số lượng tại chi nhánh.</p></div>
-            <button type="button" className="admin-btn-secondary" onClick={() => { setSelectedBranch(null); setInventory([]); setInventoryError('') }}>Đóng kho hàng</button>
+            <div><h2 className="branch-section-title"><MaterialCommunityIcon name="warehouse" size={18} /> Tồn kho · {activeSelectedBranch.name}{!selectedBranchActive && ' · chưa hoạt động'}</h2><p className="branch-scope-note">{readOnlyInventory ? 'Bạn chỉ có quyền xem tồn kho chi nhánh, không chỉnh sửa số lượng.' : canManageBranches ? 'Chỉ quản trị viên được phép điều chỉnh số lượng tại chi nhánh.' : 'Bạn được phép điều chỉnh số lượng tại chi nhánh của mình.'}</p></div>
+            {canManageBranches && <button type="button" className="admin-btn-secondary" onClick={() => { setSelectedBranch(null); setInventory([]); setInventoryError('') }}>Đóng kho hàng</button>}
           </div>
           {!selectedBranchActive && (
             <div className="branch-inventory-warning" role="status">
@@ -492,11 +495,11 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
               <span>
                 Chi nhánh này <strong>chưa hoạt động</strong> nên tồn kho đang bị khoá sửa. Số lượng đang có ở đây chưa được cộng vào “Tổng tồn đang hoạt động” và khách chưa thể đặt hàng từ chi nhánh này.
               </span>
-              {inventoryNeedsManager && onCreateManager ? (
+              {canManageBranches && (inventoryNeedsManager && onCreateManager ? (
                 <button type="button" className="admin-btn-action branch-manager-action" onClick={() => onCreateManager(selectedBranchRecord)}>Tạo tài khoản Manager</button>
               ) : (
                 <button type="button" className="admin-btn-action branch-activation-action" onClick={() => activateBranch(selectedBranchRecord)}>Kích hoạt chi nhánh</button>
-              )}
+              ))}
             </div>
           )}
           <div className="branch-inventory-filters">
@@ -508,17 +511,17 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
           {inventoryError && <div className="branch-error-banner" role="alert">{inventoryError} <button type="button" className="branch-inline-retry" onClick={loadInventory} disabled={inventoryLoading}>Thử lại</button></div>}
           <div className="admin-table-wrapper">
             <table className="admin-table branch-inventory-table">
-              <thead><tr><th>Sách</th><th>ISBN</th><th>Tồn tại chi nhánh</th><th>Tổng tồn đang hoạt động</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Sách</th><th>ISBN</th><th>Tồn tại chi nhánh</th><th>Tổng tồn đang hoạt động</th>{!readOnlyInventory && <th>Thao tác</th>}</tr></thead>
               <tbody>
-                {inventoryLoading && inventory.length === 0 ? <tr><td colSpan="5" className="admin-table-empty">Đang tải tồn kho...</td></tr> : inventory.length === 0 ? (
-                  <tr><td colSpan="5" className="admin-table-empty">{inventoryError ? 'Không thể hiển thị tồn kho.' : 'Không tìm thấy sách phù hợp.'}</td></tr>
+                {inventoryLoading && inventory.length === 0 ? <tr><td colSpan={readOnlyInventory ? 4 : 5} className="admin-table-empty">Đang tải tồn kho...</td></tr> : inventory.length === 0 ? (
+                  <tr><td colSpan={readOnlyInventory ? 4 : 5} className="admin-table-empty">{inventoryError ? 'Không thể hiển thị tồn kho.' : 'Không tìm thấy sách phù hợp.'}</td></tr>
                 ) : inventory.map((item) => (
                   <tr key={item.book_id}>
                     <td><strong>{item.title}</strong><div className="admin-text-sub">{item.author || 'Chưa rõ tác giả'}</div></td>
                     <td>{item.isbn || '—'}</td>
-                    <td><input className="branch-quantity-input" type="number" min="0" step="1" disabled={!selectedBranchActive} title={selectedBranchActive ? undefined : 'Chi nhánh chưa hoạt động nên không chỉnh được tồn kho.'} value={quantityDrafts[item.book_id] ?? item.quantity ?? 0} aria-label={`Tồn kho ${item.title}`} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.book_id]: event.target.value }))} /></td>
+                    <td><input className="branch-quantity-input" type="number" min="0" step="1" disabled={readOnlyInventory || !selectedBranchActive} title={readOnlyInventory ? 'Employee chỉ xem tồn kho, không chỉnh sửa.' : selectedBranchActive ? undefined : 'Chi nhánh chưa hoạt động nên không chỉnh được tồn kho.'} value={quantityDrafts[item.book_id] ?? item.quantity ?? 0} aria-label={`Tồn kho ${item.title}`} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.book_id]: event.target.value }))} /></td>
                     <td>{item.total_quantity ?? '—'}</td>
-                    <td><button type="button" className="admin-btn-action edit branch-quantity-save" disabled={!selectedBranchActive || savingBookId === item.book_id} title={selectedBranchActive ? undefined : 'Kích hoạt chi nhánh trước khi chỉnh tồn kho.'} onClick={() => saveQuantity(item)}>{savingBookId === item.book_id ? 'Đang lưu...' : 'Lưu tồn kho'}</button></td>
+                    {!readOnlyInventory && <td><button type="button" className="admin-btn-action edit branch-quantity-save" disabled={!selectedBranchActive || savingBookId === item.book_id} title={selectedBranchActive ? undefined : 'Kích hoạt chi nhánh trước khi chỉnh tồn kho.'} onClick={() => saveQuantity(item)}>{savingBookId === item.book_id ? 'Đang lưu...' : 'Lưu tồn kho'}</button></td>}
                   </tr>
                 ))}
               </tbody>

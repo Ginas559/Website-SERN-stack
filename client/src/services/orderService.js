@@ -21,6 +21,10 @@ const orderService = {
   reorder: (orderId) => axiosClient.post(`/orders/${orderId}/reorder`),
   getAdminOrders: (params = {}) => axiosClient.get('/orders/admin', { params }),
   updateOrderStatus: (orderId, data) => axiosClient.patch(`/orders/${orderId}/status`, data),
+  // KAN-203: luồng cập nhật trạng thái / phân công shipper dùng chung AdminDashboard
+  // cho Manager & Employee (server ép chi nhánh theo tài khoản).
+  updateAdminOrderStatus: (orderId, data) => axiosClient.patch(`/orders/admin/${orderId}/status`, data),
+  assignAdminOrderToShipper: (orderId, data) => axiosClient.post(`/orders/admin/${orderId}/assign-shipper`, data),
   assignOrderToShipper: (orderId, data) => axiosClient.post(`/orders/admin/${orderId}/assignment`, data),
 }
 

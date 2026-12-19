@@ -684,7 +684,16 @@ async function findAllForAdmin({
         listReq.input("isDelete", sql.TinyInt, Number(isDelete));
     }
 
-    if (role !== null && role !== undefined) {
+    if (Array.isArray(role)) {
+        if (role.length > 0) {
+            const placeholders = role.map((item, index) => `@role${index}`);
+            whereClauses.push(`role IN (${placeholders.join(", ")})`);
+            role.forEach((item, index) => {
+                countReq.input(`role${index}`, sql.VarChar(20), String(item));
+                listReq.input(`role${index}`, sql.VarChar(20), String(item));
+            });
+        }
+    } else if (role !== null && role !== undefined) {
         whereClauses.push("role = @role");
         countReq.input("role", sql.VarChar(20), String(role));
         listReq.input("role", sql.VarChar(20), String(role));

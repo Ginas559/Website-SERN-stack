@@ -1,5 +1,6 @@
 const branchService = require("../services/branchService");
 const branchInventoryService = require("../services/branchInventoryService");
+const { assertBranchMatch } = require("../middleware/branchScopeMiddleware");
 
 async function getPublicAll(req, res, next) {
     try {
@@ -28,9 +29,12 @@ async function getPublicById(req, res, next) {
 async function adminGetAll(req, res, next) {
     try {
         const branches = await branchService.adminGetAllBranches();
+        const data = req.scopedBranchId !== null
+            ? branches.filter((branch) => Number(branch.id) === Number(req.scopedBranchId))
+            : branches;
         return res.status(200).json({
             status: "success",
-            data: branches
+            data
         });
     } catch (error) {
         return next(error);
@@ -39,6 +43,7 @@ async function adminGetAll(req, res, next) {
 
 async function adminGetById(req, res, next) {
     try {
+        assertBranchMatch(req, req.params.id);
         const branch = await branchService.adminGetBranchById(req.params.id);
         return res.status(200).json({
             status: "success",
@@ -90,6 +95,7 @@ async function adminDelete(req, res, next) {
 
 async function adminGetInventory(req, res, next) {
     try {
+        assertBranchMatch(req, req.params.id);
         const result = await branchInventoryService.getBranchInventory(req.params.id, req.query);
         return res.status(200).json({
             status: "success",
@@ -102,6 +108,7 @@ async function adminGetInventory(req, res, next) {
 
 async function adminUpdateInventoryItem(req, res, next) {
     try {
+        assertBranchMatch(req, req.params.id);
         const result = await branchInventoryService.updateBranchBookStock(
             req.params.id,
             req.params.bookId,

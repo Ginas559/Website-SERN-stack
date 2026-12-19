@@ -11,6 +11,7 @@ import {
 } from '../common/Icons'
 import NotificationBell from '../NotificationBell'
 import BookStoreMark from '../common/BookStoreMark'
+import { canUseShoppingFeatures } from '../../utils/navigationHistory'
 import './Header.css'
 
 export default function Header({
@@ -26,6 +27,8 @@ export default function Header({
   onQuickSearch = null,
 }) {
   const [searchValue, setSearchValue] = useState('')
+  // KAN-203 Phase 3: Giỏ hàng / Yêu thích / Đơn mua chỉ dành Guest + Customer (helper dùng chung)
+  const canShop = canUseShoppingFeatures(user)
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
@@ -85,7 +88,8 @@ export default function Header({
             <span className="brand-name">BookStore</span>
           </div>
 
-          <form className="lumina-search-form" onSubmit={handleSearchSubmit}>
+          {!isShipper && (
+            <form className="lumina-search-form" onSubmit={handleSearchSubmit}>
             <div className="search-input-wrap">
               <input
                 type="text"
@@ -111,50 +115,59 @@ export default function Header({
                 <span>Tìm kiếm</span>
               </button>
             </div>
-          </form>
+            </form>
+          )}
 
           <nav className="lumina-nav-actions">
-            <button
-              type="button"
-              className={`lumina-nav-pill-btn shop-pill ${activeTab === 'books' ? 'active' : ''}`}
-              onClick={() => navigateTo({ tab: 'books', bookId: null })}
-              title="Cửa hàng sách"
-            >
-              <BookIcon className="pill-icon" size={16} />
-              <span className="pill-label">Cửa hàng sách</span>
-            </button>
+            {!isShipper && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn shop-pill ${activeTab === 'books' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'books', bookId: null })}
+                title="Cửa hàng sách"
+              >
+                <BookIcon className="pill-icon" size={16} />
+                <span className="pill-label">Cửa hàng sách</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              className={`lumina-nav-pill-btn community-pill ${activeTab === 'community' ? 'active' : ''}`}
-              onClick={() => navigateTo({ tab: 'community' })}
-              title="Cộng đồng đọc sách"
-            >
-              <MaterialCommunityIcon name="account-group-outline" className="pill-icon" size={16} />
-              <span className="pill-label">Cộng đồng</span>
-            </button>
+            {!isShipper && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn community-pill ${activeTab === 'community' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'community' })}
+                title="Cộng đồng đọc sách"
+              >
+                <MaterialCommunityIcon name="account-group-outline" className="pill-icon" size={16} />
+                <span className="pill-label">Cộng đồng</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              className={`lumina-nav-pill-btn cart-pill ${activeTab === 'cart' ? 'active' : ''}`}
-              onClick={() => navigateTo({ tab: 'cart' })}
-              title="Giỏ hàng"
-            >
-              <CartIcon className="pill-icon" size={16} />
-              <span className="pill-label">Giỏ hàng</span>
-              <span className="pill-badge">{cartBadgeCount}</span>
-            </button>
+            {canShop && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn cart-pill ${activeTab === 'cart' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'cart' })}
+                title="Giỏ hàng"
+              >
+                <CartIcon className="pill-icon" size={16} />
+                <span className="pill-label">Giỏ hàng</span>
+                <span className="pill-badge">{cartBadgeCount}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              className={`lumina-nav-pill-btn wishlist-pill ${activeTab === 'wishlist' ? 'active' : ''}`}
-              onClick={() => navigateTo({ tab: 'wishlist' })}
-              title="Danh sách yêu thích"
-            >
-              <HeartIcon className="pill-icon" size={16} />
-              <span className="pill-label">Yêu thích</span>
-              <span className="pill-badge wishlist-badge">{wishlistBadgeCount}</span>
-            </button>
+            {canShop && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn wishlist-pill ${activeTab === 'wishlist' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'wishlist' })}
+                title="Danh sách yêu thích"
+              >
+                <HeartIcon className="pill-icon" size={16} />
+                <span className="pill-label">Yêu thích</span>
+                <span className="pill-badge wishlist-badge">{wishlistBadgeCount}</span>
+              </button>
+            )}
 
             {['Customer', 'Employee', 'Manager', 'Admin'].includes(user?.role) && (
               <button
@@ -168,7 +181,7 @@ export default function Header({
               </button>
             )}
 
-            {user && !isEmployee && (
+            {user?.role === 'Customer' && (
               <button
                 type="button"
                 className={`lumina-nav-pill-btn orders-pill ${activeTab === 'orders' ? 'active' : ''}`}
@@ -180,39 +193,15 @@ export default function Header({
               </button>
             )}
 
-            {isEmployee && (
-              <button
-                type="button"
-                className={`lumina-nav-pill-btn shipper-pill ${activeTab === 'employee-orders' ? 'active' : ''}`}
-                onClick={() => navigateTo({ tab: 'employee-orders' })}
-                title="Quản lý đơn hàng chi nhánh"
-              >
-                <PackageIcon className="pill-icon" size={16} />
-                <span className="pill-label">Đơn chi nhánh</span>
-              </button>
-            )}
-
-            {hasAdminRole && (
+            {(hasAdminRole || isManager || isEmployee) && (
               <button
                 type="button"
                 className={`lumina-nav-pill-btn admin-pill ${activeTab === 'admin' ? 'active' : ''}`}
-                onClick={() => navigateTo({ tab: 'admin', adminTab: 'overview' })}
-                title="Quản trị hệ thống"
+                onClick={() => navigateTo({ tab: 'admin' })}
+                title="Khu vực quản trị theo vai trò"
               >
                 <ShieldCheckIcon className="pill-icon" size={16} />
                 <span className="pill-label">Quản trị</span>
-              </button>
-            )}
-
-            {isManager && (
-              <button
-                type="button"
-                className={`lumina-nav-pill-btn manager-pill ${activeTab === 'manager-staff' ? 'active' : ''}`}
-                onClick={() => navigateTo({ tab: 'manager-staff' })}
-                title="Danh sách nhân viên"
-              >
-                <UserIcon className="pill-icon" size={16} />
-                <span className="pill-label">Nhân viên</span>
               </button>
             )}
 

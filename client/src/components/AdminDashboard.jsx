@@ -46,9 +46,28 @@ import discountService from '../services/discountService'
 import userService from '../services/userService'
 import branchService from '../services/branchService'
 import reviewService from '../services/reviewService'
+import { ALLOWED_ADMIN_TABS_BY_ROLE } from '../utils/navigationHistory'
 import './AdminDashboard.css'
 
-function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
+const ADMIN_NAV_TABS = [
+  { key: 'overview', title: 'Tổng quan hệ thống', label: 'Tổng quan', Icon: BarChartIcon, iconSize: 16 },
+  { key: 'books', title: 'Quản lý Ấn phẩm Sách', label: 'Quản lý Ấn phẩm Sách', Icon: BookIcon, iconSize: 16 },
+  { key: 'categories', title: 'Quản lý Thể loại Sách', label: 'Quản lý Thể loại Sách', Icon: TagIcon, iconSize: 16 },
+  { key: 'orders', title: 'Quản lý Đơn hàng', label: 'Quản lý Đơn hàng', Icon: PackageIcon, iconSize: 16 },
+  { key: 'promotions', title: 'Quản lý Khuyến mãi', label: 'Quản lý Khuyến mãi', Icon: TicketIcon, iconSize: 16 },
+  { key: 'users', title: 'Quản lý Người dùng', label: 'Quản lý Người dùng', Icon: UsersIcon, iconSize: 16 },
+  { key: 'branches', title: 'Quản lý Chi nhánh và Tồn kho', label: 'Chi nhánh & tồn kho', Icon: PackageIcon, iconSize: 16 },
+  { key: 'reviews', title: 'Quản lý Đánh giá & Bình luận', label: 'Quản lý Đánh giá & Bình luận', Icon: MessageSquareIcon, iconSize: 17 },
+  { key: 'audit-logs', title: 'Nhật ký quản trị', label: 'Nhật ký quản trị', Icon: ShieldCheckIcon, iconSize: 16 },
+]
+
+const SIDEBAR_SUBTITLE_BY_ROLE = {
+  Admin: 'Quản trị hệ thống',
+  Manager: 'Quản lý chi nhánh',
+  Employee: 'Vận hành chi nhánh',
+}
+
+function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }) {
   const dispatch = useDispatch()
   const {
     adminBooks: books,
@@ -63,8 +82,17 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     loading: categoriesLoading,
   } = useSelector((state) => state.categories)
 
+  const allowedTabs = useMemo(
+    () => new Set(ALLOWED_ADMIN_TABS_BY_ROLE[userRole] || ALLOWED_ADMIN_TABS_BY_ROLE.Admin),
+    [userRole]
+  )
+  const isRoleAdmin = userRole === 'Admin'
+
   const [internalAdminTab, setInternalAdminTab] = useState('overview')
-  const adminTab = activeAdminTab || internalAdminTab
+  const requestedAdminTab = activeAdminTab || internalAdminTab
+  const adminTab = allowedTabs.has(requestedAdminTab)
+    ? requestedAdminTab
+    : (ALLOWED_ADMIN_TABS_BY_ROLE[userRole] || ALLOWED_ADMIN_TABS_BY_ROLE.Admin)[0]
   const [bookPage, setBookPage] = useState(1)
   const [bookSearch, setBookSearch] = useState('')
   const [bookStatusFilter, setBookStatusFilter] = useState('all')
@@ -202,6 +230,11 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => { isCurrent = false }
   }, [showToast])
 
+  // KAN-203: server trả đúng 1 chi nhánh cho Manager/Employee → derive bộ lọc chi nhánh mặc định (không setState trong effect)
+  const scopedBranch = !isRoleAdmin && adminBranches.length === 1 ? adminBranches[0] : null
+  const effectiveOrderBranchFilter = scopedBranch ? String(scopedBranch.id) : orderBranchFilter
+  const effectiveUserBranchFilter = scopedBranch ? String(scopedBranch.id) : userBranchFilter
+
   const fetchBooksData = useCallback((customQuery = null) => {
     const query = customQuery || {
       page: bookPage,
@@ -225,6 +258,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [dispatch, showToast])
 
   useEffect(() => {
+    // KAN-203: Manager/Employee bị server chặn 403 với API sách → không gọi khi tab không khả dụng
+    if (!allowedTabs.has('books')) return
     const query = {
       page: bookPage,
       limit: 10,
@@ -234,13 +269,14 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     const queryKey = JSON.stringify(query)
     if (!adminBooksNeedsReload && adminBooksQueryKey === queryKey) return
     fetchBooksData(query)
-  }, [adminTab, bookPage, bookSearch, bookStatusFilter, adminBooksQueryKey, adminBooksNeedsReload, fetchBooksData])
+  }, [adminTab, bookPage, bookSearch, bookStatusFilter, adminBooksQueryKey, adminBooksNeedsReload, fetchBooksData, allowedTabs])
 
   useEffect(() => {
     if (categoriesPrefetchRef.current) return
+    if (!allowedTabs.has('categories')) return
     categoriesPrefetchRef.current = true
     fetchCategoriesData()
-  }, [fetchCategoriesData])
+  }, [fetchCategoriesData, allowedTabs])
 
   useEffect(() => {
     let isCurrent = true
@@ -251,7 +287,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ...(orderStatusFilter !== 'all' ? { status: orderStatusFilter } : {}),
       ...(orderPaymentFilter !== 'all' ? { paymentMethod: orderPaymentFilter } : {}),
       ...(orderDeliveryTypeFilter !== 'all' ? { deliveryType: orderDeliveryTypeFilter } : {}),
-      ...(orderBranchFilter !== 'all' ? { branchId: orderBranchFilter } : {}),
+      ...(effectiveOrderBranchFilter !== 'all' ? { branchId: effectiveOrderBranchFilter } : {}),
       sortBy: orderSortBy,
       sortOrder: orderSortOrder,
     }
@@ -275,9 +311,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, orderBranchFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
+  }, [adminTab, orderPage, orderSearch, orderStatusFilter, orderPaymentFilter, orderDeliveryTypeFilter, effectiveOrderBranchFilter, orderSortBy, orderSortOrder, orderRefreshTrigger, showToast])
 
   useEffect(() => {
+    if (!allowedTabs.has('promotions')) return undefined
     let isCurrent = true
     const queryParams = {
       page: promoPage,
@@ -310,9 +347,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, promoPage, promoSearch, promoStatusFilter, promoRefreshTrigger, showToast])
+  }, [adminTab, promoPage, promoSearch, promoStatusFilter, promoRefreshTrigger, showToast, allowedTabs])
 
   useEffect(() => {
+    if (!allowedTabs.has('users')) return undefined
     let isCurrent = true
     const queryParams = {
       page: userPage,
@@ -320,7 +358,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ...(userSearch.trim() ? { search: userSearch.trim() } : {}),
       ...(userStatusFilter !== 'all' ? { isDelete: userStatusFilter } : {}),
       ...(userRoleFilter === 'admin' ? { role: 'Admin' } : userRoleFilter === 'customer' ? { role: 'Customer' } : userRoleFilter === 'shipper' ? { role: 'Shipper' } : userRoleFilter === 'manager' ? { role: 'Manager' } : userRoleFilter === 'employee' ? { role: 'Employee' } : {}),
-      ...(userBranchFilter !== 'all' ? { branchId: userBranchFilter } : {}),
+      ...(effectiveUserBranchFilter !== 'all' ? { branchId: effectiveUserBranchFilter } : {}),
       ...(userVipFilter !== 'all' ? { isVip: userVipFilter } : {}),
     }
     const cacheKey = JSON.stringify({ ...queryParams, refreshTrigger: userRefreshTrigger })
@@ -343,9 +381,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, userBranchFilter, userVipFilter, userRefreshTrigger, showToast])
+  }, [adminTab, userPage, userSearch, userStatusFilter, userRoleFilter, effectiveUserBranchFilter, userVipFilter, userRefreshTrigger, showToast, allowedTabs])
 
   useEffect(() => {
+    if (!allowedTabs.has('reviews')) return undefined
     let isCurrent = true
     const queryParams = {
       page: reviewPage,
@@ -374,9 +413,10 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     return () => {
       isCurrent = false
     }
-  }, [adminTab, reviewPage, reviewSearch, reviewStatusFilter, reviewRateFilter, reviewRefreshTrigger, showToast])
+  }, [adminTab, reviewPage, reviewSearch, reviewStatusFilter, reviewRateFilter, reviewRefreshTrigger, showToast, allowedTabs])
 
   const handleSelectAdminTab = useCallback((targetTab) => {
+    if (!allowedTabs.has(targetTab)) return
     if (targetTab === adminTab) return
     if (targetTab === 'orders' && !loadedOrderKeyRef.current) setOrdersLoading(true)
     if (targetTab === 'promotions' && !loadedPromoKeyRef.current) setPromosLoading(true)
@@ -387,7 +427,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
     } else {
       setInternalAdminTab(targetTab)
     }
-  }, [adminTab, onAdminTabChange])
+  }, [adminTab, onAdminTabChange, allowedTabs])
 
   const handleBookSearchChange = (value) => {
     setBookSearch(value)
@@ -471,7 +511,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       const body = typeof payload === 'object' && payload !== null
         ? payload
         : { status: payload, note: legacyNote }
-      await orderService.updateOrderStatus(orderId, body)
+      // KAN-203: Manager/Employee đổi trạng thái qua route admin có ép chi nhánh
+      if (isRoleAdmin) await orderService.updateOrderStatus(orderId, body)
+      else await orderService.updateAdminOrderStatus(orderId, body)
       dispatch(invalidateBooks())
       showToast('Cập nhật trạng thái đơn hàng thành công!')
       setAdminDataVersion((prev) => prev + 1)
@@ -484,7 +526,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       }
       throw err
     }
-  }, [dispatch, showToast])
+  }, [dispatch, showToast, isRoleAdmin])
 
   const loadShippers = useCallback(async () => {
     if (shippersLoading || shippers.length > 0) return
@@ -501,7 +543,9 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
 
   const handleAssignOrder = useCallback(async (orderId, payload) => {
     try {
-      await orderService.assignOrderToShipper(orderId, payload)
+      // KAN-203: Manager phân công shipper qua route admin có ép chi nhánh
+      if (isRoleAdmin) await orderService.assignOrderToShipper(orderId, payload)
+      else await orderService.assignAdminOrderToShipper(orderId, payload)
       showToast('Phân công shipper thành công!')
       setOrdersLoading(true)
       setOrderRefreshTrigger((prev) => prev + 1)
@@ -510,7 +554,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       if (error?.response?.status === 409 || String(error?.message || '').includes('đã có')) setOrderRefreshTrigger((prev) => prev + 1)
       throw error
     }
-  }, [showToast])
+  }, [showToast, isRoleAdmin])
 
   const handleOrderSearchChange = useCallback((val) => {
     if (val === orderSearch && orderPage === 1) return
@@ -846,92 +890,23 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
             <span className="admin-sidebar-mark">B</span>
             <div>
               <strong>BookWeb</strong>
-              <span>Quản trị hệ thống</span>
+              <span>{SIDEBAR_SUBTITLE_BY_ROLE[userRole] || SIDEBAR_SUBTITLE_BY_ROLE.Admin}</span>
             </div>
           </div>
           <div className="admin-sidebar-label">Điều hướng</div>
           <nav className="admin-navigation-tabs" aria-label="Điều hướng quản trị">
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'overview' ? 'active' : ''}`}
-          title="Tổng quan hệ thống"
-          onClick={() => handleSelectAdminTab('overview')}
-        >
-          <BarChartIcon size={16} />
-          <span>Tổng quan</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'books' ? 'active' : ''}`}
-          title="Quản lý Ấn phẩm Sách"
-          onClick={() => handleSelectAdminTab('books')}
-        >
-          <BookIcon size={16} />
-          <span>Quản lý Ấn phẩm Sách</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'categories' ? 'active' : ''}`}
-          title="Quản lý Thể loại Sách"
-          onClick={() => handleSelectAdminTab('categories')}
-        >
-          <TagIcon size={16} />
-          <span>Quản lý Thể loại Sách</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'orders' ? 'active' : ''}`}
-          title="Quản lý Đơn hàng"
-          onClick={() => handleSelectAdminTab('orders')}
-        >
-          <PackageIcon size={16} />
-          <span>Quản lý Đơn hàng</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'promotions' ? 'active' : ''}`}
-          title="Quản lý Khuyến mãi"
-          onClick={() => handleSelectAdminTab('promotions')}
-        >
-          <TicketIcon size={16} />
-          <span>Quản lý Khuyến mãi</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'users' ? 'active' : ''}`}
-          title="Quản lý Người dùng"
-          onClick={() => handleSelectAdminTab('users')}
-        >
-          <UsersIcon size={16} />
-          <span>Quản lý Người dùng</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'branches' ? 'active' : ''}`}
-          title="Quản lý Chi nhánh và Tồn kho"
-          onClick={() => handleSelectAdminTab('branches')}
-        >
-          <PackageIcon size={16} />
-          <span>Chi nhánh &amp; tồn kho</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'reviews' ? 'active' : ''}`}
-          title="Quản lý Đánh giá & Bình luận"
-          onClick={() => handleSelectAdminTab('reviews')}
-        >
-           <MessageSquareIcon size={17} />
-          <span>Quản lý Đánh giá &amp; Bình luận</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'audit-logs' ? 'active' : ''}`}
-          title="Nhật ký quản trị"
-          onClick={() => handleSelectAdminTab('audit-logs')}
-        >
-          <ShieldCheckIcon size={16} />
-          <span>Nhật ký quản trị</span>
-        </button>
+            {ADMIN_NAV_TABS.filter((navTab) => allowedTabs.has(navTab.key)).map((navTab) => (
+              <button
+                key={navTab.key}
+                type="button"
+                className={`admin-nav-tab ${adminTab === navTab.key ? 'active' : ''}`}
+                title={navTab.title}
+                onClick={() => handleSelectAdminTab(navTab.key)}
+              >
+                <navTab.Icon size={navTab.iconSize} />
+                <span>{navTab.label}</span>
+              </button>
+            ))}
           </nav>
         </aside>
 
@@ -956,6 +931,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onNavigateTab={handleSelectAdminTab}
           refreshKey={adminDataVersion}
           branches={adminBranches}
+          branchScoped={!isRoleAdmin}
+          scopedBranch={scopedBranch}
         />
       ) : adminTab === 'audit-logs' ? (
         <AdminAuditLogTable />
@@ -1014,7 +991,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={orderStatusFilter}
           paymentMethodFilter={orderPaymentFilter}
           deliveryTypeFilter={orderDeliveryTypeFilter}
-          branchFilter={orderBranchFilter}
+          branchFilter={effectiveOrderBranchFilter}
           branches={adminBranches}
           onBranchFilterChange={handleOrderBranchChange}
           sortBy={orderSortBy}
@@ -1027,6 +1004,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onResetFilters={handleResetOrderFilters}
           onPageChange={handleOrderPageChange}
           onUpdateStatus={handleUpdateOrderStatus}
+          userRole={userRole}
+          branchScoped={!isRoleAdmin}
           shippers={shippers}
           shippersLoading={shippersLoading}
           onLoadShippers={loadShippers}
@@ -1063,6 +1042,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
         </>
       ) : adminTab === 'branches' ? (
         <AdminBranchManagement
+          userRole={userRole}
+          readOnlyInventory={userRole === 'Employee'}
           branches={adminBranches}
           loading={adminBranchesLoading}
           loadError={adminBranchesLoadError}
@@ -1092,6 +1073,8 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
       ) : adminTab === 'users' ? (
         <AdminUserTable
           users={adminUsers}
+          userRole={userRole}
+          branchScoped={!isRoleAdmin}
           total={userTotal}
           page={userPage}
           totalPages={userTotalPages}
@@ -1100,7 +1083,7 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           statusFilter={userStatusFilter}
           roleFilter={userRoleFilter}
           vipFilter={userVipFilter}
-          branchFilter={userBranchFilter}
+          branchFilter={effectiveUserBranchFilter}
           branches={adminBranches}
           onSearchChange={handleUserSearchChange}
           onStatusFilterChange={handleUserStatusChange}

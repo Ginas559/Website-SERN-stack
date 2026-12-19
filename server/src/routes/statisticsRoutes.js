@@ -3,10 +3,11 @@ const { query } = require("express-validator");
 const controller = require("../controllers/statisticsController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { attachStaffBranchScope } = require("../middleware/branchScopeMiddleware");
 
 const router = express.Router();
 
-router.use(protect, restrictTo("Admin"));
+router.use(protect);
 
 const chartQueryValidators = [
     query("timeRange")
@@ -45,15 +46,18 @@ const chartQueryValidators = [
 
 router.get(
     "/overview",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [query("branchId").optional().isInt({ min: 1 }).withMessage("Mã chi nhánh không hợp lệ.").toInt()],
     validate,
     controller.getOverview
 );
 
-router.get("/revenue-orders", chartQueryValidators, validate, controller.getRevenueChart);
+router.get("/revenue-orders", restrictTo("Admin", "Manager"), attachStaffBranchScope, chartQueryValidators, validate, controller.getRevenueChart);
 
 router.get(
     "/top-books",
+    restrictTo("Admin"),
     [
         query("limit")
             .optional()
@@ -66,12 +70,13 @@ router.get(
     controller.getTopBooks
 );
 
-router.get("/categories", controller.getCategoryDistribution);
+router.get("/categories", restrictTo("Admin"), controller.getCategoryDistribution);
 
-router.get("/promotions", chartQueryValidators, validate, controller.getPromotionAnalytics);
+router.get("/promotions", restrictTo("Admin"), chartQueryValidators, validate, controller.getPromotionAnalytics);
 
 router.get(
     "/reviews",
+    restrictTo("Admin"),
     [
         query("limit")
             .optional()
@@ -86,6 +91,8 @@ router.get(
 
 router.get(
     "/summary",
+    restrictTo("Admin", "Manager"),
+    attachStaffBranchScope,
     [
         ...chartQueryValidators,
         query("branchId").optional().isInt({ min: 1, max: 2147483647 }).withMessage("Mã chi nhánh không hợp lệ.").toInt()

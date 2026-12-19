@@ -40,6 +40,8 @@ function AdminUserTable({
   vipFilter = 'all',
   branchFilter = 'all',
   branches = [],
+  userRole = 'Admin',
+  branchScoped = false,
   onSearchChange,
   onStatusFilterChange,
   onRoleFilterChange,
@@ -53,6 +55,8 @@ function AdminUserTable({
   onOpenStaffCreate,
   onManageStaff,
 }) {
+  // KAN-203: Manager chỉ xem nhân viên cùng chi nhánh, các thao tác chỉ Admin bị ẩn
+  const isAdminViewer = userRole === 'Admin'
   const [localSearch, setLocalSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
   const [sortBy, setSortBy] = useState('createdAt')
@@ -213,30 +217,34 @@ function AdminUserTable({
             onChange={(e) => onRoleFilterChange(e.target.value)}
           >
             <option value="all">Tất cả vai trò</option>
-            <option value="admin">Quản trị viên</option>
-            <option value="customer">Khách hàng</option>
+            {isAdminViewer && <option value="admin">Quản trị viên</option>}
+            {isAdminViewer && <option value="customer">Khách hàng</option>}
             <option value="shipper">Shipper</option>
-            <option value="manager">Manager</option>
+            {isAdminViewer && <option value="manager">Manager</option>}
             <option value="employee">Employee</option>
           </select>
-          <select
-            className="admin-filter-select"
-            value={branchFilter}
-            onChange={(e) => onBranchFilterChange(e.target.value)}
-            aria-label="Lọc theo chi nhánh"
-          >
-            <option value="all">Tất cả chi nhánh</option>
-            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}
-          </select>
-          <select
-            className="admin-filter-select"
-            value={vipFilter}
-            onChange={(e) => onVipFilterChange(e.target.value)}
-          >
-            <option value="all">Tất cả hạng</option>
-            <option value="1">Khách hàng VIP</option>
-            <option value="0">Thường</option>
-          </select>
+          {isAdminViewer && !branchScoped && (
+            <select
+              className="admin-filter-select"
+              value={branchFilter}
+              onChange={(e) => onBranchFilterChange(e.target.value)}
+              aria-label="Lọc theo chi nhánh"
+            >
+              <option value="all">Tất cả chi nhánh</option>
+              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>)}
+            </select>
+          )}
+          {isAdminViewer && (
+            <select
+              className="admin-filter-select"
+              value={vipFilter}
+              onChange={(e) => onVipFilterChange(e.target.value)}
+            >
+              <option value="all">Tất cả hạng</option>
+              <option value="1">Khách hàng VIP</option>
+              <option value="0">Thường</option>
+            </select>
+          )}
           <button
             type="button"
             className="admin-btn-reset-filters"
@@ -247,13 +255,15 @@ function AdminUserTable({
             <span>Xóa bộ lọc</span>
           </button>
         </div>
-        <button
-          type="button"
-          className="admin-btn-primary"
-          onClick={onOpenStaffCreate}
-        >
-          + Tạo tài khoản nhân viên
-        </button>
+        {isAdminViewer && (
+          <button
+            type="button"
+            className="admin-btn-primary"
+            onClick={onOpenStaffCreate}
+          >
+            + Tạo tài khoản nhân viên
+          </button>
+        )}
       </div>
 
       <div className="admin-table-wrapper">
@@ -309,19 +319,19 @@ function AdminUserTable({
               >
                 Ngày tạo {renderSortIndicator('createdAt')}
               </th>
-              <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
+              {isAdminViewer && <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>}
             </tr>
           </thead>
           <tbody className={loading && sortedUsers.length > 0 ? 'admin-tbody-loading' : ''}>
             {loading && sortedUsers.length === 0 ? (
               <tr>
-                <td colSpan="7" className="admin-table-empty">
+                <td colSpan={isAdminViewer ? 7 : 6} className="admin-table-empty">
                   Đang tải danh sách người dùng...
                 </td>
               </tr>
             ) : sortedUsers.length === 0 ? (
               <tr>
-                <td colSpan="7" className="admin-table-empty">
+                <td colSpan={isAdminViewer ? 7 : 6} className="admin-table-empty">
                   Không tìm thấy người dùng nào phù hợp.
                 </td>
               </tr>
@@ -414,40 +424,42 @@ function AdminUserTable({
                     <td>
                       <div className="admin-date-text">{formatDate(user.createdAt)}</div>
                     </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <div className="admin-table-actions" onClick={(event) => event.stopPropagation()}>
-                        {['Manager', 'Employee', 'Shipper'].includes(user.role) && !isBlocked && Number(user.isVerified) === 1 && (
-                          <button
-                            type="button"
-                            className="admin-btn-action"
-                            onClick={() => onManageStaff?.(user)}
-                            title="Điều chuyển chi nhánh hoặc đổi vai trò"
-                          >
-                            Quản lý
-                          </button>
-                        )}
-                        {isBlocked ? (
-                          <button
-                            type="button"
-                            className="admin-btn-action restore"
-                            onClick={() => setPendingRestoreUser(user)}
-                            title="Khôi phục tài khoản"
-                          >
-                             <MaterialCommunityIcon name="sync" size={15} />Mở khóa
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="admin-btn-action delete"
-                            disabled={hasAdminRole}
-                            onClick={() => onRequestBlock(user)}
-                            title={hasAdminRole ? 'Không thể khóa tài khoản Admin' : 'Khóa tài khoản'}
-                          >
-                             <MaterialCommunityIcon name="lock" size={15} />Khóa
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                    {isAdminViewer && (
+                      <td style={{ textAlign: 'center' }}>
+                        <div className="admin-table-actions" onClick={(event) => event.stopPropagation()}>
+                          {['Manager', 'Employee', 'Shipper'].includes(user.role) && !isBlocked && Number(user.isVerified) === 1 && (
+                            <button
+                              type="button"
+                              className="admin-btn-action"
+                              onClick={() => onManageStaff?.(user)}
+                              title="Điều chuyển chi nhánh hoặc đổi vai trò"
+                            >
+                              Quản lý
+                            </button>
+                          )}
+                          {isBlocked ? (
+                            <button
+                              type="button"
+                              className="admin-btn-action restore"
+                              onClick={() => setPendingRestoreUser(user)}
+                              title="Khôi phục tài khoản"
+                            >
+                               <MaterialCommunityIcon name="sync" size={15} />Mở khóa
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="admin-btn-action delete"
+                              disabled={hasAdminRole}
+                              onClick={() => onRequestBlock(user)}
+                              title={hasAdminRole ? 'Không thể khóa tài khoản Admin' : 'Khóa tài khoản'}
+                            >
+                               <MaterialCommunityIcon name="lock" size={15} />Khóa
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 )
               })

@@ -59,20 +59,28 @@ function getStatusBadge(status) {
   }
 }
 
-function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }) {
+function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [], branchScoped = false, scopedBranch = null }) {
   const [branchId, setBranchId] = useState('all')
   const [timeRange, setTimeRange] = useState('7days')
   const [groupBy, setGroupBy] = useState('day')
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
-  const selectedBranchQuery = branchId === 'all' ? {} : { branchId: Number(branchId) }
+  // KAN-203: Manager xem thống kê chỉ trong chi nhánh của mình → khoá bộ lọc chi nhánh (derived, không setState trong effect)
+  const lockedBranch = branchScoped ? (scopedBranch || (branches.length === 1 ? branches[0] : null)) : null
+  const effectiveBranchId = branchScoped && lockedBranch ? String(lockedBranch.id) : branchId
+  const selectedBranchQuery = effectiveBranchId === 'all' ? {} : { branchId: Number(effectiveBranchId) }
   const [queryParams, setQueryParams] = useState({ timeRange: '7days', groupBy: 'day' })
   const [loading, setLoading] = useState(true)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [dashboardData, setDashboardData] = useState(null)
   const [errorMsg, setErrorMsg] = useState(null)
 
+  const lockedBranchLabel = lockedBranch
+    ? `${lockedBranch.name}${lockedBranch.code ? ` (${lockedBranch.code})` : ''}`
+    : ''
+
   const handleBranchChange = (nextBranchId) => {
+    if (branchScoped) return
     setErrorMsg(null)
     setBranchId(nextBranchId)
     setLoading(true)
@@ -93,7 +101,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
     const nextGroupBy = val === '6months' || val === '12months' ? 'month' : 'day'
     setGroupBy(nextGroupBy)
     setLoading(true)
-    setQueryParams({ timeRange: val, groupBy: nextGroupBy, ...(branchId === 'all' ? {} : { branchId: Number(branchId) }) })
+    setQueryParams({ timeRange: val, groupBy: nextGroupBy, ...selectedBranchQuery })
   }
 
   const handleGroupByChange = (nextGroupBy) => {
@@ -109,7 +117,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
         return
       }
       setLoading(true)
-      setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy, ...(branchId === 'all' ? {} : { branchId: Number(branchId) }) })
+      setQueryParams({ startDate: customStart, endDate: customEnd, groupBy: nextGroupBy, ...selectedBranchQuery })
       return
     }
     setLoading(true)
@@ -229,17 +237,27 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
         </div>
 
         <div className="overview-controls">
-          <select
-            className="overview-range-select"
-            aria-label="Lọc tổng quan theo chi nhánh"
-            value={branchId}
-            onChange={(event) => handleBranchChange(event.target.value)}
-          >
-            <option value="all">Toàn hệ thống</option>
-            {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
-              <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
-            ))}
-          </select>
+          {branchScoped ? (
+            <span
+              className="admin-stat-chip"
+              title="Thống kê giới hạn theo chi nhánh của bạn"
+            >
+              <MaterialCommunityIcon name="store" size={14} style={{ marginRight: '6px' }} />
+              {lockedBranchLabel || 'Chi nhánh của bạn'}
+            </span>
+          ) : (
+            <select
+              className="overview-range-select"
+              aria-label="Lọc tổng quan theo chi nhánh"
+              value={branchId}
+              onChange={(event) => handleBranchChange(event.target.value)}
+            >
+              <option value="all">Toàn hệ thống</option>
+              {branches.filter((branch) => Number(branch.isDelete) !== 1).map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.name} ({branch.code})</option>
+              ))}
+            </select>
+          )}
 
           <select
             className="overview-range-select"
@@ -376,10 +394,10 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
         </div>
       </div>
 
-      <AdminAnalyticsCharts revenueChart={dashboardData?.revenueChart} loading={loading} branchScoped={branchId !== 'all'} />
+      <AdminAnalyticsCharts revenueChart={dashboardData?.revenueChart} loading={loading} branchScoped={effectiveBranchId !== 'all'} />
 
       <AdminCatalogAnalyticsCharts
-        branchScoped={branchId !== 'all'}
+        branchScoped={effectiveBranchId !== 'all'}
         categories={dashboardData?.categories}
         topBooks={topBooks}
         booksOverview={books}
@@ -388,7 +406,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
         promotionAnalytics={dashboardData?.promotionAnalytics}
         promotionsOverview={promotions}
         loading={loading}
-        onNavigateTab={onNavigateTab}
+        onNavigateTab={branchScoped ? undefined : onNavigateTab}
       />
 
       <div className="overview-two-col-grid">
@@ -584,7 +602,7 @@ function AdminOverviewDashboard({ onNavigateTab, refreshKey = 0, branches = [] }
               <FlameIcon size={18} style={{ marginRight: '8px', color: '#f59e0b' }} />
               <span>Top Ấn Phẩm Bán Chạy Nhất</span>
             </h3>
-            {onNavigateTab ? (
+            {onNavigateTab && !branchScoped ? (
               <button
                 type="button"
                 className="overview-panel-action-btn"
