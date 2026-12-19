@@ -61,7 +61,7 @@ function getQuickActions(order) {
   return []
 }
 
-export default function EmployeeOrdersPage({ navigateTo = null }) {
+export default function EmployeeOrdersPage({ navigateTo = null, embedded = false, onOpenChat = null, onStatsChange = null }) {
   const [orders, setOrders] = useState([])
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -170,6 +170,11 @@ export default function EmployeeOrdersPage({ navigateTo = null }) {
     ]
   }, [orders])
 
+  useEffect(() => {
+    if (typeof onStatsChange !== 'function') return
+    onStatsChange(pageStats.map((stat) => ({ label: stat.label, value: stat.value, success: stat.tone === 'success' })))
+  }, [pageStats, onStatsChange])
+
   const visibleOrders = useMemo(() => {
     const query = quickQuery.trim().toLowerCase()
     if (!query) return orders
@@ -181,91 +186,104 @@ export default function EmployeeOrdersPage({ navigateTo = null }) {
 
   const quickActions = selectedOrder ? getQuickActions(selectedOrder) : []
 
+  const canOpenChat = typeof onOpenChat === 'function' || typeof navigateTo === 'function'
+  const openChatTab = () => {
+    if (typeof onOpenChat === 'function') onOpenChat()
+    else if (typeof navigateTo === 'function') navigateTo({ tab: 'chat' })
+  }
+
   return (
     <section className="employee-orders-page">
-      <StaffWorkspaceHeader
-        eyebrow="Vận hành chi nhánh"
-        title="Đơn hàng chi nhánh"
-        titleId="employee-orders-title"
-        description="Danh sách chỉ bao gồm đơn được gán cho chi nhánh hiện tại của bạn."
-        stats={pageStats}
-        actions={(
-          <>
-            <button type="button" className="employee-orders-action" onClick={() => setRefreshKey((value) => value + 1)}>
+      {!embedded && (
+        <StaffWorkspaceHeader
+          eyebrow="Vận hành chi nhánh"
+          title="Đơn hàng chi nhánh"
+          titleId="employee-orders-title"
+          description="Danh sách chỉ bao gồm đơn được gán cho chi nhánh hiện tại của bạn."
+          stats={pageStats}
+        />
+      )}
+
+      <div className="admin-table-container">
+        <div className="admin-toolbar">
+          <div className="admin-toolbar-filters">
+            <div className="employee-orders-pills" role="group" aria-label="Lọc theo trạng thái">
+              {QUICK_FILTERS.map((filter) => (
+                <button
+                  key={filter.value}
+                  type="button"
+                  className={`employee-orders-pill ${statusFilter === filter.value ? 'active' : ''}`}
+                  onClick={() => { setPage(1); setStatusFilter(filter.value) }}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            <input
+              type="search"
+              className="admin-search-input"
+              value={quickQuery}
+              onChange={(event) => setQuickQuery(event.target.value)}
+              placeholder="Lọc nhanh mã đơn hoặc tên người nhận trên trang"
+              maxLength="255"
+              aria-label="Lọc nhanh đơn hàng trên trang hiện tại"
+            />
+            <label className="employee-orders-filter">
+              Trạng thái
+              <select className="admin-filter-select" value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}>
+                <option value="all">Tất cả</option>
+                {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="admin-toolbar-filters">
+            <button type="button" className="admin-btn-secondary" onClick={() => setRefreshKey((value) => value + 1)}>
               <MaterialCommunityIcon name="refresh" size={15} />
               Làm mới
             </button>
-            {typeof navigateTo === 'function' && (
-              <button type="button" className="employee-orders-action" onClick={() => navigateTo({ tab: 'chat' })}>
+            {canOpenChat && (
+              <button type="button" className="admin-btn-secondary" onClick={openChatTab}>
                 <MaterialCommunityIcon name="message" size={15} />
                 Chat tư vấn
               </button>
             )}
-          </>
+          </div>
+        </div>
+
+        {error && <div className="employee-orders-alert error" role="alert">{error}</div>}
+        <div className={`admin-table-wrapper${refreshing ? ' is-refreshing' : ''}`} aria-busy={loading}>
+          <table className="admin-table employee-orders-table">
+            <thead><tr><th>Mã đơn hàng</th><th>Ngày tạo</th><th>Người nhận</th><th>Trạng thái</th><th>Tổng tiền</th><th /></tr></thead>
+            <tbody>
+              {!hasLoadedOnce ? (
+                <tr><td colSpan="6" className="employee-orders-empty">Đang tải đơn hàng...</td></tr>
+              ) : orders.length === 0 ? (
+                <tr><td colSpan="6" className="employee-orders-empty">Chi nhánh hiện chưa có đơn hàng phù hợp.</td></tr>
+              ) : visibleOrders.length === 0 ? (
+                <tr><td colSpan="6" className="employee-orders-empty">Không có đơn khớp bộ lọc nhanh trên trang này.</td></tr>
+              ) : visibleOrders.map((order) => (
+                <tr key={order.id}>
+                  <td className="employee-order-id">{order.id}</td>
+                  <td>{formatDate(order.createdAt)}</td>
+                  <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
+                  <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
+                  <td>{formatMoney(order.total)}</td>
+                  <td><div className="admin-table-actions"><button type="button" className="admin-btn-action detail" onClick={() => openOrder(order.id)}>Chi tiết</button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {totalPages > 1 && (
+          <div className="admin-pagination">
+            <div className="admin-pagination-info">Hiển thị <strong>{visibleOrders.length}</strong> đơn hàng trên trang</div>
+            <div className="admin-pagination-controls">
+              <button type="button" className="admin-btn-secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
+              <span className="admin-page-current">Trang {page} / {totalPages}</span>
+              <button type="button" className="admin-btn-secondary" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
+            </div>
+          </div>
         )}
-      />
-
-      <div className="employee-orders-toolbar">
-        <div className="employee-orders-pills" role="group" aria-label="Lọc theo trạng thái">
-          {QUICK_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              className={`employee-orders-pill ${statusFilter === filter.value ? 'active' : ''}`}
-              onClick={() => { setPage(1); setStatusFilter(filter.value) }}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
-        <div className="employee-orders-toolbar__inputs">
-          <input
-            type="search"
-            className="employee-orders-quick-search"
-            value={quickQuery}
-            onChange={(event) => setQuickQuery(event.target.value)}
-            placeholder="Lọc nhanh mã đơn hoặc tên người nhận trên trang"
-            maxLength="255"
-            aria-label="Lọc nhanh đơn hàng trên trang hiện tại"
-          />
-          <label className="employee-orders-filter">
-            Trạng thái
-            <select value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}>
-              <option value="all">Tất cả</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-        </div>
-      </div>
-
-      {error && <div className="employee-orders-alert error" role="alert">{error}</div>}
-      <div className={`employee-orders-table-wrap${refreshing ? ' is-refreshing' : ''}`} aria-busy={loading}>
-        <table className="employee-orders-table">
-          <thead><tr><th>Mã đơn hàng</th><th>Ngày tạo</th><th>Người nhận</th><th>Trạng thái</th><th>Tổng tiền</th><th /></tr></thead>
-          <tbody>
-            {!hasLoadedOnce ? (
-              <tr><td colSpan="6" className="employee-orders-empty">Đang tải đơn hàng...</td></tr>
-            ) : orders.length === 0 ? (
-              <tr><td colSpan="6" className="employee-orders-empty">Chi nhánh hiện chưa có đơn hàng phù hợp.</td></tr>
-            ) : visibleOrders.length === 0 ? (
-              <tr><td colSpan="6" className="employee-orders-empty">Không có đơn khớp bộ lọc nhanh trên trang này.</td></tr>
-            ) : visibleOrders.map((order) => (
-              <tr key={order.id}>
-                <td className="employee-order-id">{order.id}</td>
-                <td>{formatDate(order.createdAt)}</td>
-                <td><strong>{order.recipientName || order.receiverName || order.shippingInfo?.receiverName || '—'}</strong><div className="employee-order-branch">{order.branchInfo?.name || order.current_branch_name || 'Chi nhánh'}</div></td>
-                <td><span className={`employee-order-status status-${order.status}`}>{STATUS_LABELS[order.status] || 'Không rõ'}</span></td>
-                <td>{formatMoney(order.total)}</td>
-                <td><button type="button" className="employee-order-open" onClick={() => openOrder(order.id)}>Chi tiết</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {totalPages > 1 && <div className="employee-orders-pagination">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
-          <span>Trang {page} / {totalPages}</span>
-          <button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
-        </div>}
       </div>
 
       <StaffDetailModal open={Boolean(selectedOrderId)} title="Chi tiết đơn hàng" onClose={closeDetail}>

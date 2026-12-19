@@ -4,69 +4,7 @@
   color: #0f172a;
 }
 
-.manager-staff-page .staff-workspace-eyebrow {
-  color: #0088a9;
-}
-
-.manager-staff-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 8px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.manager-staff-action:hover {
-  border-color: #0088a9;
-  color: #007390;
-}
-
-.manager-staff-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 18px;
-  padding: 14px 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #ffffff;
-}
-
-.manager-staff-toolbar__search {
-  display: grid;
-  gap: 8px;
-  flex: 1 1 320px;
-  max-width: 520px;
-}
-
-.manager-staff-toolbar label {
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.manager-staff-toolbar input {
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  color: #0f172a;
-  font: inherit;
-}
-
-.manager-staff-toolbar input:focus {
-  border-color: #0088a9;
-  outline: 2px solid rgba(0, 136, 169, 0.15);
-}
+.admin-management-content .manager-staff-page { width: 100%; margin: 0; }
 
 .manager-staff-pills {
   display: flex;
@@ -97,21 +35,18 @@
   color: #ffffff;
 }
 
-.manager-staff-table-wrap {
+.manager-staff-page .admin-table-container {
   display: flex;
   flex-direction: column;
-  min-height: 420px;
-  overflow-x: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #ffffff;
 }
 
-.manager-staff-table {
-  width: 100%;
+.manager-staff-page .admin-table-wrapper {
+  min-height: 420px;
+}
+
+.manager-staff-page .admin-table {
+  min-width: 760px;
   table-layout: fixed;
-  border-collapse: collapse;
-  text-align: left;
 }
 
 .manager-staff-table th:nth-child(1),
@@ -125,23 +60,7 @@
 .manager-staff-table th:nth-child(5),
 .manager-staff-table td:nth-child(5) { width: 12%; }
 .manager-staff-table th:nth-child(6),
-.manager-staff-table td:nth-child(6) { width: 14%; }
-
-.manager-staff-table th,
-.manager-staff-table td {
-  padding: 14px 16px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.manager-staff-table th {
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.82rem;
-}
-
-.manager-staff-table tbody tr:last-child td {
-  border-bottom: 0;
-}
+.manager-staff-table td:nth-child(6) { width: 210px; }
 
 .manager-staff-name {
   display: flex;
@@ -174,50 +93,6 @@
 .manager-staff-verification.pending {
   background: #fef3c7;
   color: #92400e;
-}
-
-.manager-staff-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.manager-staff-detail-button,
-.manager-staff-chat-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 6px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.manager-staff-detail-button:hover {
-  border-color: #0088a9;
-  color: #007390;
-}
-
-.manager-staff-chat-button {
-  border-color: #0088a9;
-  background: #0088a9;
-  color: #ffffff;
-}
-
-.manager-staff-chat-button:hover:not(:disabled) {
-  background: #007390;
-}
-
-.manager-staff-chat-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .manager-staff-detail {
@@ -306,8 +181,7 @@
   cursor: pointer;
 }
 
-.manager-staff-error button,
-.manager-staff-pagination button {
+.manager-staff-error button {
   min-height: 38px;
   padding: 7px 14px;
   border: 1px solid #cbd5e1;
@@ -319,57 +193,14 @@
   cursor: pointer;
 }
 
-.manager-staff-error button:hover,
-.manager-staff-pagination button:hover:not(:disabled) {
+.manager-staff-error button:hover {
   border-color: #0088a9;
   color: #007390;
-}
-
-.manager-staff-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 4px;
-  color: #64748b;
-}
-
-.manager-staff-pagination > div {
-  display: flex;
-  gap: 8px;
-}
-
-.manager-staff-pagination button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 @media (max-width: 640px) {
   .manager-staff-page {
     width: calc(100% - 28px);
     margin: 22px auto;
-  }
-
-  .manager-staff-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .manager-staff-toolbar__search {
-    max-width: none;
-  }
-
-  .manager-staff-table {
-    min-width: 760px;
-    flex: 0 0 auto;
-  }
-
-  .manager-staff-pagination {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .manager-staff-pagination > div {
-    justify-content: space-between;
   }
 }

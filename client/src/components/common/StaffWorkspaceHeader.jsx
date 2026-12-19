@@ -6,7 +6,6 @@ export default function StaffWorkspaceHeader({
   titleId,
   description,
   stats = [],
-  actions = null,
 }) {
   return (
     <header className="staff-workspace-header">
@@ -15,7 +14,6 @@ export default function StaffWorkspaceHeader({
         <h1 id={titleId} className="staff-workspace-title">{title}</h1>
         {description && <p className="staff-workspace-description">{description}</p>}
       </div>
-      {actions && <div className="staff-workspace-actions">{actions}</div>}
       {stats.length > 0 && (
         <ul className="staff-workspace-stats">
           {stats.map((stat) => (

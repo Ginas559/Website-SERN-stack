@@ -13,8 +13,6 @@ import PaymentResult from './components/PaymentResult'
 import OrderHistoryPage from './components/OrderHistoryPage'
 import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
-import ManagerStaffPage from './components/ManagerStaffPage'
-import EmployeeOrdersPage from './components/EmployeeOrdersPage'
 import ChatWorkspace from './components/ChatWorkspace'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
@@ -749,15 +747,18 @@ function App() {
         />
       ) : activeTab === 'admin' && hasAdminRoleAccess ? (
         <AdminDashboard
+          userRole="Admin"
+          currentUser={user}
           activeAdminTab={adminTab}
           onAdminTabChange={(nextAdminTab) => navigateTo({ tab: 'admin', adminTab: nextAdminTab })}
+          navigateTo={navigateTo}
         />
       ) : activeTab === 'shipper' && isShipper ? (
         <ShipperAssignments />
       ) : activeTab === 'manager-staff' && isManager ? (
-        <ManagerStaffPage navigateTo={navigateTo} />
+        <AdminDashboard userRole="Manager" currentUser={user} navigateTo={navigateTo} />
       ) : activeTab === 'employee-orders' && isEmployee ? (
-        <EmployeeOrdersPage navigateTo={navigateTo} />
+        <AdminDashboard userRole="Employee" currentUser={user} navigateTo={navigateTo} />
       ) : activeTab === 'chat' && (
         isUserCustomer(user) || isUserEmployee(user) || isUserManager(user) || hasAdminRole(user)
       ) ? (

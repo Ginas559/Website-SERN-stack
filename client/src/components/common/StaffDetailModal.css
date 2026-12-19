@@ -46,14 +46,14 @@
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #007390;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
 .staff-detail-modal__close:hover {
-  border-color: #94a3b8;
+  border-color: #0088a9;
 }
 
 .staff-detail-modal__body {

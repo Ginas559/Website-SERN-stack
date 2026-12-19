@@ -8,7 +8,7 @@
 
 .staff-workspace-eyebrow {
   margin: 0;
-  color: #2563eb;
+  color: #0088a9;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -24,13 +24,6 @@
 .staff-workspace-description {
   margin: 0;
   color: #64748b;
-}
-
-.staff-workspace-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
 }
 
 .staff-workspace-stats {

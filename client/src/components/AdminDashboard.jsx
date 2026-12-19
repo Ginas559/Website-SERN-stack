@@ -31,6 +31,10 @@ import AdminReviewTable from './AdminReviewTable'
 import AdminOverviewDashboard from './AdminOverviewDashboard'
 import AdminAuditLogTable from './AdminAuditLogTable'
 import AdminBranchManagement from './AdminBranchManagement'
+import EmployeeOrdersPage from './EmployeeOrdersPage'
+import ManagerStaffPage from './ManagerStaffPage'
+import ChatWorkspace from './ChatWorkspace'
+import AdminDashboardShell from './common/AdminDashboardShell'
 import {
   BarChartIcon,
   BookIcon,
@@ -48,7 +52,19 @@ import branchService from '../services/branchService'
 import reviewService from '../services/reviewService'
 import './AdminDashboard.css'
 
-function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
+const ADMIN_TABS = [
+  { id: 'overview', label: 'Tổng quan', title: 'Tổng quan hệ thống', icon: BarChartIcon },
+  { id: 'books', label: 'Quản lý Ấn phẩm Sách', title: 'Quản lý Ấn phẩm Sách', icon: BookIcon },
+  { id: 'categories', label: 'Quản lý Thể loại Sách', title: 'Quản lý Thể loại Sách', icon: TagIcon },
+  { id: 'orders', label: 'Quản lý Đơn hàng', title: 'Quản lý Đơn hàng', icon: PackageIcon },
+  { id: 'promotions', label: 'Quản lý Khuyến mãi', title: 'Quản lý Khuyến mãi', icon: TicketIcon },
+  { id: 'users', label: 'Quản lý Người dùng', title: 'Quản lý Người dùng', icon: UsersIcon },
+  { id: 'branches', label: 'Chi nhánh & tồn kho', title: 'Quản lý Chi nhánh và Tồn kho', icon: PackageIcon },
+  { id: 'reviews', label: 'Quản lý Đánh giá & Bình luận', title: 'Quản lý Đánh giá & Bình luận', icon: MessageSquareIcon, iconSize: 17 },
+  { id: 'audit-logs', label: 'Nhật ký quản trị', title: 'Nhật ký quản trị', icon: ShieldCheckIcon },
+]
+
+function AdminWorkspace({ activeAdminTab, onAdminTabChange }) {
   const dispatch = useDispatch()
   const {
     adminBooks: books,
@@ -833,124 +849,96 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
   }, [adminTab, bookTotal, categories.length, activeCategories.length, orderTotal, promoTotal, userTotal, adminBranches.length, reviewTotal])
 
   return (
-    <div className="admin-container">
-      {toast && (
+    <AdminDashboardShell
+      brandTitle="Quản trị hệ thống"
+      tabs={ADMIN_TABS}
+      activeTab={adminTab}
+      onTabChange={handleSelectAdminTab}
+      title={tabHeader.title}
+      stats={tabHeader.stats}
+      overlay={toast ? (
         <div className={`admin-toast ${toast.type}`}>
           {toast.text}
         </div>
+      ) : null}
+      footer={(
+        <>
+      <AdminBookModal
+        isOpen={adminTab === 'books' && bookModalOpen}
+        mode={bookModalMode}
+        book={currentBook}
+        categories={activeCategories}
+        onClose={() => setBookModalOpen(false)}
+        onSave={handleSaveBook}
+      />
+
+      <AdminCategoryModal
+        isOpen={adminTab === 'categories' && categoryModalOpen}
+        mode={categoryModalMode}
+        category={currentCategory}
+        onClose={() => setCategoryModalOpen(false)}
+        onSave={handleSaveCategory}
+      />
+
+      <AdminPromotionModal
+        isOpen={adminTab === 'promotions' && promoModalOpen}
+        mode={promoModalMode}
+        promotion={currentPromo}
+        onClose={() => setPromoModalOpen(false)}
+        onSave={handleSavePromotion}
+      />
+
+      <AdminUserBlockModal
+        isOpen={adminTab === 'users' && userBlockModalOpen}
+        user={userBlockTarget}
+        onClose={() => {
+          setUserBlockModalOpen(false)
+          setUserBlockTarget(null)
+        }}
+        onConfirmBlock={handleConfirmBlockUser}
+      />
+
+      <AdminUserDetailModal
+        isOpen={adminTab === 'users' && userDetailModalOpen}
+        user={userDetailTarget}
+        onClose={() => {
+          setUserDetailModalOpen(false)
+          setUserDetailTarget(null)
+        }}
+      />
+
+      {(adminTab === 'users' || adminTab === 'branches') && staffAccountModalOpen && (
+        <AdminStaffAccountModal
+          isOpen
+          onClose={() => {
+            setStaffAccountModalOpen(false)
+            setStaffAccountContext(null)
+          }}
+          onSubmit={async (formData) => {
+            await handleCreateStaffAccount(formData)
+            if (staffAccountContext) await loadAdminBranches()
+          }}
+          initialRole={staffAccountContext ? 'Manager' : undefined}
+          initialBranchId={staffAccountContext?.branchId}
+          notice={staffAccountContext
+            ? `Chi nhánh “${staffAccountContext.branchName}” chưa có Manager đã xác minh OTP nên chưa kích hoạt được. Tạo tài khoản ở đây, sau đó nhân viên nhập OTP rồi quay lại mục Chi nhánh để kích hoạt.`
+            : undefined}
+        />
       )}
 
-      <div className="admin-layout">
-        <aside className="admin-sidebar">
-          <div className="admin-sidebar-brand">
-            <span className="admin-sidebar-mark">B</span>
-            <div>
-              <strong>BookWeb</strong>
-              <span>Quản trị hệ thống</span>
-            </div>
-          </div>
-          <div className="admin-sidebar-label">Điều hướng</div>
-          <nav className="admin-navigation-tabs" aria-label="Điều hướng quản trị">
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'overview' ? 'active' : ''}`}
-          title="Tổng quan hệ thống"
-          onClick={() => handleSelectAdminTab('overview')}
-        >
-          <BarChartIcon size={16} />
-          <span>Tổng quan</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'books' ? 'active' : ''}`}
-          title="Quản lý Ấn phẩm Sách"
-          onClick={() => handleSelectAdminTab('books')}
-        >
-          <BookIcon size={16} />
-          <span>Quản lý Ấn phẩm Sách</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'categories' ? 'active' : ''}`}
-          title="Quản lý Thể loại Sách"
-          onClick={() => handleSelectAdminTab('categories')}
-        >
-          <TagIcon size={16} />
-          <span>Quản lý Thể loại Sách</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'orders' ? 'active' : ''}`}
-          title="Quản lý Đơn hàng"
-          onClick={() => handleSelectAdminTab('orders')}
-        >
-          <PackageIcon size={16} />
-          <span>Quản lý Đơn hàng</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'promotions' ? 'active' : ''}`}
-          title="Quản lý Khuyến mãi"
-          onClick={() => handleSelectAdminTab('promotions')}
-        >
-          <TicketIcon size={16} />
-          <span>Quản lý Khuyến mãi</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'users' ? 'active' : ''}`}
-          title="Quản lý Người dùng"
-          onClick={() => handleSelectAdminTab('users')}
-        >
-          <UsersIcon size={16} />
-          <span>Quản lý Người dùng</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'branches' ? 'active' : ''}`}
-          title="Quản lý Chi nhánh và Tồn kho"
-          onClick={() => handleSelectAdminTab('branches')}
-        >
-          <PackageIcon size={16} />
-          <span>Chi nhánh &amp; tồn kho</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'reviews' ? 'active' : ''}`}
-          title="Quản lý Đánh giá & Bình luận"
-          onClick={() => handleSelectAdminTab('reviews')}
-        >
-           <MessageSquareIcon size={17} />
-          <span>Quản lý Đánh giá &amp; Bình luận</span>
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-tab ${adminTab === 'audit-logs' ? 'active' : ''}`}
-          title="Nhật ký quản trị"
-          onClick={() => handleSelectAdminTab('audit-logs')}
-        >
-          <ShieldCheckIcon size={16} />
-          <span>Nhật ký quản trị</span>
-        </button>
-          </nav>
-        </aside>
-
-        <main className="admin-main-content">
-          <div className="admin-header">
-            <h1 className="admin-title">{tabHeader.title}</h1>
-            {tabHeader.stats.length > 0 && (
-              <div className="admin-stat-chips">
-                {tabHeader.stats.map((stat) => (
-                  <span className="admin-stat-chip" key={stat.label}>
-                    {stat.label}
-                    <strong className={stat.success ? 'is-success' : undefined}>{stat.value}</strong>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <section className="admin-management-content">
+      {adminTab === 'users' && staffManageTarget && (
+        <AdminStaffAssignmentModal
+          key={staffManageTarget.id}
+          isOpen
+          user={staffManageTarget}
+          branches={adminBranches}
+          onClose={() => setStaffManageTarget(null)}
+          onSubmit={(action, payload) => handleManageStaff(action, staffManageTarget, payload)}
+        />
+      )}
+        </>
+      )}
+    >
           {adminTab === 'overview' ? (
         <AdminOverviewDashboard
           onNavigateTab={handleSelectAdminTab}
@@ -1142,85 +1130,66 @@ function AdminDashboard({ activeAdminTab, onAdminTabChange }) {
           onToggleStatus={handleToggleReviewStatus}
         />
           )}
-          </section>
-        </main>
-      </div>
-
-      <AdminBookModal
-        isOpen={adminTab === 'books' && bookModalOpen}
-        mode={bookModalMode}
-        book={currentBook}
-        categories={activeCategories}
-        onClose={() => setBookModalOpen(false)}
-        onSave={handleSaveBook}
-      />
-
-      <AdminCategoryModal
-        isOpen={adminTab === 'categories' && categoryModalOpen}
-        mode={categoryModalMode}
-        category={currentCategory}
-        onClose={() => setCategoryModalOpen(false)}
-        onSave={handleSaveCategory}
-      />
-
-      <AdminPromotionModal
-        isOpen={adminTab === 'promotions' && promoModalOpen}
-        mode={promoModalMode}
-        promotion={currentPromo}
-        onClose={() => setPromoModalOpen(false)}
-        onSave={handleSavePromotion}
-      />
-
-      <AdminUserBlockModal
-        isOpen={adminTab === 'users' && userBlockModalOpen}
-        user={userBlockTarget}
-        onClose={() => {
-          setUserBlockModalOpen(false)
-          setUserBlockTarget(null)
-        }}
-        onConfirmBlock={handleConfirmBlockUser}
-      />
-
-      <AdminUserDetailModal
-        isOpen={adminTab === 'users' && userDetailModalOpen}
-        user={userDetailTarget}
-        onClose={() => {
-          setUserDetailModalOpen(false)
-          setUserDetailTarget(null)
-        }}
-      />
-
-      {(adminTab === 'users' || adminTab === 'branches') && staffAccountModalOpen && (
-        <AdminStaffAccountModal
-          isOpen
-          onClose={() => {
-            setStaffAccountModalOpen(false)
-            setStaffAccountContext(null)
-          }}
-          onSubmit={async (formData) => {
-            await handleCreateStaffAccount(formData)
-            if (staffAccountContext) await loadAdminBranches()
-          }}
-          initialRole={staffAccountContext ? 'Manager' : undefined}
-          initialBranchId={staffAccountContext?.branchId}
-          notice={staffAccountContext
-            ? `Chi nhánh “${staffAccountContext.branchName}” chưa có Manager đã xác minh OTP nên chưa kích hoạt được. Tạo tài khoản ở đây, sau đó nhân viên nhập OTP rồi quay lại mục Chi nhánh để kích hoạt.`
-            : undefined}
-        />
-      )}
-
-      {adminTab === 'users' && staffManageTarget && (
-        <AdminStaffAssignmentModal
-          key={staffManageTarget.id}
-          isOpen
-          user={staffManageTarget}
-          branches={adminBranches}
-          onClose={() => setStaffManageTarget(null)}
-          onSubmit={(action, payload) => handleManageStaff(action, staffManageTarget, payload)}
-        />
-      )}
-    </div>
+    </AdminDashboardShell>
   )
+}
+
+const STAFF_TABS_BY_ROLE = {
+  Employee: [
+    { id: 'orders', label: 'Đơn hàng chi nhánh', icon: PackageIcon },
+    { id: 'chat', label: 'Chat tư vấn', icon: MessageSquareIcon },
+  ],
+  Manager: [
+    { id: 'staff', label: 'Nhân viên chi nhánh', icon: UsersIcon },
+    { id: 'chat', label: 'Chat nội bộ', icon: MessageSquareIcon },
+  ],
+}
+
+const STAFF_BRAND_TITLE_BY_ROLE = {
+  Employee: 'Vận hành chi nhánh',
+  Manager: 'Quản lý chi nhánh',
+}
+
+function StaffAdminDashboard({ userRole, currentUser = null, navigateTo = null }) {
+  const tabs = STAFF_TABS_BY_ROLE[userRole]
+  const [staffTab, setStaffTab] = useState(tabs[0].id)
+  const [headerStats, setHeaderStats] = useState([])
+  const activeTab = tabs.some((tab) => tab.id === staffTab) ? staffTab : tabs[0].id
+  const activeTabMeta = tabs.find((tab) => tab.id === activeTab)
+  const openChatTab = useCallback(() => {
+    setHeaderStats([])
+    setStaffTab('chat')
+  }, [])
+  const handleTabChange = useCallback((nextTab) => {
+    setHeaderStats([])
+    setStaffTab(nextTab)
+  }, [])
+
+  return (
+    <AdminDashboardShell
+      brandTitle={STAFF_BRAND_TITLE_BY_ROLE[userRole]}
+      tabs={tabs}
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      title={activeTabMeta.label}
+      stats={headerStats}
+    >
+      {activeTab === 'chat' ? (
+        <ChatWorkspace currentUser={currentUser} />
+      ) : userRole === 'Manager' ? (
+        <ManagerStaffPage embedded navigateTo={navigateTo} onOpenChat={openChatTab} onStatsChange={setHeaderStats} />
+      ) : (
+        <EmployeeOrdersPage embedded navigateTo={navigateTo} onOpenChat={openChatTab} onStatsChange={setHeaderStats} />
+      )}
+    </AdminDashboardShell>
+  )
+}
+
+function AdminDashboard({ activeAdminTab, onAdminTabChange, userRole = 'Admin', currentUser = null, navigateTo = null }) {
+  if (userRole === 'Employee' || userRole === 'Manager') {
+    return <StaffAdminDashboard userRole={userRole} currentUser={currentUser} navigateTo={navigateTo} />
+  }
+  return <AdminWorkspace activeAdminTab={activeAdminTab} onAdminTabChange={onAdminTabChange} />
 }
 
 export default AdminDashboard
