@@ -123,7 +123,7 @@ router.post(
             .withMessage("Nội dung tin nhắn không được để trống.")
             .bail()
             .custom((content) => validateChatMessageContent(content).error !== "too_long")
-            .withMessage("Tin nhắn không được vượt quá 2000 ký tự sau khi trim.")
+            .withMessage("Tin nhắn không được vượt quá 2000 ký tự.")
             .bail()
             .customSanitizer(normalizeChatMessageContent),
         body("clientMessageId")

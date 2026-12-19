@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import reviewService from '../services/reviewService'
 import { MaterialCommunityIcon } from './common/Icons'
+import Avatar from './common/avatar/Avatar'
 import './BookReviews.css'
 
 const STAR_LABELS = {
@@ -27,8 +28,7 @@ const DEFAULT_PURCHASE_STATUS = {
 function getAuthorDisplay(item, fallbackName = 'Khách hàng') {
   const displayName = item?.user_full_name || item?.full_name || item?.user_username || item?.username || fallbackName
   const avatarUrl = item?.user_avatar || item?.avatar || ''
-  const initialLetter = displayName.charAt(0).toUpperCase() || 'U'
-  return { displayName, avatarUrl, initialLetter }
+  return { displayName, avatarUrl }
 }
 
 function resolveReplyTargetAndContent(reply, rootAuthorName, candidateNames = []) {
@@ -580,7 +580,7 @@ function BookReviews({
     const canReplyToItem = isDiscussion || hasAdminRole
     const isOwnReviewCard = !isDiscussion && isAuthor
     const isEditing = editingId === item.id
-    const { displayName, avatarUrl, initialLetter } = getAuthorDisplay(
+    const { displayName, avatarUrl } = getAuthorDisplay(
       item,
       isDiscussion ? 'Độc giả' : 'Khách hàng'
     )
@@ -657,15 +657,13 @@ function BookReviews({
 
         <div className="review-item-header">
           <div className="review-author-info">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={displayName}
-                className="author-avatar"
-              />
-            ) : (
-              <div className="author-avatar">{initialLetter}</div>
-            )}
+            <Avatar
+              src={avatarUrl}
+              name={displayName}
+              alt={displayName}
+              size={40}
+              className="author-avatar"
+            />
             <div className="author-details">
               <div className="author-name-row">
                 <span className="author-name">{displayName}</span>
@@ -790,15 +788,13 @@ function BookReviews({
               return (
                 <div key={`${cardKeyPrefix}-reply-${reply.id}`} className="review-reply-item">
                   <div className="review-reply-header">
-                    {replyAuthor.avatarUrl ? (
-                      <img
-                        src={replyAuthor.avatarUrl}
-                        alt={replyAuthor.displayName}
-                        className="author-avatar reply-avatar"
-                      />
-                    ) : (
-                      <div className="author-avatar reply-avatar">{replyAuthor.initialLetter}</div>
-                    )}
+                    <Avatar
+                      src={replyAuthor.avatarUrl}
+                      name={replyAuthor.displayName}
+                      alt={replyAuthor.displayName}
+                      size={30}
+                      className="author-avatar reply-avatar"
+                    />
                     <div className="author-details">
                       <div className="author-name-row">
                         <span className="author-name">{replyAuthor.displayName}</span>

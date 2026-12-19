@@ -1,8 +1,21 @@
 const statisticsModel = require("../models/statisticsModel");
 const AppError = require("../utils/AppError");
+const { statsCache } = require("../utils/statsCache");
 
 const VALID_TIME_RANGES = new Set(["7days", "14days", "30days", "thisMonth", "6months", "12months"]);
 const VALID_GROUP_BY = new Set(["day", "month"]);
+
+async function cachedQuery(key, producer) {
+    const hit = statsCache.get(key);
+    if (hit !== undefined) return hit;
+    const value = await producer();
+    statsCache.set(key, value);
+    return value;
+}
+
+function invalidateStatsCache() {
+    statsCache.invalidateAll();
+}
 
 function parseStrictDate(dateStr, fieldName) {
     if (typeof dateStr !== "string") {
@@ -141,10 +154,15 @@ function resolveDateRange(timeRange, customStart, customEnd) {
 }
 
 async function getOverview({ branchId = null } = {}) {
-    return await statisticsModel.getOverviewMetrics({ branchId });
+    return cachedQuery(`overview|${branchId ?? ""}`, () => statisticsModel.getOverviewMetrics({ branchId }));
 }
 
 async function getRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
+    const key = `revenue|${timeRange ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${groupBy ?? ""}|${branchId ?? ""}`;
+    return cachedQuery(key, () => buildRevenueChart({ timeRange, startDate, endDate, groupBy, branchId }));
+}
+
+async function buildRevenueChart({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
     if (groupBy !== null && groupBy !== undefined && groupBy !== "" && !VALID_GROUP_BY.has(groupBy)) {
         throw new AppError("Tham số groupBy phải là day hoặc month.", 400);
     }
@@ -221,22 +239,32 @@ async function getRevenueChart({ timeRange = "7days", startDate = null, endDate 
 
 async function getTopBooks({ limit = 5, branchId = null }) {
     const parsedLimit = parsePositiveIntLimit(limit, 50, 5, "số sách");
-    return await statisticsModel.getTopSellingBooks({ limit: parsedLimit, branchId });
+    return cachedQuery(
+        `topBooks|${parsedLimit}|${branchId ?? ""}`,
+        () => statisticsModel.getTopSellingBooks({ limit: parsedLimit, branchId })
+    );
 }
 
 async function getCategoryDistribution({ branchId = null } = {}) {
-    const rawCategories = await statisticsModel.getCategoryDistribution({ branchId });
-    const totalBooksAll = rawCategories.reduce((acc, cur) => acc + cur.bookCount, 0);
-    const totalRevenueAll = rawCategories.reduce((acc, cur) => acc + cur.totalRevenue, 0);
+    return cachedQuery(`categories|${branchId ?? ""}`, async () => {
+        const rawCategories = await statisticsModel.getCategoryDistribution({ branchId });
+        const totalBooksAll = rawCategories.reduce((acc, cur) => acc + cur.bookCount, 0);
+        const totalRevenueAll = rawCategories.reduce((acc, cur) => acc + cur.totalRevenue, 0);
 
-    return rawCategories.map((cat) => ({
-        ...cat,
-        bookPercentage: totalBooksAll > 0 ? Number(((cat.bookCount / totalBooksAll) * 100).toFixed(1)) : 0,
-        revenuePercentage: totalRevenueAll > 0 ? Number(((cat.totalRevenue / totalRevenueAll) * 100).toFixed(1)) : 0
-    }));
+        return rawCategories.map((cat) => ({
+            ...cat,
+            bookPercentage: totalBooksAll > 0 ? Number(((cat.bookCount / totalBooksAll) * 100).toFixed(1)) : 0,
+            revenuePercentage: totalRevenueAll > 0 ? Number(((cat.totalRevenue / totalRevenueAll) * 100).toFixed(1)) : 0
+        }));
+    });
 }
 
 async function getPromotionAnalytics({ timeRange = null, startDate = null, endDate = null, branchId = null } = {}) {
+    const key = `promotions|${timeRange ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${branchId ?? ""}`;
+    return cachedQuery(key, () => buildPromotionAnalytics({ timeRange, startDate, endDate, branchId }));
+}
+
+async function buildPromotionAnalytics({ timeRange = null, startDate = null, endDate = null, branchId = null } = {}) {
     let rangeBounds = { start: null, end: null };
     if (timeRange || startDate || endDate) {
         rangeBounds = resolveDateRange(timeRange || "7days", startDate, endDate);
@@ -288,8 +316,18 @@ async function getPromotionAnalytics({ timeRange = null, startDate = null, endDa
 async function getReviewAnalytics({ limit = 5, preloadedReviews = null } = {}) {
     const parsedLimit = parsePositiveIntLimit(limit, 20, 5, "số sách đánh giá");
 
+    if (preloadedReviews) {
+        return buildReviewAnalytics(parsedLimit, async () => preloadedReviews);
+    }
+
+    return cachedQuery(`reviews|${parsedLimit}`, () =>
+        buildReviewAnalytics(parsedLimit, () => getOverview().then((ov) => ov.reviews))
+    );
+}
+
+async function buildReviewAnalytics(parsedLimit, loadReviews) {
     const [reviewsSummary, topRatedBooks] = await Promise.all([
-        preloadedReviews ? Promise.resolve(preloadedReviews) : getOverview().then((ov) => ov.reviews),
+        loadReviews(),
         statisticsModel.getTopRatedBooks({ limit: parsedLimit })
     ]);
 
@@ -320,6 +358,11 @@ async function getReviewAnalytics({ limit = 5, preloadedReviews = null } = {}) {
 }
 
 async function getDashboardSummary({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
+    const key = `dashboard|${timeRange ?? ""}|${startDate ?? ""}|${endDate ?? ""}|${groupBy ?? ""}|${branchId ?? ""}`;
+    return cachedQuery(key, () => buildDashboardSummary({ timeRange, startDate, endDate, groupBy, branchId }));
+}
+
+async function buildDashboardSummary({ timeRange = "7days", startDate = null, endDate = null, groupBy = null, branchId = null }) {
     const [overview, revenueChart, topBooks, categories, recentOrders, promotionAnalytics] = await Promise.all([
         getOverview({ branchId }),
         getRevenueChart({ timeRange, startDate, endDate, groupBy, branchId }),
@@ -349,6 +392,7 @@ module.exports = {
     getCategoryDistribution,
     getPromotionAnalytics,
     getReviewAnalytics,
-    getDashboardSummary
+    getDashboardSummary,
+    invalidateStatsCache
 };
 

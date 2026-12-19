@@ -273,6 +273,51 @@ describe('ChatWorkspace Socket.IO integration', () => {
     expect(await screen.findByText('Realtime reply')).toBeInTheDocument()
   })
 
+  it('keeps the peer avatar when a Socket.IO message updates its conversation row', async () => {
+    const user = userEvent.setup()
+    const directConversation = {
+      id: 33,
+      conversationType: 'EMPLOYEE_MANAGER',
+      peerName: 'Manager peer',
+      peerRole: 'Manager',
+      peerAvatar: '/manager-peer.png',
+    }
+    chatService.getConversations.mockResolvedValue({
+      items: [directConversation],
+      page: 1,
+      limit: 30,
+      hasMore: false,
+    })
+    const { container } = render(
+      <ChatWorkspace currentUser={{ id: 'employee-1', role: 'Employee', branchId: 7 }} />
+    )
+
+    const conversationButton = await screen.findByRole('button', { name: /Manager peer/ })
+    expect(conversationButton.querySelector('img')).toHaveAttribute('src', '/manager-peer.png')
+    await user.click(conversationButton)
+    await waitFor(() => {
+      expect(mockEmitChatEvent).toHaveBeenCalledWith(
+        mockSocket,
+        'chat:join',
+        { conversationId: directConversation.id }
+      )
+    })
+
+    dispatchSocketEvent('chat:message', {
+      id: 98,
+      conversationId: directConversation.id,
+      senderId: 'manager-1',
+      senderName: 'Manager peer',
+      senderRole: 'Manager',
+      content: 'Socket avatar update',
+      createdAt: '2026-06-10T09:30:00.000Z',
+    })
+
+    expect(await screen.findByText('Socket avatar update')).toBeInTheDocument()
+    expect(container.querySelector('.customer-chat-conversation img')).toHaveAttribute('src', '/manager-peer.png')
+    expect(chatService.getConversations).toHaveBeenCalledTimes(1)
+  })
+
   it('sends through Socket.IO and deduplicates an event arriving before its acknowledgement', async () => {
     const user = await openConversation()
     const sentMessage = {
