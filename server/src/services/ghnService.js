@@ -1,6 +1,7 @@
 const AppError = require("../utils/AppError");
 const storePolicyService = require("./storePolicyService");
 const shippingDistanceService = require("./shippingDistanceService");
+const branchModel = require("../models/branchModel");
 const { calculateDistanceShippingFee, resolveDistanceFeeRule } = require("../utils/pricing");
 const { DELIVERY_ZONE, resolveShippingZone } = require("../utils/shippingZone");
 
@@ -207,7 +208,8 @@ async function calculateShippingFee({
     insuranceValue = 0,
     orderTotal = 0,
     provinceId = null,
-    address = ""
+    address = "",
+    branchId = null
 }) {
     const addressSelection = await validateAddressSelection({
         provinceId,
@@ -219,11 +221,28 @@ async function calculateShippingFee({
 
     if (shippingZone === DELIVERY_ZONE.INTERNAL_CITY) {
         const isFree = orderTotal >= storePolicy.freeThreshold;
+        // KAN-204: noi thanh tinh phi theo km tu dung chi nhánh phat sinh (origin);
+        // khong co branchId hop le thi giu nguyen hanh vi cu (SHOP_ORIGIN mac dinh)
+        const parsedBranchId = Number(branchId);
+        let origin = null;
+        if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
+            const originBranch = await branchModel.findById(parsedBranchId, { includeDeleted: false });
+            if (originBranch) {
+                origin = {
+                    branchId: originBranch.id,
+                    address: originBranch.address,
+                    provinceName: originBranch.province_name,
+                    districtName: originBranch.district_name,
+                    wardName: originBranch.ward_name
+                };
+            }
+        }
         const distance = await shippingDistanceService.resolveDeliveryDistance({
             address,
             provinceName: addressSelection.provinceName,
             districtName: addressSelection.districtName,
-            wardName: addressSelection.wardName
+            wardName: addressSelection.wardName,
+            ...(origin ? { origin } : {})
         });
         const distanceRule = resolveDistanceFeeRule(storePolicy);
         const distancePricing = distance.distanceKm === null

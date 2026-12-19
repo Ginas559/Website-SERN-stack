@@ -7,12 +7,34 @@ import 'leaflet/dist/leaflet.css'
 
 const SHOP_ADDRESS = 'Số 1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức, Hồ Chí Minh'
 const SHOP_COORDINATES = [10.8496, 106.7721]
+// KAN-204: fallback khu vực theo 25 quận/huyện TP.HCM, toạ độ khớp HCM_AREA_POINTS phía server.
+// Thứ tự quan trọng: "quận 10/11/12" phải đứng trước "quận 1" vì khớp theo includes.
 const AREA_FALLBACKS = [
-  { keywords: ['long trường', 'quận 9'], point: [10.8028, 106.8298], label: 'Khu vực Phường Long Trường, Thành phố Thủ Đức' },
-  { keywords: ['bình thạnh'], point: [10.8015, 106.7108], label: 'Khu vực Quận Bình Thạnh, Thành phố Hồ Chí Minh' },
-  { keywords: ['quận 1,'], point: [10.7769, 106.7009], label: 'Khu vực Quận 1, Thành phố Hồ Chí Minh' },
-  { keywords: ['tăng nhơn phú'], point: [10.8418, 106.7896], label: 'Khu vực Phường Tăng Nhơn Phú, Thành phố Thủ Đức' },
-  { keywords: ['phước long b'], point: [10.8171, 106.7795], label: 'Khu vực Phường Phước Long B, Thành phố Thủ Đức' },
+  { keywords: ['long truong'], point: [10.8028, 106.8298], label: 'Khu vực Phường Long Trường, Thành phố Thủ Đức' },
+  { keywords: ['tang nhon phu'], point: [10.8418, 106.7896], label: 'Khu vực Phường Tăng Nhơn Phú, Thành phố Thủ Đức' },
+  { keywords: ['phuoc long b'], point: [10.8171, 106.7795], label: 'Khu vực Phường Phước Long B, Thành phố Thủ Đức' },
+  { keywords: ['quan 12'], point: [10.8672, 106.6539], label: 'Khu vực Quận 12, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 11'], point: [10.7638, 106.6434], label: 'Khu vực Quận 11, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 10'], point: [10.7746, 106.6669], label: 'Khu vực Quận 10, Thành phố Hồ Chí Minh' },
+  { keywords: ['go vap'], point: [10.8386, 106.6653], label: 'Khu vực Quận Gò Vấp, Thành phố Hồ Chí Minh' },
+  { keywords: ['binh thanh'], point: [10.8106, 106.7092], label: 'Khu vực Quận Bình Thạnh, Thành phố Hồ Chí Minh' },
+  { keywords: ['tan binh'], point: [10.8015, 106.6526], label: 'Khu vực Quận Tân Bình, Thành phố Hồ Chí Minh' },
+  { keywords: ['tan phu'], point: [10.7907, 106.6282], label: 'Khu vực Quận Tân Phú, Thành phố Hồ Chí Minh' },
+  { keywords: ['phu nhuan'], point: [10.7948, 106.6763], label: 'Khu vực Quận Phú Nhuận, Thành phố Hồ Chí Minh' },
+  { keywords: ['binh tan'], point: [10.7655, 106.6039], label: 'Khu vực Quận Bình Tân, Thành phố Hồ Chí Minh' },
+  { keywords: ['binh chanh'], point: [10.6873, 106.5917], label: 'Khu vực Huyện Bình Chánh, Thành phố Hồ Chí Minh' },
+  { keywords: ['hoc mon'], point: [10.8892, 106.5953], label: 'Khu vực Huyện Hóc Môn, Thành phố Hồ Chí Minh' },
+  { keywords: ['cu chi'], point: [11.0067, 106.4932], label: 'Khu vực Huyện Củ Chi, Thành phố Hồ Chí Minh' },
+  { keywords: ['nha be'], point: [10.6953, 106.7049], label: 'Khu vực Huyện Nhà Bè, Thành phố Hồ Chí Minh' },
+  { keywords: ['can gio'], point: [10.4111, 106.9547], label: 'Khu vực Huyện Cần Giờ, Thành phố Hồ Chí Minh' },
+  { keywords: ['thu duc'], point: [10.8698, 106.7527], label: 'Khu vực Thành phố Thủ Đức, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 1'], point: [10.7769, 106.7009], label: 'Khu vực Quận 1, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 3'], point: [10.7843, 106.6844], label: 'Khu vực Quận 3, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 4'], point: [10.7578, 106.7013], label: 'Khu vực Quận 4, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 5'], point: [10.754, 106.6634], label: 'Khu vực Quận 5, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 6'], point: [10.7481, 106.6352], label: 'Khu vực Quận 6, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 7'], point: [10.7327, 106.7217], label: 'Khu vực Quận 7, Thành phố Hồ Chí Minh' },
+  { keywords: ['quan 8'], point: [10.7241, 106.6286], label: 'Khu vực Quận 8, Thành phố Hồ Chí Minh' },
 ]
 
 function normalizeAddress(value) {
@@ -64,6 +86,10 @@ const infoIcons = {
 
 const ASSIGNMENTS_CACHE_KEY = 'sern:shipper-assignments-cache'
 
+// KAN-204: cache toa do da geocode trong bo nho (key = dia chi da chuan hoa)
+// de mot chi nhanh lay hang khong bi goi Nominatim lai nhieu lan.
+const geocodeCache = new Map()
+
 function readAssignmentsCache(cacheKey) {
     try {
         const cache = JSON.parse(window.sessionStorage.getItem(ASSIGNMENTS_CACHE_KEY) || '{}')
@@ -109,6 +135,7 @@ export default function ShipperAssignments() {
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [assignments, setAssignments] = useState([])
+  const [shipperBranch, setShipperBranch] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -141,6 +168,27 @@ export default function ShipperAssignments() {
   const billingDistanceKm = Number(mapTarget?.distanceKm)
   const hasBillingDistance = Number.isFinite(billingDistanceKm) && billingDistanceKm >= 0
 
+  // KAN-204: điểm xuất phát trên bản đồ là chi nhánh lấy hàng của đơn (fallback về Shop mặc định)
+  const mapOriginTitle = mapTarget
+    ? `${mapTarget.branchName || shipperBranch?.name || 'BookStore'}${mapTarget.branchCode || shipperBranch?.code ? ` (${mapTarget.branchCode || shipperBranch?.code})` : ''}`
+    : 'BookStore'
+  const mapOriginAddress = mapTarget?.branchAddress || shipperBranch?.address || SHOP_ADDRESS
+
+  const openMapForAssignment = useCallback((assignment) => {
+    const order = assignment.order || {}
+    const shippingInfo = order.shippingInfo || {}
+    setMapTarget({
+      assignmentId: assignment.id,
+      address: shippingInfo.address,
+      name: shippingInfo.receiverName,
+      distanceKm: shippingInfo.distanceKm ?? null,
+      distanceApproximate: Boolean(shippingInfo.isDistanceApproximate),
+      branchName: order.branchName || shipperBranch?.name || null,
+      branchCode: order.branchCode || shipperBranch?.code || null,
+      branchAddress: order.branchAddress || shipperBranch?.address || SHOP_ADDRESS,
+    })
+  }, [shipperBranch])
+
   const loadAssignments = useCallback(async () => {
     const requestId = requestSequence.current + 1
     requestSequence.current = requestId
@@ -149,6 +197,7 @@ export default function ShipperAssignments() {
     if (cached) {
       setAssignments(cached.assignments)
       setTotalPages(cached.totalPages)
+      setShipperBranch(cached.branch || null)
       firstLoad.current = false
       setLoading(false)
       return
@@ -160,9 +209,12 @@ export default function ShipperAssignments() {
       if (requestId !== requestSequence.current) return
       setAssignments(response?.data?.assignments || [])
       setTotalPages(response?.data?.totalPages || 1)
+      const branchData = response?.data?.branch || null
+      setShipperBranch(branchData)
       writeAssignmentsCache(cacheKey, {
         assignments: response?.data?.assignments || [],
         totalPages: response?.data?.totalPages || 1,
+        branch: branchData,
         cachedAt: Date.now(),
       })
     } catch (loadError) {
@@ -238,26 +290,31 @@ export default function ShipperAssignments() {
       }
     }
 
-    const shopMarker = L.marker(SHOP_COORDINATES).addTo(map).bindPopup(`Shop BookStore HCMUTE<br>${SHOP_ADDRESS}`).openPopup()
-
-    const geocode = async (address) => {
+    const geocode = async (address, notFoundMessage) => {
       const rawAddress = String(address || '').trim()
-      if (normalizeAddress(rawAddress) === normalizeAddress(SHOP_ADDRESS)) {
-        return {
+      const cacheKey = normalizeAddress(rawAddress)
+      if (cacheKey && geocodeCache.has(cacheKey)) {
+        return geocodeCache.get(cacheKey)
+      }
+      const storeResult = (result) => {
+        if (cacheKey) geocodeCache.set(cacheKey, result)
+        return result
+      }
+      if (cacheKey === normalizeAddress(SHOP_ADDRESS)) {
+        return storeResult({
           point: SHOP_COORDINATES,
           approximate: false,
-          sameAsShop: true,
           matchedAddress: SHOP_ADDRESS,
-        }
+        })
       }
-      const normalizedAddress = rawAddress.toLowerCase()
+      const normalizedAddress = cacheKey
       const areaFallback = AREA_FALLBACKS.find((item) => item.keywords.every((keyword) => normalizedAddress.includes(keyword)))
       if (areaFallback) {
-        return {
+        return storeResult({
           point: areaFallback.point,
           approximate: true,
           matchedAddress: areaFallback.label,
-        }
+        })
       }
       const withoutHouseNumber = rawAddress
         .replace(/^số\s+\d+[a-z]?\s*/i, '')
@@ -283,44 +340,64 @@ export default function ShipperAssignments() {
         }
         if (cancelled) return null
         if (results[0]) {
-          return {
+          return storeResult({
             point: [Number(results[0].lat), Number(results[0].lon)],
             approximate: candidate !== rawAddress,
             matchedAddress: results[0].display_name || candidate,
-          }
+          })
         }
       }
-      throw new Error(`Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ: ${rawAddress}`)
+      throw new Error(`${notFoundMessage}: ${rawAddress}`)
     }
 
-    geocode(mapTarget.address)
-      .then(async (customerLocation) => {
-        if (cancelled || !customerLocation) return
-        const customerPoint = customerLocation.point
-        const customerMarker = customerLocation.sameAsShop
-          ? L.circleMarker(customerPoint, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#e11d48', fillOpacity: 1 })
-          : L.marker(customerPoint)
-        customerMarker.addTo(map).bindPopup(`Địa chỉ khách: ${customerLocation.matchedAddress}`).openPopup()
-        const markerBounds = L.featureGroup([shopMarker, customerMarker]).getBounds()
-        if (customerLocation.sameAsShop) {
-          map.setView(SHOP_COORDINATES, 16)
-          setRouteSummary({ distance: '0.0', duration: 0, approximate: false, sameAsShop: true })
-          return
-        }
-        map.fitBounds(markerBounds, { padding: [24, 24] })
-        const routeUrl = `https://router.project-osrm.org/route/v1/driving/${SHOP_COORDINATES[1]},${SHOP_COORDINATES[0]};${customerPoint[1]},${customerPoint[0]}?overview=full&geometries=geojson`
-        const routeData = await fetchJson(routeUrl, 'Không thể tính tuyến đường hiện tại.')
-        const route = routeData.routes?.[0]
-        if (!route) throw new Error('Không tìm thấy tuyến đường phù hợp.')
-        if (cancelled) return
-        routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 6, opacity: 0.85 } }).addTo(map)
-        map.fitBounds(routeLayerRef.current.getBounds(), { padding: [24, 24] })
-        setRouteSummary({
-          distance: (route.distance / 1000).toFixed(1),
-          duration: Math.max(1, Math.round(route.duration / 60)),
-          approximate: customerLocation.approximate,
-        })
+    const originAddress = mapTarget.branchAddress || SHOP_ADDRESS
+    const originTitle = `${mapTarget.branchName || 'BookStore'}${mapTarget.branchCode ? ` (${mapTarget.branchCode})` : ''}`
+
+    const resolveOrigin = async () => {
+      if (normalizeAddress(originAddress) === normalizeAddress(SHOP_ADDRESS)) {
+        return { point: SHOP_COORDINATES, approximate: false }
+      }
+      try {
+        const originLocation = await geocode(originAddress, 'Không tìm thấy vị trí chi nhánh lấy hàng')
+        return { point: originLocation.point, approximate: originLocation.approximate }
+      } catch {
+        return { point: SHOP_COORDINATES, approximate: true }
+      }
+    }
+
+    const runMapFlow = async () => {
+      const origin = await resolveOrigin()
+      if (cancelled) return
+      const originMarker = L.marker(origin.point).addTo(map).bindPopup(`${originTitle}<br>${originAddress}`).openPopup()
+      const customerLocation = await geocode(mapTarget.address, 'Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ')
+      if (cancelled || !customerLocation) return
+      const customerPoint = customerLocation.point
+      const sameAsOrigin = normalizeAddress(String(mapTarget.address || '')) === normalizeAddress(originAddress)
+      const customerMarker = sameAsOrigin
+        ? L.circleMarker(customerPoint, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#e11d48', fillOpacity: 1 })
+        : L.marker(customerPoint)
+      customerMarker.addTo(map).bindPopup(`Địa chỉ khách: ${customerLocation.matchedAddress}`).openPopup()
+      if (sameAsOrigin) {
+        map.setView(customerPoint, 16)
+        setRouteSummary({ distance: '0.0', duration: 0, approximate: false, sameAsOrigin: true })
+        return
+      }
+      map.fitBounds(L.featureGroup([originMarker, customerMarker]).getBounds(), { padding: [24, 24] })
+      const routeUrl = `https://router.project-osrm.org/route/v1/driving/${origin.point[1]},${origin.point[0]};${customerPoint[1]},${customerPoint[0]}?overview=full&geometries=geojson`
+      const routeData = await fetchJson(routeUrl, 'Không thể tính tuyến đường hiện tại.')
+      const route = routeData.routes?.[0]
+      if (!route) throw new Error('Không tìm thấy tuyến đường phù hợp.')
+      if (cancelled) return
+      routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 6, opacity: 0.85 } }).addTo(map)
+      map.fitBounds(routeLayerRef.current.getBounds(), { padding: [24, 24] })
+      setRouteSummary({
+        distance: (route.distance / 1000).toFixed(1),
+        duration: Math.max(1, Math.round(route.duration / 60)),
+        approximate: customerLocation.approximate || origin.approximate,
       })
+    }
+
+    runMapFlow()
       .catch((routeError) => {
         if (!cancelled) {
           setMapError(routeError.message || 'Không thể hiển thị tuyến đường. Bản đồ vẫn hiển thị các điểm giao hàng.')
@@ -393,6 +470,13 @@ export default function ShipperAssignments() {
           <h1>Đơn được phân công</h1>
           <p className="shipper-subtitle">Xem và cập nhật các đơn giao nội thành được giao cho bạn.</p>
         </div>
+        {shipperBranch && (
+          <div className="shipper-branch-card" aria-label="Chi nhánh trực thuộc">
+            <span className="shipper-branch-title"><MaterialCommunityIcon name="store-marker-outline" size={18} />{shipperBranch.name || 'Chi nhánh'}{shipperBranch.code ? ` (${shipperBranch.code})` : ''}</span>
+            <p className="shipper-branch-address">{shipperBranch.address || 'Chưa có địa chỉ chi nhánh'}</p>
+            {shipperBranch.phone && <p className="shipper-branch-phone"><MaterialCommunityIcon name="phone" size={15} />{shipperBranch.phone}</p>}
+          </div>
+        )}
         <button type="button" className="shipper-refresh-btn" onClick={loadAssignments} disabled={loading}><MaterialCommunityIcon name="refresh" size={17} />Tải lại</button>
       </div>
 
@@ -451,7 +535,7 @@ export default function ShipperAssignments() {
                 <span className={`shipper-status status-${assignment.status.toLowerCase()}`}><MaterialCommunityIcon name={statusIcons[assignment.status]} size={16} />{statusLabels[assignment.status] || assignment.status}</span>
               </div>
               <div className="shipper-card-grid">
-                <div className="shipper-info-address shipper-info address"><span><MaterialCommunityIcon name="store-marker-outline" size={16} />Chi nhánh lấy hàng</span><strong>{order.branchName || 'Chi nhánh'}{order.branchCode ? ` (${order.branchCode})` : ''}<br />{order.branchAddress || 'Chưa có địa chỉ chi nhánh trong đơn cũ'}</strong></div>
+                <div className="shipper-info-address shipper-info address"><span><MaterialCommunityIcon name="store-marker-outline" size={16} />Chi nhánh lấy hàng</span><strong>{order.branchName || shipperBranch?.name || 'Chi nhánh'}{(order.branchCode || shipperBranch?.code) ? ` (${order.branchCode || shipperBranch?.code})` : ''}<br />{order.branchAddress || shipperBranch?.address || 'Chưa có địa chỉ chi nhánh trong đơn cũ'}{order.branchPhone ? <><br />{order.branchPhone}</> : null}</strong></div>
                 <div className="shipper-info receiver"><span><MaterialCommunityIcon name={infoIcons.receiver} size={16} />Người nhận</span><strong>{shippingInfo.receiverName || '—'}</strong></div>
                 <div className="shipper-info phone"><span><MaterialCommunityIcon name={infoIcons.phone} size={16} />Số điện thoại</span><strong>{shippingInfo.phone || '—'}</strong></div>
                 <div className="shipper-info-address shipper-info address"><span><MaterialCommunityIcon name={infoIcons.address} size={16} />Địa chỉ giao hàng</span><strong>{shippingInfo.address || '—'}</strong></div>
@@ -465,14 +549,14 @@ export default function ShipperAssignments() {
               {assignment.cancellationReason && <p className="shipper-card-note"><b>Lý do hủy:</b> {assignment.cancellationReason}</p>}
               {assignment.status === 'ASSIGNED' && assignment.isActive && (
                 <div className="shipper-card-actions">
-                  <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName, distanceKm: shippingInfo.distanceKm ?? null, distanceApproximate: Boolean(shippingInfo.isDistanceApproximate) })}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
+                  <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
                    <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => requestAcceptConfirmation(assignment)}><MaterialCommunityIcon name="check-circle-outline" size={17} />{isBusy ? 'Đang xử lý...' : 'Nhận đơn'}</button>
                    <button type="button" className="shipper-action secondary" disabled={isBusy} onClick={() => { setMapTarget(null); setRejectTarget(assignment); setActionError('') }}>Từ chối</button>
                 </div>
               )}
               {assignment.status === 'ACCEPTED' && assignment.isActive && (
                 <div className="shipper-card-actions">
-                  <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => setMapTarget({ assignmentId: assignment.id, address: shippingInfo.address, name: shippingInfo.receiverName, distanceKm: shippingInfo.distanceKm ?? null, distanceApproximate: Boolean(shippingInfo.isDistanceApproximate) })}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
+                  <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
                    <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
                 </div>
               )}
@@ -484,14 +568,26 @@ export default function ShipperAssignments() {
                        <h2 id="shipper-map-title">{mapTarget.name || 'Vị trí giao hàng'}</h2>
                        <p>{mapTarget.address || 'Chưa có địa chỉ giao hàng.'}</p>
                      </div>
-                     <button type="button" className="shipper-map-close" onClick={() => setMapTarget(null)} aria-label="Đóng bản đồ">×</button>
-                  </div>
+                     <div className="shipper-map-header-actions">
+                       {mapTarget.address && (
+                         <a
+                           className="shipper-gmaps-link"
+                           href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(mapOriginAddress)}&destination=${encodeURIComponent(mapTarget.address)}`}
+                           target="_blank"
+                           rel="noopener noreferrer"
+                         >
+                           <MaterialCommunityIcon name="map-marker" size={15} />Mở Google Maps
+                         </a>
+                       )}
+                       <button type="button" className="shipper-map-close" onClick={() => setMapTarget(null)} aria-label="Đóng bản đồ">×</button>
+                     </div>
+                   </div>
                   <div className="shipper-map-route-summary">
-                    <div className="shipper-route-stat origin"><MaterialCommunityIcon name="store-marker-outline" size={20} /><span><small>Xuất phát</small><strong>BookStore HCMUTE</strong></span></div>
+                    <div className="shipper-route-stat origin"><MaterialCommunityIcon name="store-marker-outline" size={20} /><span><small>Xuất phát</small><strong>{mapOriginTitle}</strong></span></div>
                     {(routeSummary || hasBillingDistance) && <>
-                      <div className="shipper-route-stat"><MaterialCommunityIcon name="map-marker-distance" size={20} /><span><small>{hasBillingDistance ? 'Khoảng cách tính phí' : 'Khoảng cách'}</small><strong>{hasBillingDistance ? billingDistanceKm.toFixed(1) : routeSummary.distance} km</strong></span></div>
+                      <div className="shipper-route-stat"><MaterialCommunityIcon name="map-marker-distance" size={20} /><span><small>{routeSummary ? 'Khoảng cách' : 'Khoảng cách tính phí'}</small><strong>{routeSummary ? routeSummary.distance : billingDistanceKm.toFixed(1)} km</strong></span></div>
                       {routeSummary && <div className="shipper-route-stat time"><MaterialCommunityIcon name="clock-outline" size={20} /><span><small>Thời gian dự kiến</small><strong>{routeSummary.duration} phút</strong></span></div>}
-                      {routeSummary?.sameAsShop && <span className="shipper-route-badge">Cùng địa chỉ với Shop</span>}
+                      {routeSummary?.sameAsOrigin && <span className="shipper-route-badge">Cùng địa chỉ với chi nhánh lấy hàng</span>}
                       {(routeSummary?.approximate || mapTarget.distanceApproximate) && <span className="shipper-route-badge approximate">Vị trí gần đúng</span>}
                     </>}
                   </div>

@@ -50,7 +50,8 @@ async function calculateFee(req, res, next) {
             insuranceValue: req.body.insuranceValue,
             orderTotal: req.body.orderTotal,
             provinceId: req.body.provinceId,
-            address: req.body.address
+            address: req.body.address,
+            branchId: req.body.branchId
         });
         return res.status(200).json({
             status: "success",

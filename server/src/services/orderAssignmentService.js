@@ -76,6 +76,14 @@ async function getAssignmentsForShipper({ shipperId, status = null, search = nul
 
     return {
         ...result,
+        // KAN-204: Shipper luôn nhận được thông tin chi nhánh trực thuộc, kể cả khi chưa có đơn
+        branch: {
+            id: branch.id,
+            code: branch.code || null,
+            name: branch.name || null,
+            address: branch.address || null,
+            phone: branch.phone || null
+        },
         assignments: result.assignments.map((assignment) => ({
             id: assignment.id,
             orderId: assignment.order_id,
