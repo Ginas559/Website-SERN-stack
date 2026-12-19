@@ -1,11 +1,9 @@
-const AppError = require("../utils/AppError");
+const { REALTIME_ROLES, assertRealtimeRole } = require("../realtime/shared/realtimePolicy");
 
-const CHAT_ROLES = Object.freeze(["Customer", "Employee", "Manager", "Admin"]);
+const CHAT_ROLES = REALTIME_ROLES;
 
 function assertChatRole(role) {
-    if (!CHAT_ROLES.includes(role)) {
-        throw new AppError("Bạn không có quyền sử dụng Chat.", 403);
-    }
+    assertRealtimeRole(role, "Bạn không có quyền sử dụng Chat.");
 }
 
 module.exports = { CHAT_ROLES, assertChatRole };

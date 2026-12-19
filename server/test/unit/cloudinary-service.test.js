@@ -105,3 +105,54 @@ test("keeps the existing persistence path when no file is supplied", async () =>
     const result = await cloudinaryService.persistUploadedImage(null, "website/books", async (url) => url);
     assert.equal(result, null);
 });
+
+test("accepts a numbered chat conversation folder", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    let uploadOptions;
+    stubs.stub(cloudinary.uploader, "upload_stream", (options, callback) => {
+        uploadOptions = options;
+        const stream = new Writable({
+            write(chunk, encoding, done) {
+                done();
+            },
+        });
+        stream.on("finish", () => callback(null, {
+            secure_url: "https://res.cloudinary.com/unit-test-cloud/image/upload/website/chat/12/photo.png",
+            public_id: "website/chat/12/photo",
+        }));
+        return stream;
+    });
+
+    const asset = await cloudinaryService.uploadImage(Buffer.from("image"), "website/chat/12");
+
+    assert.equal(uploadOptions.folder, "website/chat/12");
+    assert.equal(asset.publicId, "website/chat/12/photo");
+    assert.equal(asset.managed, true);
+});
+
+test("rejects malformed chat folders before contacting Cloudinary", async (t) => {
+    const stubs = createStubManager();
+    t.after(() => stubs.restoreAll());
+    let uploadAttempts = 0;
+    stubs.stub(cloudinary.uploader, "upload_stream", () => {
+        uploadAttempts += 1;
+        return new Writable({ write(chunk, encoding, done) { done(); } });
+    });
+
+    for (const folder of [
+        "website/chat/abc",
+        "website/chat/../books",
+        "website/chat",
+        "website/chat/12/extra",
+        "website/chat/-1",
+    ]) {
+        await assert.rejects(
+            cloudinaryService.uploadImage(Buffer.from("image"), folder),
+            (error) => error.statusCode === 500
+                && error.message === "Thư mục lưu ảnh không hợp lệ.",
+            `folder ${folder} must be rejected`
+        );
+    }
+    assert.equal(uploadAttempts, 0);
+});

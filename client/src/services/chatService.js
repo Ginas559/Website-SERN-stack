@@ -1,4 +1,5 @@
 import axiosClient from './axiosClient'
+import { createImageUploadRequest } from '../utils/imageUpload'
 
 function unwrapResponse(response) {
   return response?.data ?? response
@@ -37,12 +38,24 @@ const chatService = {
   markRead: async (conversationId) => unwrapResponse(
     await axiosClient.patch(`/chat/conversations/${encodeURIComponent(conversationId)}/read`)
   ),
-  sendMessage: async (conversationId, { content, clientMessageId = createClientMessageId() }) => unwrapResponse(
-    await axiosClient.post(
-      `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
-      { content, clientMessageId }
+  sendMessage: async (conversationId, { content = '', clientMessageId = createClientMessageId(), imageFile = null }) => {
+    if (imageFile) {
+      const { data, config } = createImageUploadRequest({ content, clientMessageId }, imageFile)
+      return unwrapResponse(
+        await axiosClient.post(
+          `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
+          data,
+          config
+        )
+      )
+    }
+    return unwrapResponse(
+      await axiosClient.post(
+        `/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
+        { content, clientMessageId }
+      )
     )
-  ),
+  },
 }
 
 export default chatService

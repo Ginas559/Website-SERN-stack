@@ -9,7 +9,16 @@ const app = require("../../src/app");
 const jwtUtils = require("../../src/utils/jwt");
 const userModel = require("../../src/models/userModel");
 const chatService = require("../../src/services/chatService");
+const chatApplicationService = require("../../src/services/chatApplicationService");
 const stubs = createStubManager();
+
+const pngSignature = Buffer.from([
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+    0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52
+]);
+const pngFile = Buffer.concat([pngSignature, Buffer.alloc(24)]);
+const pdfFile = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.from("not-an-image")]);
+const oversizePngFile = Buffer.concat([pngSignature, Buffer.alloc(5 * 1024 * 1024)]);
 
 afterEach(() => {
     stubs.restoreAll();
@@ -239,5 +248,123 @@ describe("API: Chat REST endpoints", () => {
             .get("/api/chat/admins")
             .set("Authorization", `Bearer ${employeeToken}`);
         assert.equal(forbidden.status, 403);
+    });
+
+    it("accepts a multipart image-only message and forwards the image buffer downstream", async () => {
+        stubUser("Customer");
+        const customerToken = token("customer-1", "Customer");
+        let received;
+        stubs.stub(chatApplicationService, "sendMessage", async (...args) => {
+            received = args;
+            return {
+                message: { id: 41, content: "", imageUrl: "https://cdn.example/website/chat/8/a.png" },
+                created: true
+            };
+        });
+
+        const response = await request(app)
+            .post("/api/chat/conversations/8/messages")
+            .set("Authorization", `Bearer ${customerToken}`)
+            .field("payload", JSON.stringify({
+                content: "",
+                clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+            }))
+            .attach("imageFile", pngFile, { filename: "a.png", contentType: "image/png" });
+
+        assert.equal(response.status, 201);
+        assert.equal(response.body.data.created, true);
+        assert.equal(response.body.data.message.imageUrl, "https://cdn.example/website/chat/8/a.png");
+        assert.deepEqual(received[0], "customer-1");
+        assert.equal(received[1], 8);
+        assert.equal(received[2].content, "");
+        assert.equal(received[2].clientMessageId, "c52aa39c-f168-48e1-a357-44049ea7c219");
+        assert.ok(Buffer.isBuffer(received[2].imageBuffer));
+        assert.ok(received[2].imageBuffer.equals(pngFile));
+    });
+
+    it("accepts a multipart image message that also carries trimmed text content", async () => {
+        stubUser("Customer");
+        const customerToken = token("customer-1", "Customer");
+        let received;
+        stubs.stub(chatApplicationService, "sendMessage", async (...args) => {
+            received = args;
+            return { message: { id: 42, content: "Xin chào", imageUrl: "https://cdn.example/b.png" }, created: true };
+        });
+
+        const response = await request(app)
+            .post("/api/chat/conversations/8/messages")
+            .set("Authorization", `Bearer ${customerToken}`)
+            .field("payload", JSON.stringify({
+                content: "  Xin chào  ",
+                clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+            }))
+            .attach("imageFile", pngFile, { filename: "b.png", contentType: "image/png" });
+
+        assert.equal(response.status, 201);
+        assert.equal(received[2].content, "Xin chào");
+        assert.ok(Buffer.isBuffer(received[2].imageBuffer));
+    });
+
+    it("rejects a multipart upload whose file content is not the declared image type", async () => {
+        stubUser("Customer");
+        const customerToken = token("customer-1", "Customer");
+        let calls = 0;
+        stubs.stub(chatApplicationService, "sendMessage", async () => {
+            calls += 1;
+            return { message: { id: 1 }, created: true };
+        });
+
+        const response = await request(app)
+            .post("/api/chat/conversations/8/messages")
+            .set("Authorization", `Bearer ${customerToken}`)
+            .field("payload", JSON.stringify({
+                content: "",
+                clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+            }))
+            .attach("imageFile", pdfFile, { filename: "evil.png", contentType: "image/png" });
+
+        assert.equal(response.status, 400);
+        assert.equal(calls, 0);
+    });
+
+    it("rejects a multipart image larger than five megabytes with status 413", async () => {
+        stubUser("Customer");
+        const customerToken = token("customer-1", "Customer");
+        let calls = 0;
+        stubs.stub(chatApplicationService, "sendMessage", async () => {
+            calls += 1;
+            return { message: { id: 1 }, created: true };
+        });
+
+        const response = await request(app)
+            .post("/api/chat/conversations/8/messages")
+            .set("Authorization", `Bearer ${customerToken}`)
+            .field("payload", JSON.stringify({
+                content: "",
+                clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219"
+            }))
+            .attach("imageFile", oversizePngFile, { filename: "big.png", contentType: "image/png" });
+
+        assert.equal(response.status, 413);
+        assert.equal(calls, 0);
+    });
+
+    it("still rejects empty JSON content without an attached image", async () => {
+        stubUser("Customer");
+        const customerToken = token("customer-1", "Customer");
+        let calls = 0;
+        stubs.stub(chatApplicationService, "sendMessage", async () => {
+            calls += 1;
+            return { message: { id: 1 }, created: true };
+        });
+
+        const response = await request(app)
+            .post("/api/chat/conversations/8/messages")
+            .set("Authorization", `Bearer ${customerToken}`)
+            .send({ content: "   ", clientMessageId: "c52aa39c-f168-48e1-a357-44049ea7c219" });
+
+        assert.equal(response.status, 400);
+        assert.ok(response.body.errors.some(({ field }) => field === "content"));
+        assert.equal(calls, 0);
     });
 });

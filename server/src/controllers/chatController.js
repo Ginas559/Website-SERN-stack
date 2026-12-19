@@ -82,13 +82,17 @@ async function markRead(req, res, next) {
 
 async function sendMessage(req, res, next) {
     try {
+        const message = {
+            content: req.body.content,
+            clientMessageId: req.body.clientMessageId
+        };
+        if (req.file) {
+            message.imageBuffer = req.file.buffer || null;
+        }
         const result = await chatApplicationService.sendMessage(
             req.user.id,
             req.params.conversationId,
-            {
-                content: req.body.content,
-                clientMessageId: req.body.clientMessageId
-            }
+            message
         );
         return res.status(result.created ? 201 : 200).json({
             status: "success",

@@ -13,6 +13,7 @@ const userModel = require("../models/userModel");
 const ghnService = require("./ghnService");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const branchModel = require("../models/branchModel");
+const notificationService = require("./notificationService");
 const AppError = require("../utils/AppError");
 const {
     SUPPORTED_PAYMENT_METHODS,
@@ -647,6 +648,12 @@ async function cancelOrder(orderId, userId, { reason = null, actorRole = null, c
             }
         }
 
+        await notificationService.notifyOrderStatusChangeSafe({
+            userId: order.user_id,
+            orderId: order.id,
+            status: "Cancelled"
+        });
+
         return {
             ...updatedOrder,
             status: 4,
@@ -763,6 +770,13 @@ async function updateOrderStatus(orderId, nextStatus, { currentStatus = null, no
             .query("UPDATE dbo.orders SET ghn_info = @ghn_info WHERE id = @id");
 
         await transaction.commit();
+
+        await notificationService.notifyOrderStatusChangeSafe({
+            userId: updated.user_id || order.user_id,
+            orderId: updated.id || orderId,
+            status: safeNext
+        });
+
         return {
             ...updated,
             ghn_info: ghnInfoObj,
@@ -1274,7 +1288,7 @@ async function syncGhnDelivered(ghnCode) {
     const req = new sql.Request(pool);
     const orderRes = await req
         .input("ghn_code", sql.VarChar(255), ghnCode)
-        .query("SELECT TOP 1 id, status, ghn_info FROM dbo.orders WHERE ghn_code = @ghn_code");
+        .query("SELECT TOP 1 id, status, ghn_info, user_id FROM dbo.orders WHERE ghn_code = @ghn_code");
     const order = orderRes.recordset[0];
     if (!order || Number(order.status) === 3 || Number(order.status) === 4) {
         return order || null;
@@ -1290,10 +1304,18 @@ async function syncGhnDelivered(ghnCode) {
     ghnInfoObj.deliveryNote = "Giao hàng thành công xác nhận qua GHN Tracking";
 
     const updateReq = new sql.Request(pool);
-    await updateReq
+    const updateRes = await updateReq
         .input("id", sql.Char(36), order.id)
         .input("ghn_info", sql.NVarChar(sql.MAX), JSON.stringify(ghnInfoObj))
         .query("UPDATE dbo.orders SET status = 3, completedAt = COALESCE(completedAt, GETDATE()), ghn_info = @ghn_info, updatedAt = GETDATE() WHERE id = @id AND status < 3");
+
+    if ((updateRes.rowsAffected?.[0] || 0) > 0) {
+        await notificationService.notifyOrderStatusChangeSafe({
+            userId: order.user_id,
+            orderId: order.id,
+            status: 3
+        });
+    }
     return order;
 }
 

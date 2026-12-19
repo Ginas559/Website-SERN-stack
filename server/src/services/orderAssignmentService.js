@@ -3,6 +3,7 @@ const { sql } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
+const notificationService = require("./notificationService");
 const { ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
 
 function parseGhnInfo(value) {
@@ -125,10 +126,8 @@ async function assignInternalOrderToShipper({ orderId, shipperId, assignedBy, no
     await transaction.begin();
 
     try {
-        const [shipperSnapshot, orderSnapshot] = await Promise.all([
-            orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction),
-            orderAssignmentModel.findOrderSnapshot(normalizedOrderId, transaction)
-        ]);
+        const shipperSnapshot = await orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction);
+        const orderSnapshot = await orderAssignmentModel.findOrderSnapshot(normalizedOrderId, transaction);
         if (!orderSnapshot) {
             throw new AppError("Không tìm thấy đơn hàng.", 404);
         }
@@ -367,6 +366,13 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
         }
 
         await transaction.commit();
+
+        await notificationService.notifyOrderStatusChangeSafe({
+            userId: assignment.orderUserId,
+            orderId: assignment.order_id,
+            status: updatedOrder.status ?? 3
+        });
+
         return updated;
     } catch (error) {
         try {
