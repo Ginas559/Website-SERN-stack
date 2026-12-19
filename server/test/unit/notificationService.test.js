@@ -353,6 +353,36 @@ describe("Unit: notifyChatMessageSafe", () => {
         assert.equal(calls[0].body, "ngắn");
     });
 
+    it("creates and publishes an image-only chat notification", async () => {
+        const calls = stubCreateSuccess();
+        stubUnreadCount(2);
+        const events = stubPublisher();
+
+        const result = await notificationService.notifyChatMessageSafe({
+            recipientIds: [EMPLOYEE_ID],
+            senderName: "Nguyễn Văn A",
+            message: {
+                id: 60,
+                conversationId: 8,
+                senderId: CUSTOMER_ID,
+                content: "",
+                imageUrl: "https://cdn.example/website/chat/8/photo.png"
+            }
+        });
+
+        assert.equal(result.created, true);
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].body, "Đã gửi một hình ảnh");
+        assert.deepEqual(calls[0].metadata, {
+            conversationId: 8,
+            messageId: 60,
+            route: { tab: "chat" }
+        });
+        assert.equal(Object.prototype.hasOwnProperty.call(calls[0].metadata, "imageUrl"), false);
+        assert.equal(calls[0].dedupeKey, "chat-msg:60");
+        assert.equal(events.length, 1);
+    });
+
     it("does nothing without recipients, message or preview", async () => {
         const calls = stubCreateSuccess();
         stubPublisher();

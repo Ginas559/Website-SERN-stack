@@ -33,6 +33,8 @@ const chatService = require("../../src/services/chatService");
 const chatApplicationService = require("../../src/services/chatApplicationService");
 const chatEventPublisher = require("../../src/realtime/chatEventPublisher");
 const cloudinaryService = require("../../src/services/cloudinaryService");
+const notificationService = require("../../src/services/notificationService");
+const userModel = require("../../src/models/userModel");
 const {
     validateChatMessageContent,
     normalizeChatMessageContent
@@ -355,6 +357,44 @@ test("chatApplicationService publishes the stored image url for a newly created 
     assert.equal(published[0].id, 44);
     assert.equal(published[0].content, "Nhìn này");
     assert.equal(published[0].imageUrl, imageUrl);
+});
+
+test("chatApplicationService fans out a notification after a persisted image-only message", async () => {
+    const recipientId = "22222222-2222-4222-8222-222222222222";
+    stubAuthorizedCustomer({
+        ...activeBranchConversation,
+        branchId: 7,
+        customerId: "customer-1"
+    });
+    stub(chatModel, "findMessageByClientId", async () => null);
+    stub(userModel, "findEmployeeIdsByBranch", async () => [recipientId]);
+    stubUploadRecorder();
+    stub(chatModel, "createMessage", async (args) => ({
+        id: 45,
+        conversationId: 4,
+        senderId: args.senderId,
+        content: args.content,
+        imageUrl: args.imageUrl
+    }));
+    stub(chatModel, "touchConversation", async () => {});
+    stub(chatEventPublisher, "publishMessage", async () => true);
+    let notificationPayload;
+    stub(notificationService, "notifyChatMessageSafe", async (payload) => {
+        notificationPayload = payload;
+        return { created: true, notification: { id: 9 } };
+    });
+
+    const result = await chatApplicationService.sendMessage("customer-1", 4, {
+        content: "",
+        clientMessageId: messageId,
+        imageBuffer
+    });
+
+    assert.equal(result.created, true);
+    assert.equal(result.message.imageUrl, imageUrl);
+    assert.deepEqual(notificationPayload.recipientIds, [recipientId]);
+    assert.equal(notificationPayload.message.id, 45);
+    assert.equal(notificationPayload.message.imageUrl, imageUrl);
 });
 
 after(() => {

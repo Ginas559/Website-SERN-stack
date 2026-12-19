@@ -267,7 +267,9 @@ async function notifyChatMessageSafe({ recipientIds = [], message, senderName } 
         }
 
         const preview = previewChatContent(message.content);
-        if (!preview) {
+        const hasImage = typeof message.imageUrl === "string" && message.imageUrl.trim().length > 0;
+        const body = preview || (hasImage ? "Đã gửi một hình ảnh" : "");
+        if (!body) {
             return { created: false, notification: null };
         }
         const cleanSenderName = typeof senderName === "string" ? senderName.trim() : "";
@@ -276,7 +278,7 @@ async function notifyChatMessageSafe({ recipientIds = [], message, senderName } 
             type: NOTIFICATION_TYPES.CHAT_MESSAGE,
             category: NOTIFICATION_CATEGORIES.CHAT,
             title: cleanSenderName ? `Tin nhắn mới từ ${cleanSenderName}` : "Bạn có tin nhắn mới",
-            body: preview,
+            body,
             metadata: {
                 conversationId: message.conversationId,
                 messageId: message.id,
