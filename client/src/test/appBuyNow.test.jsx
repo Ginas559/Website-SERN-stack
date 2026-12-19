@@ -12,6 +12,18 @@ import bookService from '../services/bookService'
 import cartService from '../services/cartService'
 import wishlistService from '../services/wishlistService'
 
+vi.mock('../services/notificationSocket', () => ({
+  NOTIFICATION_EVENTS: { new: 'notification:new', read: 'notification:read', readAll: 'notification:read-all' },
+  acquireNotificationSocket: () => ({ socket: { on: () => {}, off: () => {} }, release: () => {} }),
+}))
+
+vi.mock('../services/notificationService', () => ({
+  getNotifications: vi.fn().mockResolvedValue({ notifications: [], unreadCount: 0, total: 0, page: 1, limit: 10, totalPages: 0 }),
+  getUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 0 }),
+  markNotificationRead: vi.fn().mockResolvedValue({}),
+  markAllNotificationsRead: vi.fn().mockResolvedValue({}),
+}))
+
 const book = {
   id: 517,
   title: 'Buy Now Test Book',

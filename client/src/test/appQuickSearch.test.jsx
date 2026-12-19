@@ -8,6 +8,18 @@ import { invalidateBooks } from '../store/slices/bookSlice'
 import bookService from '../services/bookService'
 import categoryService from '../services/categoryService'
 
+vi.mock('../services/notificationSocket', () => ({
+  NOTIFICATION_EVENTS: { new: 'notification:new', read: 'notification:read', readAll: 'notification:read-all' },
+  acquireNotificationSocket: () => ({ socket: { on: () => {}, off: () => {} }, release: () => {} }),
+}))
+
+vi.mock('../services/notificationService', () => ({
+  getNotifications: vi.fn().mockResolvedValue({ notifications: [], unreadCount: 0, total: 0, page: 1, limit: 10, totalPages: 0 }),
+  getUnreadCount: vi.fn().mockResolvedValue({ unreadCount: 0 }),
+  markNotificationRead: vi.fn().mockResolvedValue({}),
+  markAllNotificationsRead: vi.fn().mockResolvedValue({}),
+}))
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
