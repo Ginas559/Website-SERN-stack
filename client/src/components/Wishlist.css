@@ -37,11 +37,6 @@
     margin-left: 10px;
 }
 
-.wishlist-breadcrumbs {
-    font-size: 0.92rem;
-    color: #64748b;
-}
-
 .wishlist-header-actions {
     display: flex;
     align-items: center;
@@ -340,8 +335,7 @@
     cursor: not-allowed;
 }
 
-.wishlist-empty-container,
-.wishlist-empty-state {
+.wishlist-empty-container {
     text-align: center;
     padding: 60px 20px;
     background: #ffffff;
@@ -371,8 +365,7 @@
     margin: 0 0 20px;
 }
 
-.wishlist-empty-explore-btn,
-.wishlist-explore-btn {
+.wishlist-empty-explore-btn {
     background: #0088a9;
     color: #ffffff;
     border: none;
@@ -388,8 +381,7 @@
     gap: 8px;
 }
 
-.wishlist-empty-explore-btn:hover,
-.wishlist-explore-btn:hover {
+.wishlist-empty-explore-btn:hover {
     background: #007390;
     transform: translateY(-1px);
 }

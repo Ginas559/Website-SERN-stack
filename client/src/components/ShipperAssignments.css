@@ -281,16 +281,6 @@
   font-weight: 600;
 }
 
-.shipper-label-icon {
-  display: inline-block;
-  width: 1.35em;
-  margin-right: 5px;
-  font-size: 0.95rem;
-  line-height: 1;
-  text-align: center;
-  vertical-align: -1px;
-}
-
 .shipper-card-grid > div > span,
 .shipper-order-label,
 .shipper-status {
