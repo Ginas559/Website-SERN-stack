@@ -75,11 +75,11 @@ export default function Header({
         <div className="lumina-header-container">
           <div
             className="lumina-brand"
-            onClick={() => navigateTo({ tab: 'books', bookId: null })}
+            onClick={() => navigateTo({ tab: 'home', bookId: null })}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') navigateTo({ tab: 'books', bookId: null })
+              if (e.key === 'Enter' || e.key === ' ') navigateTo({ tab: 'home', bookId: null })
             }}
           >
             <div className="brand-logo-icon">
@@ -119,6 +119,18 @@ export default function Header({
           )}
 
           <nav className="lumina-nav-actions">
+            {!isShipper && (
+              <button
+                type="button"
+                className={`lumina-nav-pill-btn home-pill ${activeTab === 'home' ? 'active' : ''}`}
+                onClick={() => navigateTo({ tab: 'home', bookId: null })}
+                title="Trang chủ"
+              >
+                <MaterialCommunityIcon name="home-outline" className="pill-icon" size={16} />
+                <span className="pill-label">Trang chủ</span>
+              </button>
+            )}
+
             {!isShipper && (
               <button
                 type="button"

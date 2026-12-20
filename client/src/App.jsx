@@ -15,6 +15,7 @@ import UserProfile from './components/UserProfile'
 import ShipperAssignments from './components/ShipperAssignments'
 import ChatWorkspace from './components/ChatWorkspace'
 import CommunityPage from './components/CommunityPage'
+import HomePage from './components/HomePage'
 import AppLayout from './components/layout/AppLayout'
 import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookSlice'
 import { fetchPublicCategories } from './store/slices/categorySlice'
@@ -328,6 +329,11 @@ function App() {
     debouncedApplyFilters(nextFilters)
   }, [debouncedApplyFilters])
 
+  const handleBrowseBooks = useCallback(({ categoryId = '', sort = 'newest' } = {}) => {
+    handleFilterChange({ ...DEFAULT_BOOK_FILTERS, categoryId, sort }, { immediate: true })
+    navigateTo({ tab: 'books', bookId: null })
+  }, [handleFilterChange, navigateTo])
+
   const handleResetFilters = useCallback(() => {
     debouncedApplyFilters.cancel()
     setFilters({ ...DEFAULT_BOOK_FILTERS })
@@ -389,8 +395,8 @@ function App() {
   }, [activeTab, selectedBookId, booksQueryKey, dispatch])
 
   useEffect(() => {
-    if (activeTab === 'books' && !selectedBookId && publicFetchStatus === 'idle') {
-      dispatch(fetchPublicCategories())
+    if ((activeTab === 'books' && !selectedBookId) || activeTab === 'home') {
+      if (publicFetchStatus === 'idle') dispatch(fetchPublicCategories())
     }
   }, [activeTab, selectedBookId, publicFetchStatus, dispatch])
 
@@ -686,7 +692,7 @@ function App() {
   function logout() {
     request('/auth/logout', { method: 'POST' }).catch(() => {})
     clearAuthenticatedSession()
-    const nextRoute = { tab: 'books', bookId: null, adminTab: 'overview' }
+    const nextRoute = { tab: 'home', bookId: null, adminTab: 'overview' }
     applyRouteState(nextRoute)
     syncBrowserUrl(nextRoute, { replace: false })
     setMessage('Bạn đã đăng xuất.')
@@ -801,6 +807,14 @@ function App() {
         <WishlistPage
           onContinueShopping={() => navigateTo({ tab: 'books', bookId: null })}
           onSelectBook={handleSelectBook}
+        />
+      ) : activeTab === 'home' ? (
+        <HomePage
+          onSelectBook={handleSelectBook}
+          onBrowseBooks={handleBrowseBooks}
+          onNavigate={navigateTo}
+          publicCategories={publicCategories}
+          canShop={canShop}
         />
       ) : activeTab === 'books' ? (
         selectedBookId ? (

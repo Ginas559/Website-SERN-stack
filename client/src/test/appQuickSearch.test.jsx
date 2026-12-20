@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -29,6 +29,10 @@ afterEach(() => {
 })
 
 describe('App header quick search', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, document.title, '/?tab=books')
+  })
+
   it('refreshes public book prices while the storefront tab remains open', async () => {
     const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })

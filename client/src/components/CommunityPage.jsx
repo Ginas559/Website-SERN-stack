@@ -27,10 +27,12 @@ export default function CommunityPage({ user = null, navigateTo }) {
   const [memberProfile, setMemberProfile] = useState({ data: null, loading: false, error: '' })
   const [profileReloadKey, setProfileReloadKey] = useState(0)
 
-  const applyQuery = useCallback((patch) => {
+  const applyQuery = useCallback((patch, { force = false } = {}) => {
+    const hasDiff = Object.entries(patch).some(([key, value]) => query[key] !== value)
+    if (!force && !hasDiff) return
     setQuery((current) => ({ ...current, ...patch }))
     setFeed((current) => ({ ...current, status: 'loading', error: '' }))
-  }, [])
+  }, [query])
 
   useEffect(() => {
     let cancelled = false
@@ -120,21 +122,52 @@ export default function CommunityPage({ user = null, navigateTo }) {
 
   const handleSelectMember = useCallback((memberId) => {
     if (!memberId) return
+    const nextId = String(memberId).toLowerCase()
+    if (selectedMemberId && String(selectedMemberId).toLowerCase() === nextId) {
+      return
+    }
+    const preview = highlights.topMembers.find(
+      (member) => String(member.id || '').toLowerCase() === nextId
+    )
     setSelectedMemberId(memberId)
-    setMemberProfile({ data: null, loading: true, error: '' })
+    setMemberProfile((current) => ({
+      data: preview
+        ? {
+            id: preview.id,
+            fullName: preview.fullName,
+            username: preview.username,
+            avatar: preview.avatar,
+            postCount: preview.postCount || 0,
+            totalLikes: preview.totalLikes || 0,
+            totalComments: preview.totalComments || 0,
+          }
+        : current.data,
+      loading: true,
+      error: '',
+    }))
     setProfileReloadKey((key) => key + 1)
     setNotice('')
     setSearchInput('')
-    setQuery((current) => ({ ...current, scope: 'all', search: '' }))
+    setQuery((current) => (
+      current.scope === 'all' && current.search === ''
+        ? current
+        : { ...current, scope: 'all', search: '' }
+    ))
     setFeed((current) => ({ ...current, status: 'loading', error: '' }))
-  }, [])
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }, [selectedMemberId, highlights.topMembers])
 
   const handleBackToFeed = useCallback(() => {
     setSelectedMemberId(null)
     setMemberProfile({ data: null, loading: false, error: '' })
     setNotice('')
-    setQuery((current) => ({ ...current, scope: 'all' }))
+    setQuery((current) => (current.scope === 'all' ? current : { ...current, scope: 'all' }))
     setFeed((current) => ({ ...current, status: 'loading', error: '' }))
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }, [])
 
   const handleComposerOpen = (focus = null, presetTopic = null) => {
@@ -295,10 +328,15 @@ export default function CommunityPage({ user = null, navigateTo }) {
                 </button>
               )}
             </div>
-            {memberProfile.loading && (
-              <p className="community-feed-hint">
-                <MaterialCommunityIcon name="refresh" size={14} /> Đang tải hồ sơ thành viên...
-              </p>
+            {memberProfile.loading && !memberProfile.data && (
+              <div className="community-member-skeleton" role="status" aria-label="Đang tải hồ sơ thành viên">
+                <span className="community-skeleton-avatar" aria-hidden="true" />
+                <div className="community-skeleton-lines">
+                  <span className="community-skeleton-line wide" aria-hidden="true" />
+                  <span className="community-skeleton-line short" aria-hidden="true" />
+                  <span className="community-skeleton-line medium" aria-hidden="true" />
+                </div>
+              </div>
             )}
             {!memberProfile.loading && memberProfile.error && (
               <p className="community-field-error">
@@ -311,7 +349,7 @@ export default function CommunityPage({ user = null, navigateTo }) {
                 </button>
               </p>
             )}
-            {!memberProfile.loading && memberProfile.data && (
+            {memberProfile.data && !memberProfile.error && (
               <div className="community-member-identity">
                 <Avatar
                   src={memberProfile.data.avatar}
@@ -436,7 +474,7 @@ export default function CommunityPage({ user = null, navigateTo }) {
         </section>
         )}
 
-        {feed.status === 'loading' && (
+        {feed.status === 'loading' && feed.posts.length === 0 && (
           <div className="community-feed-status">
             <MaterialCommunityIcon name="refresh" size={16} /> Đang tải bảng tin...
           </div>
@@ -444,7 +482,7 @@ export default function CommunityPage({ user = null, navigateTo }) {
         {feed.status === 'error' && (
           <div className="community-feed-status error" role="alert">
             <span>{feed.error}</span>
-            <button type="button" className="community-link-btn" onClick={() => applyQuery({})}>
+            <button type="button" className="community-link-btn" onClick={() => applyQuery({}, { force: true })}>
               Thử lại
             </button>
           </div>
@@ -461,20 +499,24 @@ export default function CommunityPage({ user = null, navigateTo }) {
             </p>
           </div>
         )}
-        {feed.status === 'ready' && feed.posts.map((post) => (
-          <CommunityPostCard
-            key={post.id}
-            post={post}
-            currentUser={user}
-            navigateTo={navigateTo}
-            onRequireAuth={requireLogin}
-            onEdit={handleEditPost}
-            onDelete={handleDeletePost}
-            onLikeUpdated={handleLikeUpdated}
-            onCommentCountChange={handleCommentCountChange}
-            onSelectMember={handleSelectMember}
-          />
-        ))}
+        {feed.posts.length > 0 && (
+          <div className={`community-feed-list ${feed.status === 'loading' ? 'is-loading' : ''}`} aria-busy={feed.status === 'loading'}>
+            {feed.posts.map((post) => (
+              <CommunityPostCard
+                key={post.id}
+                post={post}
+                currentUser={user}
+                navigateTo={navigateTo}
+                onRequireAuth={requireLogin}
+                onEdit={handleEditPost}
+                onDelete={handleDeletePost}
+                onLikeUpdated={handleLikeUpdated}
+                onCommentCountChange={handleCommentCountChange}
+                onSelectMember={handleSelectMember}
+              />
+            ))}
+          </div>
+        )}
         {feed.status === 'ready' && feed.posts.length > 0 && feed.posts.length < feed.total && (
           <button
             type="button"
