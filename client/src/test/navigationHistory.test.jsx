@@ -35,7 +35,7 @@ describe('KAN-203 shared admin route scoping', () => {
       tab: 'shipper', bookId: null, adminTab: 'overview',
     })
     expect(sanitizeRoute({ tab: 'admin' }, { hasUser: true })).toEqual({
-      tab: 'books', bookId: null, adminTab: 'overview',
+      tab: 'home', bookId: null, adminTab: 'overview',
     })
   })
 
@@ -72,6 +72,14 @@ describe('KAN-203 shared admin route scoping', () => {
     expect(sanitizeRoute({ tab: 'employee-orders' }, { hasUser: true })).toEqual({
       tab: 'account', bookId: null, adminTab: 'overview',
     })
+  })
+
+  it('defaults the root and invalid tabs to home while preserving explicit books routes', () => {
+    expect(parseRouteFromSearch('')).toEqual({ tab: 'home', bookId: null, adminTab: 'overview' })
+    expect(parseRouteFromSearch('?tab=unknown').tab).toBe('home')
+    expect(sanitizeRoute({ tab: 'invalid' })).toEqual({ tab: 'home', bookId: null, adminTab: 'overview' })
+    expect(buildRouteUrl({ tab: 'home' }, '/')).toBe('/')
+    expect(buildRouteUrl({ tab: 'books', bookId: null }, '/')).toBe('/?tab=books')
   })
 
   it('preserves the legacy routes through URL parsing and building', () => {
@@ -126,7 +134,7 @@ describe('Chat navigation', () => {
       adminTab: 'overview',
     })
     expect(sanitizeRoute({ tab: 'chat' })).toEqual({
-      tab: 'books',
+      tab: 'home',
       bookId: null,
       adminTab: 'overview',
     })
