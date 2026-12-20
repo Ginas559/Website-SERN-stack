@@ -73,7 +73,6 @@ describe('AdminCategoryModal image selection', () => {
 
 describe('AdminBookModal image selection', () => {
   it('shows an invalid image file error in the shared alert banner', async () => {
-    const user = userEvent.setup()
     const invalidFile = new File(['not an image'], 'book.gif', { type: 'image/gif' })
     render(
       <AdminBookModal
