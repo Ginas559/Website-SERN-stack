@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "dataset_id": "semantic-search-ground-truth-approved",
+  "status": "approved",
+  "source_metadata_file": "ai-data/books_metadata.json",
+  "source_metadata_sha256": "251472850a6ac68419d22c6f153276df3a8831f52f6f5204a72c167d3fd09781",
+  "evaluation_status": "approved",
+  "metadata_supported_mappings": [
+    {
+      "query_id": "gt-05",
+      "query": "Sách giúp giao tiếp và xây dựng mối quan hệ",
+      "expected_book_ids": [
+        79
+      ],
+      "evidence": {
+        "title": "Sách - Quy Tắc Mehrabian",
+        "author": "nhieu tac gia",
+        "category": "Thiếu nhi",
+        "description_match": "Giao tiếp không chỉ là lời nói – đó là cả cảm xúc, ánh mắt và cách cơ thể"
+      }
+    },
+    {
+      "query_id": "gt-12",
+      "query": "Sách tâm lý học về tiền và quản lý tài chính cá nhân",
+      "expected_book_ids": [
+        21
+      ],
+      "evidence": {
+        "title": "Sách Giải Mã Tâm Lý Hành Vi Về Tiền - The Art Of Spending Money",
+        "author": "Morgan Housel",
+        "category": "Kinh tế",
+        "description_match": "tác giả \"Tâm lý học về tiền\""
+      }
+    },
+    {
+      "query_id": "gt-15",
+      "query": "Truyện cậu bé Rémi lưu lạc tìm gia đình",
+      "expected_book_ids": [
+        14
+      ],
+      "evidence": {
+        "title": "Sách Không Gia Đình (Tái Bản) - Hector Malot",
+        "author": "Hector Malot",
+        "category": "Văn học",
+        "description_match": "Remi, một cậu bé bảy tuổi bị bán rẻ cho nghệ sĩ đường phố Vitalis"
+      }
+    },
+    {
+      "query_id": "gt-16",
+      "query": "Sách Nguyễn Nhật Ánh về cô bé hàng xóm và bốn viên kẹo",
+      "expected_book_ids": [
+        1
+      ],
+      "evidence": {
+        "title": "Sách Cô Bé Hàng Xóm Và Bốn Viên Kẹo (Nguyễn Nhật Ánh) - 2 phiên bản & quà tặng kèm",
+        "author": "Nguyễn Nhật Ánh",
+        "category": "Văn học",
+        "description_match": "Cô Bé Hàng Xóm Và Bốn Viên Kẹo (Nguyễn Nhật Ánh)"
+      }
+    },
+    {
+      "query_id": "gt-17",
+      "query": "Bộ thẻ giúp rèn tư duy lãnh đạo",
+      "expected_book_ids": [
+        15
+      ],
+      "evidence": {
+        "title": "Flashcard Tư Duy Lãnh Đạo - Rèn Tư Duy Dẫn Dắt & Hành Động Hiệu Quả",
+        "author": "Alpha Books",
+        "category": "Kinh tế",
+        "description_match": "Bộ thẻ kỹ năng \"Tư duy lãnh đạo\""
+      }
+    },
+    {
+      "query_id": "gt-18",
+      "query": "Sách về xây dựng câu chuyện thương hiệu",
+      "expected_book_ids": [
+        16
+      ],
+      "evidence": {
+        "title": "Xây Dựng Câu Chuyện Thương Hiệu",
+        "author": "Donald Miller",
+        "category": "Kinh tế",
+        "description_match": "làm thế nào để thương hiệu kể được một câu chuyện"
+      }
+    },
+    {
+      "query_id": "gt-19",
+      "query": "Sách phân tích tự do, nhà nước và xã hội",
+      "expected_book_ids": [
+        23,
+        25
+      ],
+      "evidence": {
+        "title": "Sách Hành Lang Hẹp - Nhà Nước, Xã Hội Và Vận Mệnh Của Tự Do - The Narrow Corridor",
+        "author": "Daron Acemoglu - James A. Robinson",
+        "category": "Kinh tế",
+        "description_match": "Nhà Nước, Xã Hội Và Vận Mệnh Của Các Quốc Gia"
+      }
+    },
+    {
+      "query_id": "gt-20",
+      "query": "Sách khoa học về tập kháng lực cho cơ thể khỏe mạnh",
+      "expected_book_ids": [
+        77
+      ],
+      "evidence": {
+        "title": "Sách Khoa Học Về Tập Kháng Lực",
+        "author": "DK, Austin Current",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "nguyên lý khoa học của hơn 100 bài tập kháng lực"
+      }
+    },
+    {
+      "query_id": "gt-21",
+      "query": "sách chỉ cách dùng trí tuệ nhân tạo chạy thay mấy đầu việc lặp đi lặp lại khi đi làm",
+      "expected_book_ids": [
+        19
+      ],
+      "evidence": {
+        "title": "OpenClaw : Ứng Dụng AI Tự Động Hóa Trong Công Việc",
+        "author": "Từ Nghiêu",
+        "category": "Kinh tế",
+        "description_match": "ỨNG DỤNG AI TỰ ĐỘNG HÓA TRONG CÔNG VIỆC"
+      }
+    },
+    {
+      "query_id": "gt-22",
+      "query": "muốn học xử lý số liệu nghiên cứu y khoa bằng mô hình hồi quy và phân tích tổng hợp",
+      "expected_book_ids": [
+        78
+      ],
+      "evidence": {
+        "title": "PHÂN TÍCH DỮ LIỆU VỚI R - TB 2022",
+        "author": "GS.TS. Nguyễn Văn Tuấn",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "mô hình hồi qui tuyết tính, hồi qui logistic, phân tích tổng hợp"
+      }
+    },
+    {
+      "query_id": "gt-23",
+      "query": "nhiều robot tự hành cùng phối hợp di chuyển thì người ta điều khiển chúng ra sao",
+      "expected_book_ids": [
+        74
+      ],
+      "evidence": {
+        "title": "Kỹ Thuật Điều Khiển Nhóm Cho Đàn Robot Tự Hành",
+        "author": "TS. Đỗ Trung Hải, Ths. Nguyễn Thị Tuyết Hoa, PGS.TS. Nguyễn Tuấn Minh",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "kỹ thuật điều khiển nhóm cho đàn robot tự hành"
+      }
+    },
+    {
+      "query_id": "gt-24",
+      "query": "luyện viết bài luận thi chứng chỉ tiếng Anh sao cho mạch lạc và có tư duy phản biện",
+      "expected_book_ids": [
+        96
+      ],
+      "evidence": {
+        "title": "Sách IELTS Writing: Viết Luận “Chất Như Nước Cất”",
+        "author": "Nguyễn Hoàng Huy, Nhiều tác giả",
+        "category": "Học ngoại ngữ",
+        "description_match": "rèn luyện tư duy phản biện, khả năng triển khai ý tưởng mạch lạc, thuyết phục"
+      }
+    },
+    {
+      "query_id": "gt-25",
+      "query": "bộ sách cho bé giải đáp mấy câu hỏi vì sao kèm hình vẽ vui nhộn",
+      "expected_book_ids": [
+        88
+      ],
+      "evidence": {
+        "title": "Sách Khoa Học Diệu Kì (10 cuốn)",
+        "author": "Alex Woolf",
+        "category": "Thiếu nhi",
+        "description_match": "các bạn đọc nhỏ hay thắc mắc ... minh họa đáng yêu, dí dỏm"
+      }
+    },
+    {
+      "query_id": "gt-26",
+      "query": "sách dạng hỏi đáp giữa một triết gia và chàng trai trẻ về việc thôi sống vì ánh mắt người khác",
+      "expected_book_ids": [
+        42
+      ],
+      "evidence": {
+        "title": "Sách Dám bị ghét",
+        "author": "Kishimi Ichiro, Koga Fumitake",
+        "category": "Kỹ năng sống",
+        "description_match": "TẠI SAO BẠN CỨ PHẢI SỐNG THEO KHUÔN MẪU NGƯỜI KHÁC ĐẶT RA"
+      }
+    },
+    {
+      "query_id": "gt-27",
+      "query": "nhà tâm lý học kể các ca trị liệu thật về người cố làm tổn thương kẻ khác để giấu thất bại của mình",
+      "expected_book_ids": [
+        38
+      ],
+      "evidence": {
+        "title": "Sách Tính Bản Ác (M. Scott Peck) - Tuệ Tri - People Of The Lie",
+        "author": "M. Scott Peck",
+        "category": "Kỹ năng sống",
+        "description_match": "cố gắng trốn tránh thất bại của chính mình bằng cách làm tổn thương người khác"
+      }
+    },
+    {
+      "query_id": "gt-28",
+      "query": "tiểu thuyết cậu nhỏ 11 tuổi phải tự lo mọi thứ vì mẹ suốt đêm đi chơi",
+      "expected_book_ids": [
+        84
+      ],
+      "evidence": {
+        "title": "Sách Kẻ Trộm Cà Chua",
+        "author": "Barbara Constantine",
+        "category": "Thiếu nhi",
+        "description_match": "Tom luôn phải ở nhà một mình và tự lo liệu mọi thứ"
+      }
+    },
+    {
+      "query_id": "gt-29",
+      "query": "truyện cô bé bị bố đánh đập tìm đến một tiệm xăm trong góc ngõ",
+      "expected_book_ids": [
+        8
+      ],
+      "evidence": {
+        "title": "Sách Hà Thanh Hải Yến - Ngang Qua Ngõ Nhỏ Bình An",
+        "author": "Quất Tử Bất Toan",
+        "category": "Văn học",
+        "description_match": "Bị bố đánh đập dã man ... tìm đến tiệm xăm trong góc ngõ"
+      }
+    },
+    {
+      "query_id": "gt-30",
+      "query": "lịch sử nhân loại nhìn từ chuyện ăn uống, liên quan tới chính trị và tôn giáo",
+      "expected_book_ids": [
+        67
+      ],
+      "evidence": {
+        "title": "Sách - Ẩm Thực Và Đế Chế - Nền Văn Minh Ẩm Thực - Mối Quan Hệ Quyền Lực Với Chính Trị, Tôn Giáo Và Công Nghệ",
+        "author": "nhieu tac gia",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "Mối Quan Hệ Quyền Lực Với Chính Trị, Tôn Giáo Và Công Nghệ"
+      }
+    },
+    {
+      "query_id": "gt-31",
+      "query": "con tôi hay rụt rè khi tham gia hoạt động tập thể, cần sách giúp cháu mạnh dạn hơn",
+      "expected_book_ids": [
+        89
+      ],
+      "evidence": {
+        "title": "Sách Bồi Dưỡng Tính Cách Tự Tin Và Mạnh Mẽ Cho Trẻ",
+        "author": "Sách thiếu nhi Tiểu Kỳ Lân",
+        "category": "Thiếu nhi",
+        "description_match": "lo lắng, rụt rè khi tham gia một hoạt động ... làm thế nào để trẻ tự tin, mạnh mẽ"
+      }
+    },
+    {
+      "query_id": "gt-32",
+      "query": "vì sao app thời tiết toàn nói phần trăm khả năng mưa thay vì khẳng định chắc chắn",
+      "expected_book_ids": [
+        71
+      ],
+      "evidence": {
+        "title": "Sách Tính ưu việt của hoài nghi - Từ vật lý lượng tử đến biến đổi khí hậu: khoa học vế sự bất định giúp chúng ta hiểu về thế giới hỗn độn",
+        "author": "Tim Palmer",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "coi sự không chắc chắn là cần thiết đối với nghiên cứu về thời tiết và khí hậu"
+      }
+    }
+  ],
+  "approval_note": "Eight mappings carried over from phase-5c-ground-truth-review and re-pointed at books that still exist after the demo reseed; twelve written from the live catalog descriptions. Domain owner confirmed row by row."
+}
