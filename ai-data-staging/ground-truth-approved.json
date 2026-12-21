@@ -16,6 +16,7 @@
         "title": "Sách - Quy Tắc Mehrabian",
         "author": "nhieu tac gia",
         "category": "Thiếu nhi",
+        "match_kind": "metadata",
         "description_match": "Giao tiếp không chỉ là lời nói – đó là cả cảm xúc, ánh mắt và cách cơ thể"
       }
     },
@@ -29,6 +30,7 @@
         "title": "Sách Giải Mã Tâm Lý Hành Vi Về Tiền - The Art Of Spending Money",
         "author": "Morgan Housel",
         "category": "Kinh tế",
+        "match_kind": "metadata",
         "description_match": "tác giả \"Tâm lý học về tiền\""
       }
     },
@@ -42,6 +44,7 @@
         "title": "Sách Không Gia Đình (Tái Bản) - Hector Malot",
         "author": "Hector Malot",
         "category": "Văn học",
+        "match_kind": "metadata",
         "description_match": "Remi, một cậu bé bảy tuổi bị bán rẻ cho nghệ sĩ đường phố Vitalis"
       }
     },
@@ -55,6 +58,7 @@
         "title": "Sách Cô Bé Hàng Xóm Và Bốn Viên Kẹo (Nguyễn Nhật Ánh) - 2 phiên bản & quà tặng kèm",
         "author": "Nguyễn Nhật Ánh",
         "category": "Văn học",
+        "match_kind": "metadata",
         "description_match": "Cô Bé Hàng Xóm Và Bốn Viên Kẹo (Nguyễn Nhật Ánh)"
       }
     },
@@ -68,6 +72,7 @@
         "title": "Flashcard Tư Duy Lãnh Đạo - Rèn Tư Duy Dẫn Dắt & Hành Động Hiệu Quả",
         "author": "Alpha Books",
         "category": "Kinh tế",
+        "match_kind": "metadata",
         "description_match": "Bộ thẻ kỹ năng \"Tư duy lãnh đạo\""
       }
     },
@@ -81,6 +86,7 @@
         "title": "Xây Dựng Câu Chuyện Thương Hiệu",
         "author": "Donald Miller",
         "category": "Kinh tế",
+        "match_kind": "metadata",
         "description_match": "làm thế nào để thương hiệu kể được một câu chuyện"
       }
     },
@@ -95,6 +101,7 @@
         "title": "Sách Hành Lang Hẹp - Nhà Nước, Xã Hội Và Vận Mệnh Của Tự Do - The Narrow Corridor",
         "author": "Daron Acemoglu - James A. Robinson",
         "category": "Kinh tế",
+        "match_kind": "metadata",
         "description_match": "Nhà Nước, Xã Hội Và Vận Mệnh Của Các Quốc Gia"
       }
     },
@@ -108,6 +115,7 @@
         "title": "Sách Khoa Học Về Tập Kháng Lực",
         "author": "DK, Austin Current",
         "category": "Khoa học - Công nghệ",
+        "match_kind": "metadata",
         "description_match": "nguyên lý khoa học của hơn 100 bài tập kháng lực"
       }
     },
@@ -121,6 +129,7 @@
         "title": "OpenClaw : Ứng Dụng AI Tự Động Hóa Trong Công Việc",
         "author": "Từ Nghiêu",
         "category": "Kinh tế",
+        "match_kind": "metadata",
         "description_match": "ỨNG DỤNG AI TỰ ĐỘNG HÓA TRONG CÔNG VIỆC"
       }
     },
@@ -134,6 +143,7 @@
         "title": "PHÂN TÍCH DỮ LIỆU VỚI R - TB 2022",
         "author": "GS.TS. Nguyễn Văn Tuấn",
         "category": "Khoa học - Công nghệ",
+        "match_kind": "metadata",
         "description_match": "mô hình hồi qui tuyết tính, hồi qui logistic, phân tích tổng hợp"
       }
     },
@@ -147,6 +157,7 @@
         "title": "Kỹ Thuật Điều Khiển Nhóm Cho Đàn Robot Tự Hành",
         "author": "TS. Đỗ Trung Hải, Ths. Nguyễn Thị Tuyết Hoa, PGS.TS. Nguyễn Tuấn Minh",
         "category": "Khoa học - Công nghệ",
+        "match_kind": "metadata",
         "description_match": "kỹ thuật điều khiển nhóm cho đàn robot tự hành"
       }
     },
@@ -160,6 +171,7 @@
         "title": "Sách IELTS Writing: Viết Luận “Chất Như Nước Cất”",
         "author": "Nguyễn Hoàng Huy, Nhiều tác giả",
         "category": "Học ngoại ngữ",
+        "match_kind": "metadata",
         "description_match": "rèn luyện tư duy phản biện, khả năng triển khai ý tưởng mạch lạc, thuyết phục"
       }
     },
@@ -173,6 +185,7 @@
         "title": "Sách Khoa Học Diệu Kì (10 cuốn)",
         "author": "Alex Woolf",
         "category": "Thiếu nhi",
+        "match_kind": "metadata",
         "description_match": "các bạn đọc nhỏ hay thắc mắc ... minh họa đáng yêu, dí dỏm"
       }
     },
@@ -186,6 +199,7 @@
         "title": "Sách Dám bị ghét",
         "author": "Kishimi Ichiro, Koga Fumitake",
         "category": "Kỹ năng sống",
+        "match_kind": "metadata",
         "description_match": "TẠI SAO BẠN CỨ PHẢI SỐNG THEO KHUÔN MẪU NGƯỜI KHÁC ĐẶT RA"
       }
     },
@@ -199,6 +213,7 @@
         "title": "Sách Tính Bản Ác (M. Scott Peck) - Tuệ Tri - People Of The Lie",
         "author": "M. Scott Peck",
         "category": "Kỹ năng sống",
+        "match_kind": "metadata",
         "description_match": "cố gắng trốn tránh thất bại của chính mình bằng cách làm tổn thương người khác"
       }
     },
@@ -212,6 +227,7 @@
         "title": "Sách Kẻ Trộm Cà Chua",
         "author": "Barbara Constantine",
         "category": "Thiếu nhi",
+        "match_kind": "metadata",
         "description_match": "Tom luôn phải ở nhà một mình và tự lo liệu mọi thứ"
       }
     },
@@ -225,6 +241,7 @@
         "title": "Sách Hà Thanh Hải Yến - Ngang Qua Ngõ Nhỏ Bình An",
         "author": "Quất Tử Bất Toan",
         "category": "Văn học",
+        "match_kind": "metadata",
         "description_match": "Bị bố đánh đập dã man ... tìm đến tiệm xăm trong góc ngõ"
       }
     },
@@ -238,6 +255,7 @@
         "title": "Sách - Ẩm Thực Và Đế Chế - Nền Văn Minh Ẩm Thực - Mối Quan Hệ Quyền Lực Với Chính Trị, Tôn Giáo Và Công Nghệ",
         "author": "nhieu tac gia",
         "category": "Khoa học - Công nghệ",
+        "match_kind": "metadata",
         "description_match": "Mối Quan Hệ Quyền Lực Với Chính Trị, Tôn Giáo Và Công Nghệ"
       }
     },
@@ -251,6 +269,7 @@
         "title": "Sách Bồi Dưỡng Tính Cách Tự Tin Và Mạnh Mẽ Cho Trẻ",
         "author": "Sách thiếu nhi Tiểu Kỳ Lân",
         "category": "Thiếu nhi",
+        "match_kind": "metadata",
         "description_match": "lo lắng, rụt rè khi tham gia một hoạt động ... làm thế nào để trẻ tự tin, mạnh mẽ"
       }
     },
@@ -264,9 +283,178 @@
         "title": "Sách Tính ưu việt của hoài nghi - Từ vật lý lượng tử đến biến đổi khí hậu: khoa học vế sự bất định giúp chúng ta hiểu về thế giới hỗn độn",
         "author": "Tim Palmer",
         "category": "Khoa học - Công nghệ",
+        "match_kind": "metadata",
         "description_match": "coi sự không chắc chắn là cần thiết đối với nghiên cứu về thời tiết và khí hậu"
+      }
+    },
+    {
+      "query_id": "gt-33",
+      "query": "truyện hồi nhỏ đọc, cậu bé bị bán cho ông lão đi biểu diễn rong có con chó với con khỉ, đi khắp nước Pháp tìm người nhà",
+      "expected_book_ids": [
+        14
+      ],
+      "evidence": {
+        "title": "Sách Không Gia Đình (Tái Bản) - Hector Malot",
+        "author": "Hector Malot",
+        "category": "Văn học",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-34",
+      "query": "tiên hiệp có bốn người bạn thân, một kẻ giỏi chơi đàn, một kẻ mặc đồ đỏ dùng phù hiệu điều khiển quỷ",
+      "expected_book_ids": [
+        4
+      ],
+      "evidence": {
+        "title": "Sách Ma Đạo Tổ Sư - Tái Bản",
+        "author": "Mặc Hương Đồng Khứu",
+        "category": "Văn học",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-35",
+      "query": "vì sao cứ cầm điện thoại lên lướt không dừng được, nói về não săn phần thưởng tức thời",
+      "expected_book_ids": [
+        39
+      ],
+      "evidence": {
+        "title": "Sách Giải Mã Hoóc-môn Dopamine - Dopamine Nation",
+        "author": "Anna Lembke",
+        "category": "Kỹ năng sống",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-36",
+      "query": "vì sao người ta giả vờ tin cái mình biết là không đúng, phần lý trí bị giấu trong đầu",
+      "expected_book_ids": [
+        41
+      ],
+      "evidence": {
+        "title": "Sách Trong Đầu Có Giấu Con Voi - The Elephant In The Brain",
+        "author": "Kevin Simler, Robin Hanson",
+        "category": "Kỹ năng sống",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-37",
+      "query": "đàm phán bí mật ở ngoại ô Paris giữa phái đoàn Việt Nam với Kissinger để chấm dứt chiến tranh",
+      "expected_book_ids": [
+        60
+      ],
+      "evidence": {
+        "title": "Sách Các Cuộc Thương Lượng Giữa Lê Đức Thọ & Kissinger Tại Paris - Lưu Văn Lợi, Nguyễn Anh Vũ - Omega Plus",
+        "author": "Lưu Văn Lợi, Nguyễn Anh Vũ",
+        "category": "Lịch sử - Địa lý",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-38",
+      "query": "chuyện đời thường của phụ nữ bên sông Nile thời cổ, hôn nhân và luật lệ họ phải chịu",
+      "expected_book_ids": [
+        63
+      ],
+      "evidence": {
+        "title": "Đời Sống Của Phụ Nữ Ai cập Cổ Đại",
+        "author": "Lisa K. Sabbahy",
+        "category": "Lịch sử - Địa lý",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-39",
+      "query": "biên niên sử cũ kể việc người áo vải ở Lam Sơn dựng cờ chống quân phương Bắc",
+      "expected_book_ids": [
+        55
+      ],
+      "evidence": {
+        "title": "Sách Lam Sơn Thực Lục",
+        "author": "Nguyễn Trãi biên soạn",
+        "category": "Lịch sử - Địa lý",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-40",
+      "query": "đàn bà muốn thoát khỏi cuộc hôn nhân bào mòn mình nhưng vẫn sợ không dám đi",
+      "expected_book_ids": [
+        43
+      ],
+      "evidence": {
+        "title": "Sách - Ra Đi Hay Ở Lại - Cách để vượt qua cuộc hôn nhân với một người ái kỷ - Ấn bản 2025 - Sách tâm lý - Bách Việt",
+        "author": "nhieu tac gia",
+        "category": "Tâm lý - Giáo dục",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-41",
+      "query": "dạy người khác bằng cách hỏi ngược liên tục thay vì bảo họ phải tin gì",
+      "expected_book_ids": [
+        35
+      ],
+      "evidence": {
+        "title": "Sách - Phương Pháp Đặt Câu Hỏi Của Socrates - Khai Mở Tư Duy Phản Biện Và Hiểu Biết Sâu Sắc",
+        "author": "nhieu tac gia",
+        "category": "Kỹ năng sống",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-42",
+      "query": "bé nhà mình suốt ngày buồn, khép mình lại, nghi bị rối loạn cảm xúc tuổi vị thành niên",
+      "expected_book_ids": [
+        48
+      ],
+      "evidence": {
+        "title": "Sách Trầm Cảm Tuổi Teen",
+        "author": "Monika Parkinson, Shirley Reynolds",
+        "category": "Tâm lý - Giáo dục",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-43",
+      "query": "con tôi tiếp thu chậm hơn bạn trong lớp, bố mẹ cần hiểu để đồng hành",
+      "expected_book_ids": [
+        53
+      ],
+      "evidence": {
+        "title": "Niềm vui của đứa trẻ khác biệt",
+        "author": "Carol Stock Kranowitz",
+        "category": "Tâm lý - Giáo dục",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
+      }
+    },
+    {
+      "query_id": "gt-44",
+      "query": "sống đơn giản bớt ham muốn để tâm thanh thản, tác giả Pháp đầu thế kỷ trước",
+      "expected_book_ids": [
+        31
+      ],
+      "evidence": {
+        "title": "Sách Sống Đời Giản Dị - Charles Wagner",
+        "author": "Charles Wagner",
+        "category": "Kỹ năng sống",
+        "match_kind": "plot_recall",
+        "description_match": "query wording is not taken from the catalog description"
       }
     }
   ],
-  "approval_note": "Eight mappings carried over from phase-5c-ground-truth-review and re-pointed at books that still exist after the demo reseed; twelve written from the live catalog descriptions. Domain owner confirmed row by row."
+  "approval_note": "Eight mappings carried over from phase-5c-ground-truth-review and re-pointed at books that still exist after the demo reseed; twelve written from the live catalog descriptions; twelve written as plot recollections that borrow no wording from the catalog. Domain owner confirmed row by row."
 }
