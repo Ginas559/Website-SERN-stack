@@ -11,6 +11,7 @@ const fetchPublicBooks = (params) => axiosClient.get('/books', { params })
 const bookService = {
   getAll: fetchPublicBooks,
   getPublicBooks: fetchPublicBooks,
+  semanticSearch: (payload, config) => axiosClient.post('/books/semantic-search', payload, config),
   getById: (id) => axiosClient.get(`/books/${id}`),
   getByIsbn: (isbn) => axiosClient.get(`/books/isbn/${encodeURIComponent(isbn)}`),
   getAdminBooks: (params) => axiosClient.get('/admin/books', { params }),

@@ -6,9 +6,16 @@ if (!process.env.ACCESS_TOKEN_SECRET || !process.env.REFRESH_TOKEN_SECRET) {
     throw new Error("ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET are required.");
 }
 
+const pythonAiServiceTimeoutMs = Number(process.env.PYTHON_AI_SERVICE_TIMEOUT_MS || 20000);
+if (!Number.isSafeInteger(pythonAiServiceTimeoutMs) || pythonAiServiceTimeoutMs <= 0) {
+    throw new Error("PYTHON_AI_SERVICE_TIMEOUT_MS must be a positive integer.");
+}
+
 module.exports = {
     port: Number(process.env.PORT || 3000),
     clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+    pythonAiServiceUrl: process.env.PYTHON_AI_SERVICE_URL || "http://127.0.0.1:8001",
+    pythonAiServiceTimeoutMs,
     cloudinaryUrl: process.env.CLOUDINARY_URL || "",
     accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
     refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,

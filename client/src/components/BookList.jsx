@@ -76,9 +76,16 @@ function BookList({
     loading = false,
     onRetry,
     canShop = true,
+    searchMode = "keyword",
+    semanticQuery = "",
+    semanticHasSearched = false,
+    onSearchModeChange,
+    onSemanticQueryChange,
+    onSemanticSearch,
 }) {
     const [isbnLookupOpen, setIsbnLookupOpen] = useState(false);
     const [activeThumb, setActiveThumb] = useState("max");
+    const isSemanticSearch = searchMode === "semantic";
     const handleDebouncedInputChange = (field, value) => {
         if (onFilterChange) {
             onFilterChange({ ...filters, [field]: value }, { immediate: false });
@@ -150,7 +157,7 @@ function BookList({
     };
 
     const priceValidationError = getPriceFilterError(filters.minPrice, filters.maxPrice);
-    const feedbackMessage = priceValidationError || error;
+    const feedbackMessage = priceValidationError || (isSemanticSearch ? "" : error);
 
     const pages = [];
     for (let i = 1; i <= totalPages; i += 1) {
@@ -169,7 +176,9 @@ function BookList({
                 <h1 className="books-title">Cửa Hàng Sách</h1>
                 <div className="books-header-actions">
                     <div className="books-result-count">
-                        Tìm thấy: {total} cuốn sách
+                        {isSemanticSearch && !semanticHasSearched
+                            ? "Tìm kiếm theo ý nghĩa"
+                            : `Tìm thấy: ${total} cuốn sách`}
                     </div>
                     <button
                         type="button"
@@ -183,15 +192,62 @@ function BookList({
                 </div>
             </div>
 
+            <div className="search-mode-toggle" role="group" aria-label="Chế độ tìm kiếm sách">
+                <button
+                    type="button"
+                    className={!isSemanticSearch ? "active" : ""}
+                    aria-pressed={!isSemanticSearch}
+                    onClick={() => onSearchModeChange?.("keyword")}
+                >
+                    Keyword Search
+                </button>
+                <button
+                    type="button"
+                    className={isSemanticSearch ? "active" : ""}
+                    aria-pressed={isSemanticSearch}
+                    onClick={() => onSearchModeChange?.("semantic")}
+                >
+                    Semantic Search
+                </button>
+            </div>
+
             <div className="filter-bar">
-                <input
-                    type="text"
-                    className="filter-input"
-                    placeholder="Tìm theo tiêu đề, tác giả hoặc ISBN..."
-                    value={filters.search || ""}
-                    onKeyDown={(e) => handleInputKeyDown(e, false)}
-                    onChange={(e) => handleDebouncedInputChange("search", e.target.value)}
-                />
+                {isSemanticSearch ? (
+                    <form
+                        className="semantic-search-form"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            onSemanticSearch?.();
+                        }}
+                    >
+                        <input
+                            type="search"
+                            className="filter-input"
+                            placeholder="Mô tả cuốn sách bạn muốn tìm..."
+                            aria-label="Tìm kiếm sách theo ý nghĩa"
+                            maxLength={2000}
+                            value={semanticQuery}
+                            onChange={(event) => onSemanticQueryChange?.(event.target.value)}
+                        />
+                        <button
+                            type="submit"
+                            className="filter-btn-reset semantic-search-submit"
+                            aria-label="Gửi tìm kiếm ngữ nghĩa"
+                            disabled={loading}
+                        >
+                            {loading ? "Đang tìm..." : "Tìm kiếm"}
+                        </button>
+                    </form>
+                ) : (
+                    <input
+                        type="text"
+                        className="filter-input"
+                        placeholder="Tìm theo tiêu đề, tác giả hoặc ISBN..."
+                        value={filters.search || ""}
+                        onKeyDown={(e) => handleInputKeyDown(e, false)}
+                        onChange={(e) => handleDebouncedInputChange("search", e.target.value)}
+                    />
+                )}
 
                 <select
                     className="filter-select"
@@ -228,17 +284,19 @@ function BookList({
                     onChange={(e) => handleDebouncedInputChange("maxPrice", e.target.value)}
                 />
 
-                <select
-                    className="filter-select"
-                    value={filters.sort || "newest"}
-                    onChange={(e) => handleImmediateFilterChange("sort", e.target.value)}
-                >
-                    <option value="newest">Mới nhất</option>
-                    <option value="oldest">Cũ nhất</option>
-                    <option value="price_asc">Giá tăng dần</option>
-                    <option value="price_desc">Giá giảm dần</option>
-                    <option value="discount">Giảm giá nhiều nhất</option>
-                </select>
+                {!isSemanticSearch ? (
+                    <select
+                        className="filter-select"
+                        value={filters.sort || "newest"}
+                        onChange={(e) => handleImmediateFilterChange("sort", e.target.value)}
+                    >
+                        <option value="newest">Mới nhất</option>
+                        <option value="oldest">Cũ nhất</option>
+                        <option value="price_asc">Giá tăng dần</option>
+                        <option value="price_desc">Giá giảm dần</option>
+                        <option value="discount">Giảm giá nhiều nhất</option>
+                    </select>
+                ) : null}
 
                 <button
                     type="button"
@@ -305,21 +363,31 @@ function BookList({
 
             {loading && books.length === 0 ? (
                 <div className="empty-state" aria-live="polite">
-                    <h3>Đang tải danh sách sách...</h3>
+                    <h3>{isSemanticSearch ? "Đang tìm kiếm theo ý nghĩa..." : "Đang tải danh sách sách..."}</h3>
                     <p>Vui lòng đợi trong giây lát</p>
                 </div>
             ) : error ? (
                 <div className="empty-state error-state" role="alert">
-                    <h3>Không thể tải danh sách sách</h3>
+                    <h3>{isSemanticSearch ? "Không thể tìm kiếm ngữ nghĩa" : "Không thể tải danh sách sách"}</h3>
                     <p>{error}</p>
                     <button type="button" className="filter-btn-reset" onClick={onRetry}>
-                        Thử lại
+                        {isSemanticSearch ? "Thử tìm lại" : "Thử lại"}
                     </button>
                 </div>
             ) : books.length === 0 ? (
                 <div className="empty-state">
-                    <h3>Không tìm thấy ấn phẩm sách nào</h3>
-                    <p>Hãy thử tìm kiếm với từ khóa khác hoặc xóa bớt bộ lọc</p>
+                    <h3>
+                        {isSemanticSearch
+                            ? semanticHasSearched ? "Không tìm thấy sách phù hợp" : "Bạn đang tìm cuốn sách nào?"
+                            : "Không tìm thấy ấn phẩm sách nào"}
+                    </h3>
+                    <p>
+                        {isSemanticSearch
+                            ? semanticHasSearched
+                                ? "Thử mô tả bằng cách khác hoặc điều chỉnh bộ lọc."
+                                : "Nhập mô tả về nội dung hoặc chủ đề của cuốn sách."
+                            : "Hãy thử tìm kiếm với từ khóa khác hoặc xóa bớt bộ lọc"}
+                    </p>
                 </div>
             ) : (
                 <>
@@ -334,7 +402,7 @@ function BookList({
                         ))}
                     </div>
 
-                    {totalPages > 1 ? (
+                    {!isSemanticSearch && totalPages > 1 ? (
                         <div className="pagination-bar">
                             <button
                                 type="button"

@@ -21,6 +21,7 @@ import { fetchBooks, fetchBookById, invalidateBooks } from './store/slices/bookS
 import { fetchPublicCategories } from './store/slices/categorySlice'
 import { addToCart, fetchCart, syncGuestCart, clearCartState, invalidateCart } from './store/slices/cartSlice'
 import { fetchWishlist, syncGuestWishlist, clearWishlistState } from './store/slices/wishlistSlice'
+import bookService from './services/bookService'
 import {
   applyRealtimeRead,
   applyRealtimeReadAll,
@@ -32,11 +33,73 @@ import { acquireNotificationSocket, NOTIFICATION_EVENTS } from './services/notif
 import { parseRouteFromSearch, sanitizeRoute, syncBrowserUrl, isPaymentReturnUrl, canUseShoppingFeatures } from './utils/navigationHistory'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
-const MAX_PRICE_FILTER = 2147483647
+const MAX_INT32 = 2147483647
 const DEFAULT_BOOK_FILTERS = { search: '', categoryId: '', minPrice: '', maxPrice: '', sort: 'newest' }
+const SEMANTIC_TOP_K = 5
 const resetToken = new URLSearchParams(window.location.hash.slice(1)).get('resetToken') || ''
 if (resetToken) window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`)
 const hasInitialPaymentReturn = typeof window !== 'undefined' && isPaymentReturnUrl(window.location.pathname, window.location.search)
+
+function buildSemanticSearchPayload(query, filters) {
+  const normalizedQuery = typeof query === 'string' ? query.trim() : ''
+  if (!normalizedQuery) {
+    return { error: 'Nhập câu hỏi bạn muốn tìm kiếm.' }
+  }
+  if (normalizedQuery.length > 2000) {
+    return { error: 'Câu hỏi tìm kiếm không được vượt quá 2.000 ký tự.' }
+  }
+
+  const payload = { query: normalizedQuery, topK: SEMANTIC_TOP_K }
+  const rawCategoryId = filters.categoryId
+  if (rawCategoryId !== '' && rawCategoryId !== null && rawCategoryId !== undefined) {
+    const categoryId = Number(rawCategoryId)
+    if (!Number.isInteger(categoryId) || categoryId < 1 || categoryId > MAX_INT32) {
+      return { error: 'Thể loại được chọn không hợp lệ.' }
+    }
+    payload.categoryId = categoryId
+  }
+
+  const rawMinPrice = filters.minPrice
+  const rawMaxPrice = filters.maxPrice
+  const hasMinPrice = rawMinPrice !== '' && rawMinPrice !== null && rawMinPrice !== undefined
+  const hasMaxPrice = rawMaxPrice !== '' && rawMaxPrice !== null && rawMaxPrice !== undefined
+  const minPrice = hasMinPrice ? Number(rawMinPrice) : null
+  const maxPrice = hasMaxPrice ? Number(rawMaxPrice) : null
+
+  if (
+    (hasMinPrice && (!Number.isInteger(minPrice) || minPrice < 0 || minPrice > MAX_INT32)) ||
+    (hasMaxPrice && (!Number.isInteger(maxPrice) || maxPrice < 0 || maxPrice > MAX_INT32))
+  ) {
+    return { error: 'Giá lọc phải là số nguyên không âm hợp lệ.' }
+  }
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+    return { error: 'Giá tối thiểu không được lớn hơn giá tối đa.' }
+  }
+
+  if (hasMinPrice) payload.minPrice = minPrice
+  if (hasMaxPrice) payload.maxPrice = maxPrice
+  return { payload }
+}
+
+function getSemanticSearchErrorMessage(error) {
+  if (error?.code === 'INVALID_SEMANTIC_RESPONSE') {
+    return 'Dịch vụ tìm kiếm trả về kết quả không hợp lệ. Vui lòng thử lại.'
+  }
+  const status = error?.status || error?.response?.status
+  if (status === 502 || status === 503) {
+    return 'Dịch vụ tìm kiếm ngữ nghĩa hiện không khả dụng. Vui lòng thử lại sau.'
+  }
+  if (status === 504) {
+    return 'Yêu cầu tìm kiếm mất quá nhiều thời gian. Vui lòng thử lại.'
+  }
+  if (status === 400) {
+    return 'Không thể tìm kiếm với thông tin đã nhập. Hãy kiểm tra câu hỏi và bộ lọc.'
+  }
+  if (!status) {
+    return 'Không thể kết nối dịch vụ tìm kiếm. Vui lòng kiểm tra kết nối và thử lại.'
+  }
+  return 'Không thể hoàn tất tìm kiếm ngữ nghĩa. Vui lòng thử lại.'
+}
 
 function createEmptyAuthForm(token = '') {
   return {
@@ -169,6 +232,15 @@ function App() {
   const [page, setPage] = useState(1)
   const [filters, setFilters] = useState(DEFAULT_BOOK_FILTERS)
   const [queryFilters, setQueryFilters] = useState(DEFAULT_BOOK_FILTERS)
+  const [searchMode, setSearchMode] = useState('keyword')
+  const [semanticQuery, setSemanticQuery] = useState('')
+  const [semanticBooks, setSemanticBooks] = useState([])
+  const [semanticTotal, setSemanticTotal] = useState(0)
+  const [semanticLoading, setSemanticLoading] = useState(false)
+  const [semanticError, setSemanticError] = useState('')
+  const [semanticHasSearched, setSemanticHasSearched] = useState(false)
+  const semanticRequestIdRef = useRef(0)
+  const semanticAbortControllerRef = useRef(null)
   const [selectedBookId, setSelectedBookId] = useState(initialRoute.bookId)
   const [adminTab, setAdminTab] = useState(initialRoute.adminTab)
   const [bookViewOptions, setBookViewOptions] = useState(null)
@@ -348,6 +420,21 @@ function App() {
     }
   }, [debouncedApplyFilters])
 
+  const invalidateSemanticRequest = useCallback(() => {
+    semanticRequestIdRef.current += 1
+    semanticAbortControllerRef.current?.abort()
+    semanticAbortControllerRef.current = null
+    setSemanticLoading(false)
+  }, [])
+
+  const clearSemanticSearch = useCallback(() => {
+    invalidateSemanticRequest()
+    setSemanticBooks([])
+    setSemanticTotal(0)
+    setSemanticError('')
+    setSemanticHasSearched(false)
+  }, [invalidateSemanticRequest])
+
   const handleFilterChange = useCallback((nextFilters, { immediate = false } = {}) => {
     setFilters(nextFilters)
     if (immediate) {
@@ -369,18 +456,93 @@ function App() {
     setFilters({ ...DEFAULT_BOOK_FILTERS })
     setQueryFilters({ ...DEFAULT_BOOK_FILTERS })
     setPage(1)
-  }, [debouncedApplyFilters])
+    if (searchMode === 'semantic') clearSemanticSearch()
+  }, [clearSemanticSearch, debouncedApplyFilters, searchMode])
+
+  const handleSemanticQueryChange = useCallback((value) => {
+    setSemanticQuery(value)
+    clearSemanticSearch()
+  }, [clearSemanticSearch])
+
+  const handleSemanticSearch = useCallback(async () => {
+    invalidateSemanticRequest()
+    const requestId = semanticRequestIdRef.current
+    const { payload, error: validationError } = buildSemanticSearchPayload(semanticQuery, filters)
+    setSemanticBooks([])
+    setSemanticTotal(0)
+    setSemanticHasSearched(true)
+    setSemanticError('')
+    if (validationError) {
+      setSemanticError(validationError)
+      return
+    }
+
+    const controller = new AbortController()
+    semanticAbortControllerRef.current = controller
+    setSemanticLoading(true)
+    try {
+      const response = await bookService.semanticSearch(payload, { signal: controller.signal })
+      if (requestId !== semanticRequestIdRef.current) return
+      if (
+        !response ||
+        !Array.isArray(response.books) ||
+        response.books.some((book) =>
+          !book ||
+          typeof book !== 'object' ||
+          Array.isArray(book) ||
+          !Number.isInteger(book.id) ||
+          book.id <= 0 ||
+          typeof book.title !== 'string' ||
+          typeof book.author !== 'string' ||
+          typeof book.price !== 'number' ||
+          !Number.isFinite(book.price)
+        )
+      ) {
+        throw Object.assign(new Error(), { code: 'INVALID_SEMANTIC_RESPONSE' })
+      }
+      setSemanticBooks(response.books)
+      setSemanticTotal(Number.isFinite(response.total) ? response.total : response.books.length)
+    } catch (requestError) {
+      if (
+        controller.signal.aborted ||
+        requestError?.code === 'ERR_CANCELED' ||
+        requestId !== semanticRequestIdRef.current
+      ) {
+        return
+      }
+      setSemanticBooks([])
+      setSemanticTotal(0)
+      setSemanticError(getSemanticSearchErrorMessage(requestError))
+    } finally {
+      if (requestId === semanticRequestIdRef.current) {
+        setSemanticLoading(false)
+        semanticAbortControllerRef.current = null
+      }
+    }
+  }, [filters, invalidateSemanticRequest, semanticQuery])
+
+  const handleSearchModeChange = useCallback((nextMode) => {
+    if (nextMode !== 'keyword' && nextMode !== 'semantic') return
+    if (nextMode === searchMode) return
+    clearSemanticSearch()
+    setSearchMode(nextMode)
+  }, [clearSemanticSearch, searchMode])
+
+  const handleBookFilterChange = useCallback((nextFilters, options) => {
+    handleFilterChange(nextFilters, options)
+    if (searchMode === 'semantic') clearSemanticSearch()
+  }, [clearSemanticSearch, handleFilterChange, searchMode])
 
   const loadBooks = useCallback(() => {
-    if (activeTab !== 'books' || selectedBookId) return
+    if (activeTab !== 'books' || selectedBookId || searchMode !== 'keyword') return
     const trimmedSearch = typeof queryFilters.search === 'string' ? queryFilters.search.trim() : ''
     const hasMin = queryFilters.minPrice !== '' && queryFilters.minPrice !== null && queryFilters.minPrice !== undefined
     const hasMax = queryFilters.maxPrice !== '' && queryFilters.maxPrice !== null && queryFilters.maxPrice !== undefined
     const minVal = hasMin ? Number(queryFilters.minPrice) : null
     const maxVal = hasMax ? Number(queryFilters.maxPrice) : null
     if (
-      (hasMin && (!Number.isInteger(minVal) || minVal < 0 || minVal > MAX_PRICE_FILTER)) ||
-      (hasMax && (!Number.isInteger(maxVal) || maxVal < 0 || maxVal > MAX_PRICE_FILTER)) ||
+      (hasMin && (!Number.isInteger(minVal) || minVal < 0 || minVal > MAX_INT32)) ||
+      (hasMax && (!Number.isInteger(maxVal) || maxVal < 0 || maxVal > MAX_INT32)) ||
       (minVal !== null && maxVal !== null && minVal > maxVal)
     ) {
       return
@@ -399,7 +561,7 @@ function App() {
       return
     }
     dispatch(fetchBooks(query))
-  }, [activeTab, page, queryFilters, selectedBookId, booksQueryKey, booksNeedsReload, dispatch])
+  }, [activeTab, page, queryFilters, selectedBookId, booksQueryKey, booksNeedsReload, dispatch, searchMode])
 
   useEffect(() => {
     loadBooks()
@@ -413,6 +575,7 @@ function App() {
         dispatch(fetchBookById(selectedBookId))
         return
       }
+      if (searchMode !== 'keyword') return
       const query = booksQueryKey ? JSON.parse(booksQueryKey) : null
       if (query) dispatch(fetchBooks(query))
     }
@@ -422,7 +585,12 @@ function App() {
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', refreshFlashSalePrices)
     }
-  }, [activeTab, selectedBookId, booksQueryKey, dispatch])
+  }, [activeTab, selectedBookId, booksQueryKey, dispatch, searchMode])
+
+  useEffect(() => () => {
+    semanticRequestIdRef.current += 1
+    semanticAbortControllerRef.current?.abort()
+  }, [])
 
   useEffect(() => {
     if ((activeTab === 'books' && !selectedBookId) || activeTab === 'home') {
@@ -769,6 +937,7 @@ function App() {
       isManager={isManager}
       isEmployee={isEmployee}
       onQuickSearch={(query) => {
+        handleSearchModeChange('keyword')
         handleFilterChange({ ...filters, search: query }, { immediate: true })
         navigateTo({ tab: 'books', bookId: null })
       }}
@@ -892,20 +1061,26 @@ function App() {
           )
         ) : (
           <BookList 
-            books={books}
+            books={searchMode === 'semantic' ? semanticBooks : books}
             canShop={canShop}
-            total={total}
-            page={page}
-            totalPages={totalPages}
+            total={searchMode === 'semantic' ? semanticTotal : total}
+            page={searchMode === 'semantic' ? 1 : page}
+            totalPages={searchMode === 'semantic' ? 1 : totalPages}
             categories={publicCategories}
             priceRange={priceRange}
             filters={filters}
-            error={bookError}
-            loading={booksLoading}
-            onFilterChange={handleFilterChange}
+            error={searchMode === 'semantic' ? semanticError : bookError}
+            loading={searchMode === 'semantic' ? semanticLoading : booksLoading}
+            searchMode={searchMode}
+            semanticQuery={semanticQuery}
+            semanticHasSearched={semanticHasSearched}
+            onSearchModeChange={handleSearchModeChange}
+            onSemanticQueryChange={handleSemanticQueryChange}
+            onSemanticSearch={handleSemanticSearch}
+            onFilterChange={handleBookFilterChange}
             onPageChange={(nextPage) => setPage(nextPage)}
             onResetFilters={handleResetFilters}
-            onRetry={() => dispatch(invalidateBooks())}
+            onRetry={searchMode === 'semantic' ? handleSemanticSearch : () => dispatch(invalidateBooks())}
             onSelectBook={handleSelectBook}
           />
         )

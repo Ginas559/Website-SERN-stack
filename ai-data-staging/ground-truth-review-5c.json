@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "dataset_id": "phase-5c-ground-truth-review",
+  "status": "review_required",
+  "source_metadata_file": "checkpoint-5b4-faiss-run/books_metadata.json",
+  "source_metadata_sha256": "ef6574a1ce8afc2a35a0fc1a73ac6525e2d958412c36bd830e70484045b3516b",
+  "evaluation_status": "blocked_pending_domain_owner_approval",
+  "metadata_supported_mappings": [
+    {
+      "query_id": "gt-01",
+      "query": "Tìm cuốn khoa học viễn tưởng về hành tinh sa mạc và gia vị quý giá",
+      "expected_book_ids": [1],
+      "evidence": {
+        "title": "Dune - Xứ Cát",
+        "author": "Frank Herbert",
+        "category": "Khoa học viễn tưởng",
+        "description_match": "Arrakis, hành tinh sa mạc, gia vị quý giá"
+      }
+    },
+    {
+      "query_id": "gt-02",
+      "query": "Tìm truyện phi hành gia bị bỏ lại trên Sao Hỏa",
+      "expected_book_ids": [37],
+      "evidence": {
+        "title": "Người Về Từ Sao Hỏa (The Martian)",
+        "author": "Andy Weir",
+        "category": "Khoa học viễn tưởng",
+        "description_match": "phi hành gia bị bỏ lại trên Sao Hỏa"
+      }
+    },
+    {
+      "query_id": "gt-03",
+      "query": "Cuốn sách về hành trình tìm kho báu và theo đuổi ước mơ",
+      "expected_book_ids": [38],
+      "evidence": {
+        "title": "Nhà Giả Kim (The Alchemist)",
+        "author": "Paulo Coelho",
+        "category": "Văn học kinh điển",
+        "description_match": "Santiago tìm kho báu và theo đuổi ước mơ"
+      }
+    },
+    {
+      "query_id": "gt-04",
+      "query": "Sách tâm lý tội phạm về Raskolnikov và lương tâm",
+      "expected_book_ids": [40],
+      "evidence": {
+        "title": "Tội Ác Và Trừng Phạt",
+        "author": "Fyodor Dostoevsky",
+        "category": "Văn học kinh điển",
+        "description_match": "Raskolnikov, tội lỗi, lương tâm"
+      }
+    },
+    {
+      "query_id": "gt-05",
+      "query": "Sách giúp giao tiếp và xây dựng mối quan hệ",
+      "expected_book_ids": [41],
+      "evidence": {
+        "title": "Đắc Nhân Tâm",
+        "author": "Dale Carnegie",
+        "category": "Tâm lý - Kỹ năng sống",
+        "description_match": "nghệ thuật giao tiếp, ứng xử và xây dựng mối quan hệ"
+      }
+    },
+    {
+      "query_id": "gt-06",
+      "query": "Cuốn sách lịch sử loài người từ săn bắt đến xã hội hiện đại",
+      "expected_book_ids": [42],
+      "evidence": {
+        "title": "Sapiens: Lược Sử Loài Người",
+        "author": "Yuval Noah Harari",
+        "category": "Tâm lý - Kỹ năng sống",
+        "description_match": "cộng đồng săn bắt hái lượm đến các thành phố hiện đại"
+      }
+    },
+    {
+      "query_id": "gt-07",
+      "query": "Sách giải thích hai hệ thống tư duy nhanh và chậm",
+      "expected_book_ids": [43],
+      "evidence": {
+        "title": "Tư Duy Nhanh Và Chậm",
+        "author": "Daniel Kahneman",
+        "category": "Tâm lý - Kỹ năng sống",
+        "description_match": "hai hệ thống tư duy nhanh và chậm"
+      }
+    },
+    {
+      "query_id": "gt-08",
+      "query": "Sách lập trình về mã nguồn sạch và dễ bảo trì",
+      "expected_book_ids": [44],
+      "evidence": {
+        "title": "Clean Code: Mã Sạch",
+        "author": "Robert C. Martin",
+        "category": "Công nghệ - Lập trình",
+        "description_match": "mã nguồn dễ đọc, dễ hiểu và dễ thay đổi"
+      }
+    },
+    {
+      "query_id": "gt-09",
+      "query": "Sách mẫu thiết kế hướng đối tượng cho lập trình viên",
+      "expected_book_ids": [45],
+      "evidence": {
+        "title": "Design Patterns: Mẫu Thiết Kế Hướng Đối Tượng",
+        "author": "Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides",
+        "category": "Công nghệ - Lập trình",
+        "description_match": "23 mẫu thiết kế kinh điển cho thiết kế phần mềm hướng đối tượng"
+      }
+    },
+    {
+      "query_id": "gt-10",
+      "query": "Cuốn sách về hai người cha có quan niệm khác nhau về tiền",
+      "expected_book_ids": [88],
+      "evidence": {
+        "title": "Cha Giàu Cha Nghèo (Rich Dad Poor Dad)",
+        "author": "Robert T. Kiyosaki",
+        "category": "Kinh tế - Đầu tư",
+        "description_match": "hai người cha có quan niệm khác nhau về học tập, công việc và tiền bạc"
+      }
+    },
+    {
+      "query_id": "gt-11",
+      "query": "Câu chuyện hoàng tử bé trên tiểu hành tinh",
+      "expected_book_ids": [89],
+      "evidence": {
+        "title": "Hoàng Tử Bé (The Little Prince)",
+        "author": "Antoine de Saint-Exupéry",
+        "category": "Văn học kinh điển",
+        "description_match": "cậu bé đến từ tiểu hành tinh xa xôi"
+      }
+    },
+    {
+      "query_id": "gt-12",
+      "query": "Sách tâm lý học về tiền và quản lý tài chính cá nhân",
+      "expected_book_ids": [90],
+      "evidence": {
+        "title": "Tâm Lý Học Về Tiền (The Psychology of Money)",
+        "author": "Morgan Housel",
+        "category": "Kinh tế - Đầu tư",
+        "description_match": "cách con người sử dụng tiền, tiết kiệm và quản lý tài chính"
+      }
+    },
+    {
+      "query_id": "gt-13",
+      "query": "Tiểu thuyết phản địa đàng về giám sát và bóp méo sự thật",
+      "expected_book_ids": [92],
+      "evidence": {
+        "title": "1984",
+        "author": "George Orwell",
+        "category": "Khoa học viễn tưởng",
+        "description_match": "mọi hành động bị theo dõi, ký ức bị sửa lại"
+      }
+    },
+    {
+      "query_id": "gt-14",
+      "query": "Sách hướng dẫn refactoring code mà không đổi hành vi",
+      "expected_book_ids": [94],
+      "evidence": {
+        "title": "Refactoring: Cải Thiện Thiết Kế Mã Nguồn Hiện Có",
+        "author": "Martin Fowler",
+        "category": "Công nghệ - Lập trình",
+        "description_match": "cải thiện thiết kế bên trong mà không làm thay đổi hành vi"
+      }
+    },
+    {
+      "query_id": "gt-15",
+      "query": "Truyện cậu bé Rémi lưu lạc tìm gia đình",
+      "expected_book_ids": [95],
+      "evidence": {
+        "title": "Không Gia Đình (Sans Famille)",
+        "author": "Hector Malot",
+        "category": "Văn học kinh điển",
+        "description_match": "Rémi, cậu bé mồ côi, hành trình lưu lạc và tìm nguồn gốc"
+      }
+    },
+    {
+      "query_id": "gt-16",
+      "query": "Sách Nguyễn Nhật Ánh về cô bé hàng xóm và bốn viên kẹo",
+      "expected_book_ids": [163],
+      "evidence": {
+        "title": "Sách Cô Bé Hàng Xóm Và Bốn Viên Kẹo (Nguyễn Nhật Ánh) - 2 phiên bản & quà tặng kèm",
+        "author": "Nguyễn Nhật Ánh",
+        "category": "Văn học",
+        "description_match": "tiêu đề chứa cô bé hàng xóm và bốn viên kẹo"
+      }
+    },
+    {
+      "query_id": "gt-17",
+      "query": "Bộ thẻ giúp rèn tư duy lãnh đạo",
+      "expected_book_ids": [177],
+      "evidence": {
+        "title": "Flashcard Tư Duy Lãnh Đạo - Rèn Tư Duy Dẫn Dắt & Hành Động Hiệu Quả",
+        "author": "Alpha Books",
+        "category": "Kinh tế",
+        "description_match": "bộ thẻ kỹ năng tư duy lãnh đạo"
+      }
+    },
+    {
+      "query_id": "gt-18",
+      "query": "Sách về xây dựng câu chuyện thương hiệu",
+      "expected_book_ids": [178],
+      "evidence": {
+        "title": "Xây Dựng Câu Chuyện Thương Hiệu",
+        "author": "Donald Miller",
+        "category": "Kinh tế",
+        "description_match": "khách hàng nhớ đến thương hiệu và câu chuyện thương hiệu"
+      }
+    },
+    {
+      "query_id": "gt-19",
+      "query": "Sách phân tích tự do, nhà nước và xã hội",
+      "expected_book_ids": [185],
+      "evidence": {
+        "title": "Sách Hành Lang Hẹp - Nhà Nước, Xã Hội Và Vận Mệnh Của Tự Do - The Narrow Corridor",
+        "author": "Daron Acemoglu - James A. Robinson",
+        "category": "Kinh tế",
+        "description_match": "tự do, nhà nước, xã hội"
+      }
+    },
+    {
+      "query_id": "gt-20",
+      "query": "Sách khoa học về tập kháng lực cho cơ thể khỏe mạnh",
+      "expected_book_ids": [239],
+      "evidence": {
+        "title": "Sách Khoa Học Về Tập Kháng Lực",
+        "author": "DK, Austin Current",
+        "category": "Khoa học - Công nghệ",
+        "description_match": "nguyên lý khoa học của bài tập kháng lực"
+      }
+    }
+  ],
+  "domain_owner_approval_required_query_ids": [
+    "gt-01",
+    "gt-02",
+    "gt-03",
+    "gt-04",
+    "gt-05",
+    "gt-06",
+    "gt-07",
+    "gt-08",
+    "gt-09",
+    "gt-10",
+    "gt-11",
+    "gt-12",
+    "gt-13",
+    "gt-14",
+    "gt-15",
+    "gt-16",
+    "gt-17",
+    "gt-18",
+    "gt-19",
+    "gt-20"
+  ],
+  "domain_owner_approval_required_reason": "Metadata evidence supports each mapping, but domain-owner approval is required before these IDs are treated as verified ground truth."
+}

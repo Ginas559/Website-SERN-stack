@@ -60,6 +60,11 @@ async function getAllClient(req, res) {
     res.json(books);
 }
 
+async function semanticSearch(req, res) {
+    const books = await bookService.getSemanticClientBooks(req.body);
+    res.json(books);
+}
+
 async function getDetailClient(req, res) {
     const book = await bookService.getClientBookDetail(req.params.id, 4, { branchId: req.query.branchId });
     res.json(book);
@@ -82,6 +87,7 @@ module.exports = {
     changeStatus,
     getById,
     getAllClient,
+    semanticSearch,
     getDetailClient,
     getByIsbn,
     getAllAdmin,

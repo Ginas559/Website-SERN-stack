@@ -1,5 +1,5 @@
 const express = require("express");
-const { query, param } = require("express-validator");
+const { body, query, param } = require("express-validator");
 const controller = require("../controllers/bookController");
 const validate = require("../middleware/validateMiddleware");
 
@@ -20,6 +20,72 @@ router.get(
     ],
     validate,
     controller.getAllClient
+);
+
+router.post(
+    "/semantic-search",
+    [
+        body().custom((_, { req }) => {
+            const allowedFields = new Set([
+                "query",
+                "topK",
+                "categoryId",
+                "minPrice",
+                "maxPrice",
+                "branchId",
+            ]);
+            if (Object.keys(req.body || {}).some((field) => !allowedFields.has(field))) {
+                throw new Error("Request contains unsupported fields.");
+            }
+            return true;
+        }),
+        body("query")
+            .isString()
+            .withMessage("Truy vấn tìm kiếm là bắt buộc.")
+            .bail()
+            .trim()
+            .isLength({ min: 1, max: 2000 })
+            .withMessage("Truy vấn phải có từ 1 đến 2000 ký tự."),
+        body("topK")
+            .optional()
+            .isInt({ min: 1, max: 20 })
+            .withMessage("topK phải là số nguyên từ 1 đến 20.")
+            .toInt(),
+        body("categoryId")
+            .optional()
+            .isInt({ min: 1, max: MAX_INT32 })
+            .withMessage("ID thể loại phải là số nguyên dương.")
+            .toInt(),
+        body("minPrice")
+            .optional()
+            .isInt({ min: 0, max: MAX_INT32 })
+            .withMessage("Giá tối thiểu phải là số nguyên không âm.")
+            .toInt(),
+        body("maxPrice")
+            .optional()
+            .isInt({ min: 0, max: MAX_INT32 })
+            .withMessage("Giá tối đa phải là số nguyên không âm.")
+            .toInt()
+            .custom((maxPrice, { req }) => {
+                if (
+                    req.body.minPrice !== undefined &&
+                    maxPrice !== undefined &&
+                    Number.isInteger(Number(req.body.minPrice)) &&
+                    Number.isInteger(Number(maxPrice)) &&
+                    Number(req.body.minPrice) > Number(maxPrice)
+                ) {
+                    throw new Error("Giá tối thiểu không được lớn hơn giá tối đa.");
+                }
+                return true;
+            }),
+        body("branchId")
+            .optional()
+            .isInt({ min: 1, max: MAX_INT32 })
+            .withMessage("Mã chi nhánh không hợp lệ.")
+            .toInt(),
+    ],
+    validate,
+    controller.semanticSearch
 );
 
 router.get(

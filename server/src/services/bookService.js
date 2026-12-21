@@ -6,6 +6,7 @@ const MAX_INT32 = 2147483647;
 const { sql, connectDB } = require("../config/connectDB");
 const auditLogService = require("./auditLogService");
 const cloudinaryService = require("./cloudinaryService");
+const aiSearchClient = require("./aiSearchClient");
 const { applyEffectivePricing } = require("../utils/pricing");
 
 function bookAuditSnapshot(book) {
@@ -462,7 +463,7 @@ async function getClientBooks(options = {}) {
 
     const { branch, explicit } = await resolveBranchContext(options.branchId, { activeOnly: true });
 
-    const result = await bookModel.findAllClient({
+    const modelOptions = {
         page,
         limit,
         search,
@@ -471,7 +472,10 @@ async function getClientBooks(options = {}) {
         maxPrice,
         sort,
         includeDeleted: false,
-    });
+    };
+    const result = options.bookIds === undefined
+        ? await bookModel.findAllClient(modelOptions)
+        : await bookModel.findClientBooksByIds(options.bookIds, modelOptions);
     result.books = result.books.map((book) => applyEffectivePricing(book));
 
     if (branch && result.books.length > 0) {
@@ -483,6 +487,45 @@ async function getClientBooks(options = {}) {
             applyBranchStockToBook(book, branch, stockMap.get(Number(book.id)) ?? 0, explicit)
         );
     }
+
+    return result;
+}
+
+async function getSemanticClientBooks(options = {}) {
+    const query = typeof options.query === "string" ? options.query.trim() : "";
+    if (!query || query.length > 2000) {
+        throw new AppError("Truy vấn tìm kiếm ngữ nghĩa không hợp lệ.", 400);
+    }
+
+    const topK = options.topK === undefined ? 5 : Number(options.topK);
+    if (!Number.isInteger(topK) || topK < 1 || topK > 20) {
+        throw new AppError("topK phải là số nguyên từ 1 đến 20.", 400);
+    }
+
+    const candidates = await aiSearchClient.searchBooks({ query, topK });
+    const candidateIds = candidates.map((candidate) => candidate.bookId);
+    const rankById = new Map(candidates.map((candidate, rank) => [
+        candidate.bookId,
+        { rank, score: candidate.score },
+    ]));
+
+    const result = await getClientBooks({
+        ...options,
+        search: "",
+        page: 1,
+        limit: topK,
+        sort: "newest",
+        bookIds: candidateIds,
+    });
+
+    result.books = result.books
+        .map((book) => ({
+            ...book,
+            similarityScore: rankById.get(Number(book.id))?.score,
+        }))
+        .sort((left, right) =>
+            rankById.get(Number(left.id)).rank - rankById.get(Number(right.id)).rank
+        );
 
     return result;
 }
@@ -623,6 +666,7 @@ module.exports = {
     changeBookStatus,
     getBookById,
     getClientBooks,
+    getSemanticClientBooks,
     getClientBookDetail,
     lookupBookByIsbn,
     getAdminBooks,

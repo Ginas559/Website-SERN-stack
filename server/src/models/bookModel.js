@@ -191,6 +191,7 @@ async function findAllWithColumns(columns, {
     page = 1,
     limit = 10,
     search = "",
+    bookIds = null,
     categoryId = null,
     minPrice = null,
     maxPrice = null,
@@ -198,6 +199,18 @@ async function findAllWithColumns(columns, {
     includeDeleted = false,
     isDelete = null,
 } = {}) {
+    if (
+        bookIds !== null &&
+        (
+            !Array.isArray(bookIds) ||
+            bookIds.length > 20 ||
+            bookIds.some((id) => !Number.isInteger(id) || id <= 0 || id > MAX_INT32) ||
+            new Set(bookIds).size !== bookIds.length
+        )
+    ) {
+        throw new AppError("Danh sách ID sách không hợp lệ.", 400);
+    }
+
     const pool = await connectDB();
     const request = pool.request();
     const conditions = [];
@@ -212,6 +225,17 @@ async function findAllWithColumns(columns, {
     if (search && search.trim()) {
         request.input("search", sql.NVarChar(255), `%${search.trim()}%`);
         conditions.push("(b.title LIKE @search OR b.author LIKE @search OR b.isbn LIKE @search OR b.publisher LIKE @search)");
+    }
+
+    if (bookIds !== null) {
+        const idParameters = bookIds.map((id, index) => {
+            const parameterName = `candidateBookId${index}`;
+            request.input(parameterName, sql.Int, id);
+            return `@${parameterName}`;
+        });
+        conditions.push(idParameters.length > 0
+            ? `b.id IN (${idParameters.join(", ")})`
+            : "1 = 0");
     }
 
     if (categoryId) {
@@ -319,6 +343,13 @@ async function findAll(options = {}) {
 
 async function findAllClient(options = {}) {
     return await findAllWithColumns(publicBookColumns, options);
+}
+
+async function findClientBooksByIds(bookIds, options = {}) {
+    return await findAllWithColumns(publicBookColumns, {
+        ...options,
+        bookIds,
+    });
 }
 
 async function update(id, fields = {}, categoryIds = null) {
@@ -528,6 +559,7 @@ module.exports = {
     findByIsbn,
     findAll,
     findAllClient,
+    findClientBooksByIds,
     update,
     softDelete,
     restore,

@@ -29,11 +29,19 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Test artifacts
 cypress/
 cypress.config.js
 client/cypress/
 client/cypress.config.js
+.venv-ai/
+.venv-ai-check/
+# AI generated data
+ai-data/
 
 # Local-only dev tools (demo seeding and test rigs), never committed
 server/.dev-tools/
