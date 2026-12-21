@@ -1,0 +1,116 @@
+{
+ "exportedAt": "2026-12-21T16:30:23.664Z",
+ "database": "BookStore_New",
+ "tables": {
+  "branches": {
+   "rowCount": 5,
+   "bytes": 2287,
+   "gzipped": 652
+  },
+  "categories": {
+   "rowCount": 10,
+   "bytes": 2284,
+   "gzipped": 800
+  },
+  "Users": {
+   "rowCount": 119,
+   "bytes": 69242,
+   "gzipped": 9821
+  },
+  "store_policies": {
+   "rowCount": 5,
+   "bytes": 1369,
+   "gzipped": 463
+  },
+  "books": {
+   "rowCount": 101,
+   "bytes": 272717,
+   "gzipped": 82184
+  },
+  "book_categories": {
+   "rowCount": 101,
+   "bytes": 10851,
+   "gzipped": 822
+  },
+  "branch_inventory": {
+   "rowCount": 505,
+   "bytes": 40657,
+   "gzipped": 2386
+  },
+  "discounts": {
+   "rowCount": 9,
+   "bytes": 3763,
+   "gzipped": 860
+  },
+  "flash_sales": {
+   "rowCount": 3,
+   "bytes": 685,
+   "gzipped": 304
+  },
+  "flash_sale_books": {
+   "rowCount": 24,
+   "bytes": 866,
+   "gzipped": 164
+  },
+  "orders": {
+   "rowCount": 1564,
+   "bytes": 2305968,
+   "gzipped": 182837
+  },
+  "order_details": {
+   "rowCount": 3432,
+   "bytes": 2269044,
+   "gzipped": 307101
+  },
+  "order_assignments": {
+   "rowCount": 1364,
+   "bytes": 831951,
+   "gzipped": 109169
+  },
+  "comments": {
+   "rowCount": 580,
+   "bytes": 184692,
+   "gzipped": 17572
+  },
+  "CommunityPosts": {
+   "rowCount": 44,
+   "bytes": 18659,
+   "gzipped": 4599
+  },
+  "CommunityPostLikes": {
+   "rowCount": 509,
+   "bytes": 52990,
+   "gzipped": 6019
+  },
+  "CommunityPostComments": {
+   "rowCount": 72,
+   "bytes": 15204,
+   "gzipped": 2847
+  },
+  "carts": {
+   "rowCount": 31,
+   "bytes": 6977,
+   "gzipped": 1992
+  },
+  "cart_details": {
+   "rowCount": 65,
+   "bytes": 10943,
+   "gzipped": 1576
+  },
+  "wishlists": {
+   "rowCount": 46,
+   "bytes": 6290,
+   "gzipped": 1485
+  },
+  "wishlist_books": {
+   "rowCount": 175,
+   "bytes": 19081,
+   "gzipped": 1818
+  },
+  "Notifications": {
+   "rowCount": 4090,
+   "bytes": 2362374,
+   "gzipped": 177704
+  }
+ }
+}
