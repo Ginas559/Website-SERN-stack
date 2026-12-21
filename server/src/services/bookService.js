@@ -74,6 +74,23 @@ function validatePublicationDate(value) {
     return value;
 }
 
+function validatePublicationDateWithinYear(value, publicationYear) {
+    const normalizedDate = validatePublicationDate(value);
+    if (!normalizedDate) return null;
+    if (publicationYear === null || publicationYear === undefined || publicationYear === "") {
+        throw new AppError("Cần nhập năm xuất bản trước khi chọn ngày xuất bản.", 400);
+    }
+    const normalizedYear = Number(publicationYear);
+    if (!Number.isInteger(normalizedYear)) {
+        throw new AppError("Năm xuất bản không hợp lệ.", 400);
+    }
+    const dateYear = Number(normalizedDate.slice(0, 4));
+    if (dateYear !== normalizedYear) {
+        throw new AppError(`Ngày xuất bản phải nằm trong năm ${normalizedYear}.`, 400);
+    }
+    return normalizedDate;
+}
+
 function validateOptionalText(value, field, maxLength) {
     if (value === null || value === undefined) {
         return null;
@@ -178,6 +195,7 @@ async function createBook({
     const normalizedPublicationYear = publication_year === null || publication_year === undefined
         ? null
         : validateNumber(publication_year, "Năm xuất bản phải từ 1000 đến 2100.", { min: 1000, max: 2100 });
+    const normalizedPublicationDate = validatePublicationDateWithinYear(publication_date, normalizedPublicationYear);
     const normalizedEdition = validateOptionalText(edition, "Phiên bản sách không hợp lệ.", 100);
     const normalizedCategoryIds = validateCategoryIds(categoryIds);
     const normalizedDescription = validateOptionalText(description, "Mô tả sách không hợp lệ.", 4000);
@@ -206,7 +224,7 @@ async function createBook({
                 price: normalizedPrice,
                 description: normalizedDescription,
                 image: uploadedImageUrl || normalizedImage,
-                publication_date: validatePublicationDate(publication_date),
+                publication_date: normalizedPublicationDate,
                 quantity: normalizedQuantity,
                 discount: normalizedDiscount,
                 categoryIds: normalizedCategoryIds,
@@ -260,7 +278,12 @@ async function updateBook(id, updateData, { imageBuffer } = {}) {
     if (updateData.price !== undefined) payload.price = validateNumber(updateData.price, "Giá bán sách phải lớn hơn 0.", { min: 1 });
     if (updateData.description !== undefined) payload.description = validateOptionalText(updateData.description, "Mô tả sách không hợp lệ.", 4000);
     if (updateData.image !== undefined) payload.image = validateOptionalText(updateData.image, "Ảnh sách không hợp lệ.", 255);
-    if (updateData.publication_date !== undefined) payload.publication_date = validatePublicationDate(updateData.publication_date);
+    if (updateData.publication_date !== undefined) {
+        const effectivePublicationYear = payload.publication_year !== undefined
+            ? payload.publication_year
+            : existingBook.publication_year;
+        payload.publication_date = validatePublicationDateWithinYear(updateData.publication_date, effectivePublicationYear);
+    }
     if (updateData.quantity !== undefined) payload.quantity = validateNumber(updateData.quantity, "Số lượng tồn kho không được nhỏ hơn 0.", { min: 0 });
     if (updateData.discount !== undefined) payload.discount = validateNumber(updateData.discount, "Tỉ lệ giảm giá phải từ 0% đến 100%.", { min: 0, max: 100 });
 

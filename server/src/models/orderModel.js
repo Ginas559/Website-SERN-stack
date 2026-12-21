@@ -179,7 +179,7 @@ async function findByUserId(userId, { page = 1, limit = 10, status = null } = {}
 
     const listRes = await listReq.query(`${ordersPageSelect}
         ${whereSql}
-        ORDER BY dbo.orders.createdAt DESC
+        ORDER BY dbo.orders.createdAt DESC, dbo.orders.id DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return { orders: listRes.recordset, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
@@ -266,7 +266,7 @@ async function findForEmployee(employeeId, branchId, { page = 1, limit = 10, sta
     const total = countResult.recordset[0].total;
     const listResult = await listRequest.query(`${ordersPageSelect}
         ${whereSql}
-        ORDER BY dbo.orders.createdAt DESC
+        ORDER BY dbo.orders.createdAt DESC, dbo.orders.id DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
     return { orders: listResult.recordset, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
 }
@@ -495,7 +495,7 @@ async function findAllForAdmin({
         ) currentAssignment
         LEFT JOIN dbo.Users assignmentShipper ON assignmentShipper.id = currentAssignment.shipper_id
         ${whereClause}
-        ORDER BY ${orderCol} ${dir}
+        ORDER BY ${orderCol} ${dir}${orderCol === "o.id" ? "" : ", o.id DESC"}
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `;
     const listResult = await listReq.query(listQuery);

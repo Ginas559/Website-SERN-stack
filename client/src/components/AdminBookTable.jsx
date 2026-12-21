@@ -18,7 +18,7 @@ function AdminBookTable({
   onOpenEdit,
   onToggleStatus,
 }) {
-  const [sortBy, setSortBy] = useState('id')
+  const [sortBy, setSortBy] = useState(null)
   const [sortOrder, setSortOrder] = useState('desc')
   const [isbnLookupOpen, setIsbnLookupOpen] = useState(false)
 
@@ -36,7 +36,7 @@ function AdminBookTable({
   }
 
   const handleResetFilters = () => {
-    setSortBy('id')
+    setSortBy(null)
     setSortOrder('desc')
     if (onResetFilters) {
       onResetFilters()
@@ -61,6 +61,7 @@ function AdminBookTable({
   const sortedBooks = useMemo(() => {
     if (!books || !Array.isArray(books)) return []
     const list = [...books]
+    if (!sortBy) return list
     return list.sort((a, b) => {
       let valA = a[sortBy]
       let valB = b[sortBy]
@@ -76,7 +77,7 @@ function AdminBookTable({
       }
       const numA = Number(valA) || 0
       const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
+      return (sortOrder === 'asc' ? numA - numB : numB - numA) || Number(b.id || 0) - Number(a.id || 0)
     })
   }, [books, sortBy, sortOrder])
 

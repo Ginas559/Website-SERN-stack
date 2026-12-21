@@ -10,7 +10,7 @@ function isUniqueViolation(error) {
 async function findAll({ activeOnly = false } = {}) {
     const pool = await connectDB();
     const whereClause = activeOnly ? "WHERE isDelete = 0 AND is_active = 1" : "WHERE isDelete = 0";
-    const result = await pool.request().query(`SELECT ${branchColumns} FROM dbo.branches ${whereClause} ORDER BY is_default DESC, id ASC`);
+    const result = await pool.request().query(`SELECT ${branchColumns} FROM dbo.branches ${whereClause} ORDER BY createdAt DESC, id DESC`);
     return result.recordset;
 }
 

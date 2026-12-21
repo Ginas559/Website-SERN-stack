@@ -270,7 +270,7 @@ function App() {
       existing.quantity = Math.min(Number(book.quantity) || existing.quantity + quantity, existing.quantity + quantity)
       Object.assign(existing, guestPricing)
     } else {
-      current.push({ id: book.id, bookId: book.id, title: book.title, author: book.author, ...guestPricing, quantity, stock: book.quantity, image: book.image })
+      current.unshift({ id: book.id, bookId: book.id, title: book.title, author: book.author, ...guestPricing, quantity, stock: book.quantity, image: book.image })
     }
     localStorage.setItem('guestCart', JSON.stringify(current))
     window.dispatchEvent(new CustomEvent('sern:guest-cart-updated'))

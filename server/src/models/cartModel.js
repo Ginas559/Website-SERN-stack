@@ -70,7 +70,7 @@ async function getCartDetails(cartId) {
                     ORDER BY fs.starts_at DESC, fs.id DESC
                 ) fs
                 WHERE cd.cart_id = @cart_id
-                ORDER BY cd.createdAt DESC`);
+                ORDER BY cd.createdAt DESC, cd.book_id DESC`);
     return result.recordset;
 }
 

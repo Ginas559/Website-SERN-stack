@@ -176,7 +176,7 @@ function WishlistPage({
                 }
                 currentCart[existingIndex].quantity = Math.min(stockCount, currentQty + 1);
             } else {
-                currentCart.push({
+                currentCart.unshift({
                     id: bookId,
                     bookId: bookId,
                     title: book.title,
@@ -232,7 +232,7 @@ function WishlistPage({
                         addedCount += 1;
                     }
                 } else {
-                    currentCart.push({
+                    currentCart.unshift({
                         id: bookId,
                         bookId: bookId,
                         title: book.title,

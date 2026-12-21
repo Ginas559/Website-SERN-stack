@@ -80,7 +80,7 @@ function BookCard({ book, onSelectBook, onToggleFavorite, isFavoriteProp, canSho
             const current = JSON.parse(localStorage.getItem('guestWishlist') || '[]');
             if (nextState) {
                 if (!current.some((it) => (it.bookId || it.id) === book.id)) {
-                    current.push({
+                    current.unshift({
                         id: book.id,
                         bookId: book.id,
                         title: book.title,

@@ -52,7 +52,7 @@ async function getWishlistDetails(wishlistId) {
                 FROM dbo.wishlist_books wb
                 LEFT JOIN dbo.books b ON wb.book_id = b.id
                 WHERE wb.wishlist_id = @wishlist_id
-                ORDER BY wb.createdAt DESC`);
+                ORDER BY wb.createdAt DESC, wb.book_id DESC`);
     return result.recordset;
 }
 

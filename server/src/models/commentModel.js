@@ -444,7 +444,7 @@ async function findAllAdmin({ page = 1, limit = 10, bookId = null, rate = null, 
         LEFT JOIN dbo.comments parent_c ON c.parent_id = parent_c.id
         LEFT JOIN dbo.Users parent_u ON parent_c.user_id = parent_u.id
         ${whereSql}
-        ORDER BY c.createdAt DESC
+        ORDER BY c.createdAt DESC, c.id DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `;
 

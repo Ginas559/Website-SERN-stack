@@ -145,7 +145,7 @@ function BookDetail({
                 if (existingIndex >= 0) {
                     current[existingIndex].quantity = Math.min(stockCount, current[existingIndex].quantity + quantityToAdd);
                 } else {
-                    current.push({
+                    current.unshift({
                         id: book.id,
                         bookId: book.id,
                         title: book.title,
@@ -198,7 +198,7 @@ function BookDetail({
             const current = JSON.parse(localStorage.getItem('guestWishlist') || '[]');
             if (nextState) {
                 if (!current.some((it) => (it.bookId || it.id) === book.id)) {
-                    current.push({
+                    current.unshift({
                         id: book.id,
                         bookId: book.id,
                         title: book.title,

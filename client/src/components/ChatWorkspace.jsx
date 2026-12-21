@@ -431,11 +431,16 @@ export default function ChatWorkspace({ currentUser = null }) {
           items: mergeMessages(existing, [message]),
         }
       })
-      setConversations((current) => current.map((conversation) => (
-        String(conversation.id) === String(message.conversationId)
-          ? { ...conversation, updatedAt: message.createdAt || conversation.updatedAt }
-          : conversation
-      )))
+      setConversations((current) => current
+        .map((conversation) => (
+          String(conversation.id) === String(message.conversationId)
+            ? { ...conversation, updatedAt: message.createdAt || conversation.updatedAt }
+            : conversation
+        ))
+        .sort((first, second) => {
+          const timeDifference = new Date(second.updatedAt || 0).getTime() - new Date(first.updatedAt || 0).getTime()
+          return timeDifference || String(second.id).localeCompare(String(first.id))
+        }))
 
       if (String(message.senderId).toLowerCase() !== String(currentUser?.id || '').toLowerCase()) {
         void markConversationRead(message.conversationId).catch((error) => {

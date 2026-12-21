@@ -799,7 +799,7 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                     SELECT id, username, full_name, email, phone_number, role,
                            isVerified, createdAt, updatedAt
                     FROM FilteredStaff
-                    ORDER BY full_name ASC, id ASC
+                    ORDER BY createdAt DESC, id DESC
                     OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
                 )
                 SELECT scope.branch_id AS managerBranchId,
@@ -815,7 +815,7 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                     FROM FilteredStaff
                 ) AS total
                 LEFT JOIN PagedStaff AS staff ON 1 = 1
-                ORDER BY staff.full_name ASC, staff.id ASC`);
+                ORDER BY staff.createdAt DESC, staff.id DESC`);
 
     if (result.recordset.length === 0) {
         return null;
