@@ -88,7 +88,10 @@ Environment variables beat the file: `GEMINI_API_KEY`, `GOOGLE_API_KEY` and
 `GOOGLE_GEMINI_BASE_URL` already exported in the shell win over `.env.ai`, so a
 leftover proxy setting makes every embedding fail with HTTP 404
 (`unsupported Gemini endpoint`). Unset them, or start the service from a clean
-shell.
+shell. On a developer machine `npm run ai:serve` (from `server/`) does this for
+one child process: it removes those three names from the uvicorn environment,
+keeps everything else, and prints which source each setting came from. The
+virtualenv must exist at `.venv-ai` next to the repository root.
 
 ## Install the services
 
