@@ -239,9 +239,9 @@ async function findAllWithColumns(columns, {
     } else if (sort === "discount") {
         orderBy = `CASE WHEN sale.discount_percent IS NOT NULL THEN sale.discount_percent ELSE b.discount END DESC, b.id DESC`;
     } else if (sort === "oldest") {
-        orderBy = "b.publication_date ASC, b.id ASC";
+        orderBy = "b.createdAt ASC, b.id ASC";
     } else if (sort === "newest") {
-        orderBy = "b.publication_date DESC, b.id DESC";
+        orderBy = "b.createdAt DESC, b.id DESC";
     }
 
     const countQuery = `SELECT COUNT(DISTINCT b.id) AS total FROM dbo.books b ${activeSaleApplySql} ${whereClause}`;

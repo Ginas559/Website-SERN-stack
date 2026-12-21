@@ -1115,6 +1115,56 @@
   resize: vertical;
 }
 
+.admin-date-parts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.admin-date-parts select,
+.admin-date-parts input {
+  min-width: 0;
+  padding: 10px 8px;
+  font-size: 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+}
+
+.admin-date-parts select {
+  flex: 1;
+  cursor: pointer;
+}
+
+.admin-date-parts select:focus {
+  border-color: #0088a9;
+  background: #f8fafc;
+}
+
+.admin-date-parts select:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.admin-date-parts input {
+  flex: 1.2;
+  background: #f1f5f9;
+  color: #475569;
+  cursor: default;
+  text-align: center;
+  font-weight: 600;
+}
+
+.admin-date-parts input:focus {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+}
+
+
 .admin-category-selector {
   display: flex;
   flex-wrap: wrap;

@@ -56,7 +56,7 @@ function AdminPromotionTable({
 }) {
   const [localSearch, setLocalSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
-  const [sortBy, setSortBy] = useState('id')
+  const [sortBy, setSortBy] = useState(null)
   const [sortOrder, setSortOrder] = useState('desc')
   const [pendingStatusPromotion, setPendingStatusPromotion] = useState(null)
 
@@ -97,7 +97,7 @@ function AdminPromotionTable({
   const handleResetFilters = () => {
     setLocalSearch('')
     debouncedSearch.cancel()
-    setSortBy('id')
+    setSortBy(null)
     setSortOrder('desc')
     if (onResetFilters) {
       onResetFilters()
@@ -122,6 +122,7 @@ function AdminPromotionTable({
   const sortedPromotions = useMemo(() => {
     if (!promotions || !Array.isArray(promotions)) return []
     const list = [...promotions]
+    if (!sortBy) return list
     return list.sort((a, b) => {
       let valA = a[sortBy]
       let valB = b[sortBy]
@@ -142,7 +143,7 @@ function AdminPromotionTable({
       }
       const numA = Number(valA) || 0
       const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
+      return (sortOrder === 'asc' ? numA - numB : numB - numA) || Number(b.id || 0) - Number(a.id || 0)
     })
   }, [promotions, sortBy, sortOrder])
 

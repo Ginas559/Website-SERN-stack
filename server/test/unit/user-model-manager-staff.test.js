@@ -85,7 +85,7 @@ describe("Unit: Manager staff listing model", () => {
         assert.doesNotMatch(queryText, /staff\.isVerified\s*=/);
         assert.match(queryText, /SELECT COUNT\(\*\) AS total\s+FROM FilteredStaff/);
         assert.match(queryText, /OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY/);
-        assert.match(queryText, /ORDER BY full_name ASC, id ASC/);
+        assert.match(queryText, /ORDER BY staff\.createdAt DESC, staff\.id DESC/);
         assert.doesNotMatch(queryText, /SELECT\s+\*/i);
         assert.doesNotMatch(queryText, /\b(password|cccd|otp|token)\b/i);
         assert.deepEqual(result.users.map(({ role }) => role), ["Employee", "Shipper"]);

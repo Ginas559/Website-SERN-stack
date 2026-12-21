@@ -7,8 +7,8 @@ const insertedCategoryColumns = "INSERTED.id, INSERTED.name, INSERTED.descriptio
 async function findAll({ includeDeleted = false } = {}) {
     const pool = await connectDB();
     const query = includeDeleted
-        ? `SELECT ${categoryColumns} FROM dbo.categories ORDER BY id DESC`
-        : `SELECT ${categoryColumns} FROM dbo.categories WHERE isDelete = 0 ORDER BY id DESC`;
+        ? `SELECT ${categoryColumns} FROM dbo.categories ORDER BY createdAt DESC, id DESC`
+        : `SELECT ${categoryColumns} FROM dbo.categories WHERE isDelete = 0 ORDER BY createdAt DESC, id DESC`;
     const result = await pool.request().query(query);
     return result.recordset;
 }

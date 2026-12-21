@@ -422,7 +422,7 @@ async function getRecentOrders({ limit = 5, branchId = null }) {
         LEFT JOIN dbo.Users u ON o.user_id = u.id
         LEFT JOIN dbo.branches b ON b.id = o.branch_id
         ${branchFilter}
-        ORDER BY o.createdAt DESC
+        ORDER BY o.createdAt DESC, o.id DESC
     `;
 
     const res = await req.query(query);

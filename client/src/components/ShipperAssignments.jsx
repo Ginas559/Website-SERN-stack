@@ -84,38 +84,9 @@ const infoIcons = {
   time: 'clock-outline',
 }
 
-const ASSIGNMENTS_CACHE_KEY = 'sern:shipper-assignments-cache'
-
 // KAN-204: cache toa do da geocode trong bo nho (key = dia chi da chuan hoa)
 // de mot chi nhanh lay hang khong bi goi Nominatim lai nhieu lan.
 const geocodeCache = new Map()
-
-function readAssignmentsCache(cacheKey) {
-    try {
-        const cache = JSON.parse(window.sessionStorage.getItem(ASSIGNMENTS_CACHE_KEY) || '{}')
-        const entry = cache[cacheKey]
-        if (!entry || !entry.cachedAt || Date.now() - entry.cachedAt > 30000) return null
-        return entry
-  } catch {
-    return null
-  }
-}
-
-function writeAssignmentsCache(cacheKey, value) {
-  try {
-    const cache = JSON.parse(window.sessionStorage.getItem(ASSIGNMENTS_CACHE_KEY) || '{}')
-    const now = Date.now()
-    const validEntries = Object.entries(cache)
-      .filter(([, entry]) => entry?.cachedAt && now - entry.cachedAt <= 30000)
-      .sort(([, first], [, second]) => first.cachedAt - second.cachedAt)
-      .slice(-9)
-      .reduce((entries, [key, entry]) => ({ ...entries, [key]: entry }), {})
-    window.sessionStorage.setItem(ASSIGNMENTS_CACHE_KEY, JSON.stringify({ ...validEntries, [cacheKey]: value }))
-  } catch {
-    return undefined
-  }
-  return undefined
-}
 
 function formatDate(value) {
   if (!value) return '—'
@@ -156,15 +127,6 @@ export default function ShipperAssignments() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const requestSequence = useRef(0)
-  const firstLoad = useRef(true)
-  const cacheUserKey = (() => {
-    try {
-      return JSON.parse(window.localStorage.getItem('user') || 'null')?.id || 'anonymous'
-    } catch {
-      return 'anonymous'
-    }
-  })()
-
   const billingDistanceKm = Number(mapTarget?.distanceKm)
   const hasBillingDistance = Number.isFinite(billingDistanceKm) && billingDistanceKm >= 0
 
@@ -192,17 +154,7 @@ export default function ShipperAssignments() {
   const loadAssignments = useCallback(async () => {
     const requestId = requestSequence.current + 1
     requestSequence.current = requestId
-    const cacheKey = `${cacheUserKey}:${status || 'all'}:${search.trim() || 'all'}:${page}`
-    const cached = !firstLoad.current ? null : readAssignmentsCache(cacheKey)
-    if (cached) {
-      setAssignments(cached.assignments)
-      setTotalPages(cached.totalPages)
-      setShipperBranch(cached.branch || null)
-      firstLoad.current = false
-      setLoading(false)
-      return
-    }
-    if (firstLoad.current) setLoading(true)
+    setLoading(true)
     setError('')
     try {
       const response = await shipperService.getAssignments({ ...(status ? { status } : {}), ...(search.trim() ? { search: search.trim() } : {}), page, limit: 20 })
@@ -211,22 +163,15 @@ export default function ShipperAssignments() {
       setTotalPages(response?.data?.totalPages || 1)
       const branchData = response?.data?.branch || null
       setShipperBranch(branchData)
-      writeAssignmentsCache(cacheKey, {
-        assignments: response?.data?.assignments || [],
-        totalPages: response?.data?.totalPages || 1,
-        branch: branchData,
-        cachedAt: Date.now(),
-      })
     } catch (loadError) {
       if (requestId !== requestSequence.current) return
       setError(loadError.message || 'Không thể tải danh sách phân công.')
     } finally {
       if (requestId === requestSequence.current) {
-        firstLoad.current = false
         setLoading(false)
       }
     }
-  }, [cacheUserKey, status, search, page])
+  }, [status, search, page])
 
   useEffect(() => {
     const timer = window.setTimeout(loadAssignments, 120)
@@ -434,7 +379,6 @@ export default function ShipperAssignments() {
       setReason('')
       setNote('')
       setCodCollected(false)
-      window.sessionStorage.removeItem(ASSIGNMENTS_CACHE_KEY)
       await loadAssignments()
     } catch (actionRequestError) {
       setActionError(actionRequestError.message || 'Thao tác không thành công. Vui lòng tải lại danh sách.')

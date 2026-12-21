@@ -462,6 +462,14 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
       await dispatch(createBook({ data: payload, imageFile })).unwrap()
       showToast('Thêm ấn phẩm mới thành công!')
       setAdminDataVersion((prev) => prev + 1)
+      setBookPage(1)
+      fetchBooksData({
+        page: 1,
+        limit: 10,
+        ...(bookSearch.trim() ? { search: bookSearch.trim() } : {}),
+        ...(bookStatusFilter === '0' || bookStatusFilter === '1' ? { isDelete: bookStatusFilter } : {}),
+      })
+      return
     }
     fetchBooksData()
   }
@@ -489,6 +497,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
       await dispatch(createCategory({ data: payload, imageFile })).unwrap()
       showToast('Thêm thể loại mới thành công!')
     }
+    setAdminDataVersion((prev) => prev + 1)
     fetchCategoriesData()
   }
 
@@ -497,6 +506,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
     try {
       await dispatch(updateCategoryStatus({ id: category.id, isDelete: nextStatus })).unwrap()
       showToast(nextStatus === 1 ? 'Đã ẩn thể loại.' : 'Đã khôi phục thể loại.')
+      setAdminDataVersion((prev) => prev + 1)
       fetchCategoriesData()
     } catch (err) {
       showToast(err.message || err || 'Lỗi khi cập nhật trạng thái thể loại.', 'error')
@@ -668,6 +678,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
       await discountService.createDiscount(payload)
       showToast('Thêm mã khuyến mãi mới thành công!')
       setAdminDataVersion((prev) => prev + 1)
+      setPromoPage(1)
     }
     setPromosLoading(true)
     setPromoRefreshTrigger((prev) => prev + 1)
@@ -751,6 +762,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
   const handleConfirmBlockUser = useCallback(async (userId, reason) => {
     await userService.blockUser(userId, { blockReason: reason })
     showToast('Đã khóa tài khoản người dùng thành công.')
+    setAdminDataVersion((prev) => prev + 1)
     setUsersLoading(true)
     setUserRefreshTrigger((prev) => prev + 1)
   }, [showToast])
@@ -759,6 +771,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
     if (action === 'transfer') await userService.transferStaffBranch(user.id, payload)
     else await userService.changeStaffRole(user.id, payload)
     showToast(action === 'transfer' ? 'Điều chuyển nhân viên thành công.' : 'Cập nhật vai trò nhân viên thành công.')
+    setAdminDataVersion((prev) => prev + 1)
     setStaffManageTarget(null)
     setUsersLoading(true)
     setUserRefreshTrigger((prev) => prev + 1)
@@ -772,13 +785,16 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
         : result?.message || 'Tạo tài khoản nhân viên thành công.'
     )
     setUsersLoading(true)
+    setUserPage(1)
     setUserRefreshTrigger((prev) => prev + 1)
+    setAdminDataVersion((prev) => prev + 1)
   }, [showToast])
 
   const handleRestoreUser = useCallback(async (user) => {
     try {
       await userService.restoreUser(user.id)
       showToast('Đã mở khóa tài khoản người dùng thành công.')
+      setAdminDataVersion((prev) => prev + 1)
       setUsersLoading(true)
       setUserRefreshTrigger((prev) => prev + 1)
     } catch (err) {
@@ -835,6 +851,7 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
     try {
       await reviewService.adminChangeReviewStatus(review.id, nextStatus)
       showToast(nextStatus === 1 ? 'Đã ẩn bình luận/đánh giá vi phạm.' : 'Đã khôi phục bình luận/đánh giá.')
+      setAdminDataVersion((prev) => prev + 1)
       setReviewsLoading(true)
       setReviewRefreshTrigger((prev) => prev + 1)
     } catch (err) {
@@ -1051,16 +1068,19 @@ function AdminDashboard({ userRole = 'Admin', activeAdminTab, onAdminTabChange }
           onCreate={async (payload) => {
             await branchService.createAdminBranch(payload)
             await loadAdminBranches()
+            setAdminDataVersion((prev) => prev + 1)
             showToast('Tạo chi nhánh thành công. Chi nhánh mới chưa được kích hoạt.')
           }}
           onUpdate={async (branchId, payload) => {
             await branchService.updateAdminBranch(branchId, payload)
             await loadAdminBranches()
+            setAdminDataVersion((prev) => prev + 1)
             showToast(payload.isActive === undefined ? 'Cập nhật chi nhánh thành công.' : payload.isActive ? 'Đã gửi yêu cầu kích hoạt chi nhánh.' : 'Đã ngừng hoạt động chi nhánh.')
           }}
           onDelete={async (branchId) => {
             await branchService.deleteAdminBranch(branchId)
             await loadAdminBranches()
+            setAdminDataVersion((prev) => prev + 1)
             showToast('Xóa chi nhánh thành công.')
           }}
           onError={(message) => showToast(message, 'error')}

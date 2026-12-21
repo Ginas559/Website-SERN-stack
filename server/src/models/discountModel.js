@@ -115,7 +115,7 @@ async function findAll({ page = 1, limit = 10, search = "", isDelete = null, sta
     const listRes = await listReq.query(`SELECT ${discountColumns}
                                          FROM dbo.discounts
                                          ${whereSql}
-                                         ORDER BY createdAt DESC
+                                         ORDER BY createdAt DESC, id DESC
                                          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
 
     return {

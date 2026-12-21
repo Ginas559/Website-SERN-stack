@@ -12,8 +12,8 @@ function AdminCategoryTable({
   onOpenEdit,
   onToggleStatus,
 }) {
-  const [sortBy, setSortBy] = useState('id')
-  const [sortOrder, setSortOrder] = useState('asc')
+  const [sortBy, setSortBy] = useState(null)
+  const [sortOrder, setSortOrder] = useState('desc')
   const [pendingStatusCategory, setPendingStatusCategory] = useState(null)
 
   const handleSort = (field) => {
@@ -21,13 +21,13 @@ function AdminCategoryTable({
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
       setSortBy(field)
-      setSortOrder(field === 'bookCount' ? 'desc' : 'asc')
+      setSortOrder(field === 'bookCount' || field === 'id' ? 'desc' : 'asc')
     }
   }
 
   const handleResetFilters = () => {
-    setSortBy('id')
-    setSortOrder('asc')
+    setSortBy(null)
+    setSortOrder('desc')
     if (onResetFilters) {
       onResetFilters()
     } else if (onSearchChange) {
@@ -56,6 +56,7 @@ function AdminCategoryTable({
       )
     })
 
+    if (!sortBy) return list
     return list.sort((a, b) => {
       let valA = a[sortBy]
       let valB = b[sortBy]
@@ -71,7 +72,7 @@ function AdminCategoryTable({
       }
       const numA = Number(valA) || 0
       const numB = Number(valB) || 0
-      return sortOrder === 'asc' ? numA - numB : numB - numA
+      return (sortOrder === 'asc' ? numA - numB : numB - numA) || Number(b.id || 0) - Number(a.id || 0)
     })
   }, [categories, search, sortBy, sortOrder])
 

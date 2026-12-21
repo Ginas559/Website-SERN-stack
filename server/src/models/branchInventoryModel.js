@@ -184,7 +184,7 @@ async function findInventoryByBranch(branchId, { search = "", page = 1, limit = 
         LEFT JOIN dbo.branch_inventory bi
             ON bi.book_id = b.id AND bi.branch_id = @branch_id
         ${whereClause}
-        ORDER BY b.id DESC
+        ORDER BY COALESCE(bi.updatedAt, b.createdAt) DESC, b.id DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
     `);
 

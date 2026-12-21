@@ -44,6 +44,39 @@ function stubSuccessfulCreate(overrides = {}) {
 }
 
 describe("Unit: book create/update validation", () => {
+    it("sorts newest and oldest books by creation time rather than publication date", async () => {
+        const modelPath = require.resolve("../../src/models/bookModel");
+        const cachedModel = require.cache[modelPath];
+        const queries = [];
+        connectDBStub = async () => ({
+            request: () => ({
+                input() { return this; },
+                async query(query) {
+                    queries.push(query);
+                    if (query.includes("COUNT(DISTINCT")) return { recordset: [{ total: 0 }] };
+                    return { recordset: [] };
+                },
+            }),
+        });
+
+        try {
+            delete require.cache[modelPath];
+            const freshBookModel = require("../../src/models/bookModel");
+            await freshBookModel.findAll({ sort: "newest", page: 1, limit: 10 });
+            await freshBookModel.findAll({ sort: "oldest", page: 1, limit: 10 });
+        } finally {
+            delete require.cache[modelPath];
+            if (cachedModel) require.cache[modelPath] = cachedModel;
+        }
+
+        const dataQueries = queries.filter((query) => query.includes("OFFSET @offset"));
+        assert.equal(dataQueries.length, 2);
+        assert.match(dataQueries[0], /ORDER BY b\.createdAt DESC, b\.id DESC/);
+        assert.match(dataQueries[1], /ORDER BY b\.createdAt ASC, b\.id ASC/);
+        assert.doesNotMatch(dataQueries[0], /ORDER BY b\.publication_date/);
+        assert.doesNotMatch(dataQueries[1], /ORDER BY b\.publication_date/);
+    });
+
     it("returns successful create snapshot without a post-commit lookup", async () => {
         stubs.stub(bookModel, "findByIsbn", async () => null);
         stubs.stub(cloudinaryService, "persistUploadedImage", async (buffer, folder, persist) => persist(null));
@@ -92,6 +125,46 @@ describe("Unit: book create/update validation", () => {
             discount: "10",
         });
         assert.equal(stringResult.id, 41);
+    });
+
+    it("accepts a publication date within the selected publication year", async () => {
+        let createdPayload = null;
+        stubs.stub(bookModel, "findByIsbn", async () => null);
+        stubs.stub(cloudinaryService, "persistUploadedImage", async (buffer, folder, persist) => persist(null));
+        stubs.stub(bookModel, "create", async (payload) => {
+            createdPayload = payload;
+            return { id: 41, ...payload };
+        });
+
+        const result = await bookService.createBook({
+            ...validCreatePayload,
+            publication_date: "2008-08-01",
+        });
+
+        assert.equal(result.id, 41);
+        assert.equal(createdPayload.publication_year, 2008);
+        assert.equal(createdPayload.publication_date, "2008-08-01");
+    });
+
+    it("rejects a publication date outside the selected publication year", async () => {
+        await assert.rejects(
+            () => bookService.createBook({
+                ...validCreatePayload,
+                publication_date: "2026-12-16",
+            }),
+            (error) => error.statusCode === 400 && error.message.includes("2008")
+        );
+    });
+
+    it("requires a publication year when a publication date is provided", async () => {
+        await assert.rejects(
+            () => bookService.createBook({
+                ...validCreatePayload,
+                publication_year: null,
+                publication_date: "2008-08-01",
+            }),
+            (error) => error.statusCode === 400
+        );
     });
 
     it("rejects decimal, scientific, null, empty, boolean and non-number inputs", async () => {
@@ -287,6 +360,62 @@ describe("Unit: book create/update validation", () => {
 
         const result = await bookService.updateBook("41", { isbn: "9780132350884" });
         assert.equal(result.id, 41);
+    });
+
+    it("accepts an update whose publication date belongs to the selected year", async () => {
+        stubs.stub(bookModel, "findById", async () => ({
+            id: 41,
+            isDelete: 0,
+            publication_year: 2008,
+            publication_date: null,
+        }));
+        stubs.stub(cloudinaryService, "persistUploadedImage", async (buffer, folder, persist) => persist(null));
+        let updatedFields = null;
+        stubs.stub(bookModel, "update", async (id, fields) => {
+            updatedFields = fields;
+            return { id: 41, ...fields };
+        });
+
+        const result = await bookService.updateBook("41", {
+            publication_year: 2008,
+            publication_date: "2008-08-01",
+        });
+
+        assert.equal(result.id, 41);
+        assert.equal(updatedFields.publication_date, "2008-08-01");
+    });
+
+    it("rejects an update publication date outside the selected year", async () => {
+        stubs.stub(bookModel, "findById", async () => ({
+            id: 41,
+            isDelete: 0,
+            publication_year: 2008,
+            publication_date: null,
+        }));
+
+        await assert.rejects(
+            () => bookService.updateBook("41", {
+                publication_year: 2008,
+                publication_date: "2026-12-16",
+            }),
+            (error) => error.statusCode === 400 && error.message.includes("2008")
+        );
+    });
+
+    it("rejects an update publication date when no publication year is available", async () => {
+        stubs.stub(bookModel, "findById", async () => ({
+            id: 41,
+            isDelete: 0,
+            publication_year: null,
+            publication_date: null,
+        }));
+
+        await assert.rejects(
+            () => bookService.updateBook("41", {
+                publication_date: "2008-08-01",
+            }),
+            (error) => error.statusCode === 400
+        );
     });
 
     it("rejects an update ISBN owned by another active book", async () => {

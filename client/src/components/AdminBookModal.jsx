@@ -2,6 +2,57 @@ import { useEffect, useRef, useState } from 'react'
 import IsbnBarcode from './IsbnBarcode'
 import { validateImageFile } from '../utils/imageUpload'
 
+function parsePublicationYear(value) {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed) return null
+  const year = Number(trimmed)
+  return Number.isInteger(year) && year >= 1000 && year <= 2100 ? year : null
+}
+
+function getPublicationDateYear(value) {
+  if (!value) return null
+  const match = /^(\d{4})-/.exec(String(value))
+  return match ? Number(match[1]) : null
+}
+
+function isDateInPublicationYear(dateValue, year) {
+  if (!dateValue) return true
+  return year !== null && getPublicationDateYear(dateValue) === year
+}
+
+function getDaysInMonth(year, month) {
+  if (!year || !month) return 31
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+function splitIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''))
+  if (!match) return { day: '', month: '' }
+  return {
+    day: String(Number(match[3])),
+    month: String(Number(match[2])),
+  }
+}
+
+function buildIsoDate(year, month, day) {
+  if (!year || !month || !day) return ''
+  const numericYear = Number(year)
+  const numericMonth = Number(month)
+  const numericDay = Number(day)
+  if (
+    !Number.isInteger(numericYear)
+    || !Number.isInteger(numericMonth)
+    || !Number.isInteger(numericDay)
+    || numericMonth < 1
+    || numericMonth > 12
+    || numericDay < 1
+    || numericDay > getDaysInMonth(numericYear, numericMonth)
+  ) {
+    return ''
+  }
+  return `${String(numericYear).padStart(4, '0')}-${String(numericMonth).padStart(2, '0')}-${String(numericDay).padStart(2, '0')}`
+}
+
 function normalizeIsbn13(value) {
   const normalized = value.replace(/[\s-]/g, '')
   if (!/^\d{13}$/.test(normalized) || (!normalized.startsWith('978') && !normalized.startsWith('979'))) {
@@ -26,17 +77,29 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       || !activeCategoryIds.has(category.id)
     ))
     : []
+  const initialPublicationYear = mode === 'edit' && book && book.publication_year ? String(book.publication_year) : ''
+  const rawInitialPublicationDate = mode === 'edit' && book && (book.publication_date || book.publicationDate)
+    ? String(book.publication_date || book.publicationDate).slice(0, 10)
+    : ''
+  const initialPublicationDate = isDateInPublicationYear(
+    rawInitialPublicationDate,
+    parsePublicationYear(initialPublicationYear)
+  )
+    ? rawInitialPublicationDate
+    : ''
+  const initialPublicationDateParts = splitIsoDate(initialPublicationDate)
+  const [publicationDateParts, setPublicationDateParts] = useState(initialPublicationDateParts)
   const [formData, setFormData] = useState({
     title: mode === 'edit' && book ? (book.title || '') : '',
     author: mode === 'edit' && book ? (book.author || '') : '',
     isbn: mode === 'edit' && book ? (book.isbn || '') : '',
     publisher: mode === 'edit' && book ? (book.publisher || '') : '',
-    publication_year: mode === 'edit' && book && book.publication_year ? String(book.publication_year) : '',
+    publication_year: initialPublicationYear,
     edition: mode === 'edit' && book ? (book.edition || '') : '',
     price: mode === 'edit' && book && book.price !== undefined ? String(book.price) : '',
     discount: mode === 'edit' && book && book.discount !== undefined ? String(book.discount) : '0',
     quantity: mode === 'edit' && book && (book.quantity !== undefined || book.stock !== undefined || book.stockQuantity !== undefined) ? String(book.quantity ?? book.stockQuantity ?? book.stock) : '0',
-    publication_date: mode === 'edit' && book && (book.publication_date || book.publicationDate) ? String(book.publication_date || book.publicationDate).slice(0, 10) : '',
+    publication_date: initialPublicationDate,
     image: mode === 'edit' && book ? (book.image || '') : '',
     description: mode === 'edit' && book ? (book.description || '') : '',
     categoryIds: mode === 'edit' && book
@@ -52,6 +115,11 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
   const [imagePreview, setImagePreview] = useState('')
   const imagePreviewUrl = useRef(null)
   const [categorySelectionChanged, setCategorySelectionChanged] = useState(false)
+  const parsedPublicationYear = parsePublicationYear(formData.publication_year)
+  const publicationDateDisabled = parsedPublicationYear === null
+  const dayCount = getDaysInMonth(parsedPublicationYear, Number(publicationDateParts.month) || null)
+  const dayOptions = Array.from({ length: dayCount }, (_, index) => index + 1)
+  const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1)
 
   useEffect(() => {
     return () => {
@@ -73,7 +141,36 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       setImageError('')
     }
     setError('')
+    if (name === 'publication_year') {
+      const nextYear = parsePublicationYear(value)
+      const nextDate = isDateInPublicationYear(formData.publication_date, nextYear)
+        ? formData.publication_date
+        : ''
+      if (!nextDate) {
+        setPublicationDateParts({ day: '', month: '' })
+      }
+      setFormData((prev) => ({
+        ...prev,
+        publication_year: value,
+        publication_date: nextDate,
+      }))
+      return
+    }
     setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handlePublicationDatePartChange = (part, value) => {
+    setError('')
+    const nextParts = { ...publicationDateParts, [part]: value }
+    const maxDay = getDaysInMonth(parsedPublicationYear, Number(nextParts.month) || null)
+    if (nextParts.day && Number(nextParts.day) > maxDay) {
+      nextParts.day = ''
+    }
+    setPublicationDateParts(nextParts)
+    const nextDate = parsedPublicationYear !== null
+      ? buildIsoDate(parsedPublicationYear, nextParts.month, nextParts.day)
+      : ''
+    setFormData((prev) => ({ ...prev, publication_date: nextDate }))
   }
 
   const handleImageFileChange = (e) => {
@@ -140,9 +237,30 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
       setError(err.message)
       return
     }
-    const publicationYear = formData.publication_year.trim() ? Number(formData.publication_year) : null
-    if (publicationYear !== null && (!Number.isInteger(publicationYear) || publicationYear < 1000 || publicationYear > 2100)) {
+    const publicationYear = parsePublicationYear(formData.publication_year)
+    if (formData.publication_year.trim() && publicationYear === null) {
       setError('Năm xuất bản phải là số nguyên từ 1000 đến 2100.')
+      return
+    }
+    const hasPublicationDay = Boolean(publicationDateParts.day)
+    const hasPublicationMonth = Boolean(publicationDateParts.month)
+    if (hasPublicationDay !== hasPublicationMonth) {
+      setError('Vui lòng chọn đủ ngày và tháng xuất bản, hoặc để trống cả hai.')
+      return
+    }
+    if (hasPublicationDay && hasPublicationMonth && parsedPublicationYear === null) {
+      setError('Vui lòng nhập năm xuất bản trước khi chọn ngày xuất bản.')
+      return
+    }
+    const publicationDate = hasPublicationDay && hasPublicationMonth
+      ? buildIsoDate(parsedPublicationYear, publicationDateParts.month, publicationDateParts.day)
+      : null
+    if (hasPublicationDay && hasPublicationMonth && !publicationDate) {
+      setError(`Ngày xuất bản không hợp lệ trong năm ${parsedPublicationYear}.`)
+      return
+    }
+    if (publicationDate && getPublicationDateYear(publicationDate) !== publicationYear) {
+      setError(`Ngày xuất bản phải nằm trong năm ${publicationYear}.`)
       return
     }
     if (!/^\d+$/.test(formData.price.trim())) {
@@ -175,7 +293,7 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
         edition: formData.edition.trim() || null,
         price: priceNum,
         discount: discountNum,
-        publication_date: formData.publication_date || null,
+        publication_date: publicationDate,
         image: formData.image.trim() || null,
         description: formData.description.trim() || null,
         ...(mode !== 'edit' || categorySelectionChanged ? { categoryIds: formData.categoryIds } : {}),
@@ -321,13 +439,48 @@ function BookModalContent({ mode, book, categories = [], onClose, onSave }) {
               )}
             </div>
             <div className="admin-form-group flex-1">
-              <label>Ngày xuất bản</label>
-              <input
-                type="date"
-                name="publication_date"
-                value={formData.publication_date}
-                onChange={handleChange}
-              />
+              <label htmlFor="admin-book-publication-day">Ngày xuất bản</label>
+              <div className="admin-date-parts" role="group" aria-label="Ngày xuất bản">
+                <select
+                  id="admin-book-publication-day"
+                  name="publication_day"
+                  value={publicationDateParts.day}
+                  onChange={(event) => handlePublicationDatePartChange('day', event.target.value)}
+                  disabled={publicationDateDisabled}
+                  aria-label="Ngày"
+                >
+                  <option value="">Ngày</option>
+                  {dayOptions.map((day) => (
+                    <option key={day} value={String(day)}>{day}</option>
+                  ))}
+                </select>
+                <select
+                  name="publication_month"
+                  value={publicationDateParts.month}
+                  onChange={(event) => handlePublicationDatePartChange('month', event.target.value)}
+                  disabled={publicationDateDisabled}
+                  aria-label="Tháng"
+                >
+                  <option value="">Tháng</option>
+                  {monthOptions.map((month) => (
+                    <option key={month} value={String(month)}>{month}</option>
+                  ))}
+                </select>
+                <input
+                  name="publication_year_display"
+                  value={parsedPublicationYear !== null ? String(parsedPublicationYear) : ''}
+                  placeholder="Năm"
+                  readOnly
+                  tabIndex={-1}
+                  aria-label="Năm (tự động theo Năm xuất bản)"
+                  title="Năm tự động lấy từ ô Năm xuất bản và không thể chỉnh sửa"
+                />
+              </div>
+              <small className="admin-text-muted">
+                {parsedPublicationYear !== null
+                  ? `Năm ${parsedPublicationYear} được khóa theo ô Năm xuất bản.`
+                  : 'Nhập năm xuất bản trước để chọn ngày xuất bản.'}
+              </small>
             </div>
           </div>
           <div className="admin-form-group">
