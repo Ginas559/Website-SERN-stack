@@ -1,0 +1,10 @@
+[Unit]
+Description=BookStore AI semantic index reconcile
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/srv/bookstore/server
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run ai:index:reconcile

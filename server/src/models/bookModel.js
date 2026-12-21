@@ -551,6 +551,37 @@ async function restoreStock(bookId, quantity, transaction = null) {
     return result.recordset[0] || null;
 }
 
+async function findAiRowsByIds(ids) {
+    const bookIds = [...new Set((Array.isArray(ids) ? ids : [ids]).map(Number))]
+        .filter((id) => Number.isInteger(id) && id > 0 && id <= MAX_INT32);
+    if (!bookIds.length) return { bookRows: [], categoryRows: [] };
+
+    const pool = await connectDB();
+    const withIds = (query) => {
+        const request = pool.request();
+        const parameters = bookIds.map((id, index) => {
+            request.input(`aiBookId${index}`, sql.Int, id);
+            return `@aiBookId${index}`;
+        });
+        return request.query(query(parameters.join(", ")));
+    };
+
+    const books = await withIds((placeholders) => `
+        SELECT id, title, description, author, publisher, publication_year, isDelete
+        FROM dbo.books
+        WHERE id IN (${placeholders})
+    `);
+    const categories = await withIds((placeholders) => `
+        SELECT bc.book_id, c.id AS category_id, c.name AS category_name
+        FROM dbo.book_categories bc
+        INNER JOIN dbo.categories c ON c.id = bc.category_id
+        WHERE bc.book_id IN (${placeholders}) AND c.isDelete = 0
+        ORDER BY bc.book_id, c.id
+    `);
+
+    return { bookRows: books.recordset, categoryRows: categories.recordset };
+}
+
 module.exports = {
     create,
     syncBookCategories,
@@ -560,6 +591,7 @@ module.exports = {
     findAll,
     findAllClient,
     findClientBooksByIds,
+    findAiRowsByIds,
     update,
     softDelete,
     restore,

@@ -172,19 +172,16 @@ function buildBookSnapshot(bookRows, categoryRows, exportedAt = new Date()) {
     };
 }
 
-async function exportBookSnapshot({ pool, outputPath, sqlClient, now = () => new Date() }) {
-    if (!pool || !outputPath || !sqlClient) {
-        throw new TypeError("pool, outputPath, and sqlClient are required.");
+async function collectBookSnapshot({ pool, sqlClient, now = () => new Date() }) {
+    if (!pool || !sqlClient) {
+        throw new TypeError("pool and sqlClient are required.");
     }
-
-    const resolvedOutputPath = await resolveSafeOutputPath(outputPath);
     if (!sqlClient.ISOLATION_LEVEL || sqlClient.ISOLATION_LEVEL.SNAPSHOT === undefined) {
         throw new Error("The SQL client does not support SNAPSHOT isolation.");
     }
 
     const transaction = new sqlClient.Transaction(pool);
     let transactionStarted = false;
-    let snapshot;
 
     try {
         await transaction.begin(sqlClient.ISOLATION_LEVEL.SNAPSHOT);
@@ -192,7 +189,7 @@ async function exportBookSnapshot({ pool, outputPath, sqlClient, now = () => new
 
         const booksResult = await new sqlClient.Request(transaction).query(BOOKS_QUERY);
         const categoriesResult = await new sqlClient.Request(transaction).query(CATEGORIES_QUERY);
-        snapshot = buildBookSnapshot(
+        const snapshot = buildBookSnapshot(
             booksResult.recordset,
             categoriesResult.recordset,
             now(),
@@ -200,6 +197,7 @@ async function exportBookSnapshot({ pool, outputPath, sqlClient, now = () => new
 
         await transaction.commit();
         transactionStarted = false;
+        return snapshot;
     } catch (error) {
         if (transactionStarted) {
             try {
@@ -214,6 +212,15 @@ async function exportBookSnapshot({ pool, outputPath, sqlClient, now = () => new
         }
         throw error;
     }
+}
+
+async function exportBookSnapshot({ pool, outputPath, sqlClient, now = () => new Date() }) {
+    if (!outputPath) {
+        throw new TypeError("outputPath is required.");
+    }
+
+    const resolvedOutputPath = await resolveSafeOutputPath(outputPath);
+    const snapshot = await collectBookSnapshot({ pool, sqlClient, now });
 
     await fs.writeFile(
         resolvedOutputPath,
@@ -242,7 +249,8 @@ async function main() {
 
 if (require.main === module) {
     main().catch((error) => {
-        console.error(`AI book snapshot export failed (${error.name || "Error"}).`);
+        const { describeError } = require("../utils/scriptError");
+        console.error(`AI book snapshot export failed: ${describeError(error)}`);
         process.exitCode = 1;
     });
 }
@@ -252,5 +260,6 @@ module.exports = {
     CATEGORIES_QUERY,
     assertOutputOutsideActiveIndex,
     buildBookSnapshot,
+    collectBookSnapshot,
     exportBookSnapshot,
 };

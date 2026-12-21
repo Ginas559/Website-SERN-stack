@@ -1,0 +1,27 @@
+[Unit]
+Description=BookStore semantic search AI service (FastAPI + FAISS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# Đường dẫn thật trên máy chủ: thư mục repo chứa ai_service/ và venv Python.
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/srv/bookstore
+Environment=PYTHONUNBUFFERED=1
+# AI_DATA_DIR và AI_INTERNAL_TOKEN nằm trong file này (chmod 600, không commit).
+EnvironmentFile=/etc/bookstore/ai.env
+ExecStart=/srv/bookstore/.venv-ai/bin/uvicorn ai_service.app:app --host 127.0.0.1 --port 8001
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+# Tiến trình chỉ cần đọc/ghi thư mục index và không cần quyền root.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/srv/bookstore/ai-data
+
+[Install]
+WantedBy=multi-user.target

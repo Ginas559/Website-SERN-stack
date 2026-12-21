@@ -11,11 +11,21 @@ if (!Number.isSafeInteger(pythonAiServiceTimeoutMs) || pythonAiServiceTimeoutMs 
     throw new Error("PYTHON_AI_SERVICE_TIMEOUT_MS must be a positive integer.");
 }
 
+// A full reconcile embeds every changed document, so it needs far longer than
+// the single-document budget used by search and live updates.
+const pythonAiIndexSyncTimeoutMs = Number(process.env.AI_INDEX_SYNC_TIMEOUT_MS || 300000);
+if (!Number.isSafeInteger(pythonAiIndexSyncTimeoutMs) || pythonAiIndexSyncTimeoutMs <= 0) {
+    throw new Error("AI_INDEX_SYNC_TIMEOUT_MS must be a positive integer.");
+}
+
 module.exports = {
     port: Number(process.env.PORT || 3000),
     clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
     pythonAiServiceUrl: process.env.PYTHON_AI_SERVICE_URL || "http://127.0.0.1:8001",
     pythonAiServiceTimeoutMs,
+    pythonAiIndexSyncTimeoutMs,
+    pythonAiServiceToken: process.env.AI_INTERNAL_TOKEN || "",
+    aiIndexSyncEnabled: process.env.AI_INDEX_SYNC_ENABLED === "true",
     cloudinaryUrl: process.env.CLOUDINARY_URL || "",
     accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
     refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,

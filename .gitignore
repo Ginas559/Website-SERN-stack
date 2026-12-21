@@ -40,8 +40,10 @@ client/cypress/
 client/cypress.config.js
 .venv-ai/
 .venv-ai-check/
-# AI generated data
+# AI generated data: rebuild with exportAiBooks + index_builder, never commit
 ai-data/
+ai-data-staging/*
+!ai-data-staging/ground-truth-review-5c.json
 
 # Local-only dev tools (demo seeding and test rigs), never committed
 server/.dev-tools/

@@ -1,0 +1,10 @@
+[Unit]
+Description=Reconcile the BookStore semantic index every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

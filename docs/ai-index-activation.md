@@ -1,11 +1,30 @@
 # AI index activation and rollback
 
-The Python service loads `AI_DATA_DIR` once at startup. The default remains
+The Python service loads `AI_DATA_DIR` at startup. The default remains
 `<project-root>/ai-data`, so existing deployments continue to use the current
-production index.
+production index. `POST /index/reload` re-reads the directory into the running
+process without a restart (same bearer token as the index write endpoints).
+
+Live index updates (`POST /index/books`, `POST /index/sync`) rewrite the four
+artifact files inside `AI_DATA_DIR` in place, atomically, after validating the
+result. The active directory is therefore mutable: keep immutable *candidates*
+for switching builds, and copy the active directory when a snapshot is needed.
 
 No candidate is activated automatically. A candidate must be immutable,
 validated, and explicitly selected by setting `AI_DATA_DIR`.
+
+## Building a candidate
+
+```bash
+node server/src/scripts/exportAiBooks.js /tmp/books-snapshot.json
+python -m ai_service.build /tmp/books-snapshot.json /tmp/ai-candidate
+```
+
+`ai_service.build` calls Gemini once per eligible book and writes
+`/tmp/ai-candidate` with a manifest; it fails if the output directory already
+exists or sits inside `AI_DATA_DIR`. For a catalog large enough that a partial
+run is expensive, generate a resumable embedding checkpoint first
+(`index_builder.generate_embedding_checkpoint`).
 
 ## Validation
 

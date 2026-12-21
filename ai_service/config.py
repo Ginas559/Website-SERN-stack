@@ -31,3 +31,10 @@ def get_api_key() -> str | None:
         or file_values.get("GOOGLE_API_KEY")
         or file_values.get("GEMINI_API_KEY")
     )
+
+
+def get_internal_token(environ: Mapping[str, str] = os.environ) -> str | None:
+    """Shared secret for the index write endpoints; unset means writes stay off."""
+    file_values = dotenv_values(API_KEY_FILE)
+    token = environ.get("AI_INTERNAL_TOKEN") or file_values.get("AI_INTERNAL_TOKEN")
+    return token.strip() if token and token.strip() else None

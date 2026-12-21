@@ -7,6 +7,7 @@ const { sql, connectDB } = require("../config/connectDB");
 const auditLogService = require("./auditLogService");
 const cloudinaryService = require("./cloudinaryService");
 const aiSearchClient = require("./aiSearchClient");
+const { markBookDirty } = require("./aiIndexSync");
 const { applyEffectivePricing } = require("../utils/pricing");
 
 function bookAuditSnapshot(book) {
@@ -238,6 +239,7 @@ async function createBook({
         throw error;
     }
 
+    markBookDirty(createdBook?.id);
     return createdBook;
 }
 
@@ -316,6 +318,7 @@ async function updateBook(id, updateData, { imageBuffer } = {}) {
     if (!updatedBook) {
         throw new AppError("Sách không còn ở trạng thái có thể chỉnh sửa.", 409);
     }
+    markBookDirty(bookId);
     return await bookModel.findById(bookId);
 }
 
@@ -363,6 +366,7 @@ async function changeBookStatus(id, isDelete, auditRequest = null) {
             }, transaction);
         }
         await transaction.commit();
+        markBookDirty(bookId);
         return { message: flag === 1 ? "Ngừng kinh doanh sách thành công." : "Khôi phục kinh doanh sách thành công.", isDelete: flag };
     } catch (error) {
         await transaction.rollback().catch(() => null);
