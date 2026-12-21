@@ -6,12 +6,12 @@
   "scripts": {
     "start": "node server.js",
     "lint": "eslint .",
-    "test": "node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
-    "test:unit": "node --test test/unit/*.test.js",
+    "test": "node --test test/*.test.js test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
+    "test:unit": "node --test test/*.test.js test/unit/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
     "test:api": "node --test test/api/*.test.js",
     "test:nfr": "node --test test/nfr/*.test.js",
-    "test:coverage": "c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js --include=src/services/flashSaleService.js --include=src/services/storePolicyService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
+    "test:coverage": "c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js --include=src/services/flashSaleService.js --include=src/services/storePolicyService.js node --test test/*.test.js test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js",
     "admin:bootstrap": "node src/scripts/bootstrapAdmin.js",
     "migration:status": "node src/migration/migrationRunner.js status",
     "migration:run": "node src/migration/migrationRunner.js run"

@@ -1,112 +1,256 @@
-﻿
-> server@1.0.0 test:coverage
-> c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js --include=src/services/flashSaleService.js --include=src/services/storePolicyService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js
 
-◇ injected env (28) from .env
+> server@1.0.0 test:coverage
+> c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js --include=src/services/flashSaleService.js --include=src/services/storePolicyService.js node --test test/*.test.js test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js
+
+◇ injected env (33) from .env
 ▶ API: Admin staff account creation
-  ✔ TC-API-STAFF-01: chi Admin duoc goi endpoint tao staff (89.0166ms)
-  ✔ TC-API-STAFF-02: Admin tao duoc ba role va response khong chua du lieu bi mat (1707.1109ms)
-  ✔ TC-API-STAFF-03: tu choi role Admin/Customer va payload khong hop le (242.9736ms)
-  ✔ rejects missing, null, malformed, nonexistent, inactive, and deleted branches (171.4961ms)
-✔ API: Admin staff account creation (2215.5254ms)
-◇ injected env (28) from .env
+  ✔ TC-API-STAFF-01: chi Admin duoc goi endpoint tao staff (115.3456ms)
+  ✔ TC-API-STAFF-02: Admin tao duoc ba role va response khong chua du lieu bi mat (1539.2028ms)
+  ✔ TC-API-STAFF-03: tu choi role Admin/Customer va payload khong hop le (341.2861ms)
+  ✔ rejects missing, null, malformed, nonexistent, inactive, and deleted branches (127.1082ms)
+✔ API: Admin staff account creation (2125.2822ms)
+◇ injected env (33) from .env
 ▶ API: Branches, Flash Sales, Shipping & Store Policies
-  ✔ TC-API-BRANCH-01: public GET /api/branches và GET /api/branches/:id trả dữ liệu & chặn ID sai (400) (83.7432ms)
-  ✔ TC-API-BRANCH-02: POST /api/admin/branches phân quyền Admin, chặn payload sai (400) và tạo thành công (201) (85.2499ms)
+  ✔ TC-API-BRANCH-01: public GET /api/branches và GET /api/branches/:id trả dữ liệu & chặn ID sai (400) (111.2315ms)
+  ✔ TC-API-BRANCH-02: POST /api/admin/branches phân quyền Admin, chặn payload sai (400) và tạo thành công (201) (119.4315ms)
 Audit log recording failed after business mutation. {
   action: 'RESTORE_FLASH_SALE',
   entityType: 'FLASH_SALE',
   entityId: '1',
-  message: `The INSERT statement conflicted with the FOREIGN KEY constraint "FK_admin_audit_logs_actor". The conflict occurred in database "BookStore", table "dbo.Users", column 'id'.`
+  message: `The INSERT statement conflicted with the FOREIGN KEY constraint "FK_admin_audit_logs_actor". The conflict occurred in database "BookStore_New", table "dbo.Users", column 'id'.`
 }
-  ✔ TC-API-FS-01: /api/admin/flash-sales kiểm tra RBAC, validation (400) và CRUD/status (575.6114ms)
-  ✔ TC-API-SHIP-01: POST /api/shipping/calculate-fee validate đầu vào (400) và trả báo giá nội thành HCM (200) (43.9575ms)
-  ✔ TC-API-POL-01: /api/admin/store-policies/shipping phân quyền Admin, chặn số âm (400) và cập nhật (200) (29.6563ms)
-✔ API: Branches, Flash Sales, Shipping & Store Policies (822.5575ms)
-◇ injected env (28) from .env
+  ✔ TC-API-FS-01: /api/admin/flash-sales kiểm tra RBAC, validation (400) và CRUD/status (340.2563ms)
+  ✔ TC-API-SHIP-01: POST /api/shipping/calculate-fee validate đầu vào (400) và trả báo giá nội thành HCM (200) (23.9264ms)
+  ✔ TC-API-POL-01: /api/admin/store-policies/shipping phân quyền Admin, chặn số âm (400) và cập nhật (200) (23.6615ms)
+✔ API: Branches, Flash Sales, Shipping & Store Policies (628.4082ms)
+◇ injected env (33) from .env
+▶ API: Chat REST endpoints
+  ✔ requires authentication and denies Shipper access (72.9522ms)
+  ✔ allows only Customer to open a branch conversation and takes the customer ID from auth (47.1729ms)
+  ✔ validates direct-conversation target IDs and derives the initiator from auth (41.5307ms)
+  ✔ validates message content and UUID idempotency before calling the service (112.3142ms)
+  ✔ uses the authenticated sender for message creation and read state (18.1545ms)
+  ✔ passes only the authenticated user and validated pagination into chat services (37.0331ms)
+  ✔ allows Employees to look up branch Managers but denies other roles (12.4923ms)
+  ✔ allows Managers to look up Admin contacts but denies other roles (17.4419ms)
+  ✔ accepts a multipart image-only message and forwards the image buffer downstream (147.194ms)
+  ✔ accepts a multipart image message that also carries trimmed text content (13.1405ms)
+  ✔ rejects a multipart upload whose file content is not the declared image type (12.4983ms)
+  ✔ rejects a multipart image larger than five megabytes with status 413 (47.6858ms)
+  ✔ still rejects empty JSON content without an attached image (13.3853ms)
+✔ API: Chat REST endpoints (596.183ms)
+◇ injected env (32) from .env
+▶ Socket.IO bootstrap
+  ✔ keeps the Express health endpoint available on the shared HTTP server (73.2912ms)
+  ✔ returns configured CORS headers for the allowed origin (8.7229ms)
+  ✔ allows polling requests without Origin (34.7796ms)
+  ✔ allows polling requests with the configured Origin (5.2664ms)
+  ✔ accepts a Socket.IO handshake for Customer (68.1033ms)
+  ✔ accepts a Socket.IO handshake for Employee (71.4958ms)
+  ✔ accepts a Socket.IO handshake for Manager (36.3468ms)
+  ✔ accepts a Socket.IO handshake for Admin (32.3602ms)
+  ✔ rejects a handshake without an access token (18.3209ms)
+  ✔ still requires an access token when Origin is absent (37.5613ms)
+  ✔ rejects a malformed or invalid access token (76.8137ms)
+  ✔ uses the current database role instead of the role claim in the access token (18.579ms)
+  ✔ rejects a Shipper based on the current database role (24.1921ms)
+  ✔ rejects an unknown role from the database (19.6259ms)
+  ✔ rejects an expired access token (21.3352ms)
+  ✔ keeps a socket connected before token expiry and disconnects it at expiry (1195.1265ms)
+  ✔ clears the token expiry timer when a socket disconnects early (2105.7098ms)
+  ✔ preserves current authentication behavior for tokens without an exp claim (42.9966ms)
+  ✔ rejects an account that no longer exists (27.5519ms)
+  ✔ rejects deleted and unverified accounts (81.5084ms)
+  ✔ does not expose database errors to the Socket.IO client (27.0315ms)
+  ✔ rejects a Socket.IO handshake from an unconfigured origin (12.8268ms)
+  ✔ closes Socket.IO and its underlying HTTP server once (3.8525ms)
+✔ Socket.IO bootstrap (4047.9037ms)
+◇ injected env (32) from .env
+▶ Socket.IO conversation rooms
+  ✔ allows a Customer to join only an authorized conversation using the DB-backed identity (189.6604ms)
+  ✔ uses the current Employee branch context when checking branch conversation access (248.0862ms)
+  ✔ uses ChatService authorization outcomes for Manager and Admin joins (196.7322ms)
+  ✔ rejects malformed or forged payloads before calling ChatService (69.4379ms)
+  ✔ rejects invalid message content with INVALID_PAYLOAD before calling ChatService (35.2057ms)
+  ✔ rechecks duplicate joins and removes existing membership when access is denied (42.5447ms)
+  ✔ does not deliver message or read events after conversation access is revoked (123.4067ms)
+  ✔ disconnects a transferred Employee from the old branch conversation and preserves unrelated access (215.1525ms)
+  ✔ revokes all of one user's tabs after a committed role change and permits reconnect with current role (208.225ms)
+  ✔ disconnects every tab when an account is blocked and leaves unrelated sockets connected (182.5232ms)
+  ✔ serializes an in-flight join behind a committed access revocation (1081.3555ms)
+  ✔ revalidates a handshake that completes while the account mutation is pending (108.6811ms)
+  ✔ leaves only the requesting socket's room membership and treats duplicate leave as safe (216.2524ms)
+  ✔ cleans up user and conversation room membership on disconnect (35.2432ms)
+  ✔ requires an acknowledgement callback before processing a join (28.0838ms)
+  ✔ sends a message through ChatService and broadcasts only the committed server-authored message (169.9501ms)
+  ✔ preserves Customer message-history privacy for Employee messages in realtime (196.2612ms)
+  ✔ rejects sender spoofing and conversations that ChatService does not authorize (118.3168ms)
+Socket chat operation failed: Error: conversation update failed
+    at Object.touchConversation (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\test\api\chatSocketRooms.test.js:157:30)
+    at sendInTransaction (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatService.js:448:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async withTransaction (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatService.js:41:24)
+    at async Object.sendMessage (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatService.js:489:22)
+    at async Object.sendMessage (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatApplicationService.js:14:20)
+    at async Socket.<anonymous> (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\realtime\chatSocket.js:229:32)
+  ✔ does not broadcast when the message transaction fails (93.0834ms)
+  ✔ does not rebroadcast an idempotent retry with the same clientMessageId (93.5867ms)
+  ✔ broadcasts committed REST message and read updates through the same publisher (196.9913ms)
+  ✔ preserves committed REST and Socket results when event publication rejects (181.1334ms)
+  ✔ marks read through ChatService and broadcasts a committed Socket read receipt (207.6176ms)
+Socket chat operation failed: Error: read state update failed
+    at Object.updateLastRead (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\test\api\chatSocketRooms.test.js:160:29)
+    at D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatService.js:378:44
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async withTransaction (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatService.js:41:24)
+    at async Object.markRead (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\services\chatApplicationService.js:34:20)
+    at async Socket.<anonymous> (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\src\realtime\chatSocket.js:248:32)
+  ✔ does not publish read receipts when the read-state transaction fails (73.0546ms)
+✔ Socket.IO conversation rooms (4314.6682ms)
+◇ injected env (33) from .env
+▶ API: Community posts and highlights
+  ✔ serves posts and highlights publicly with the success envelope (68.3212ms)
+  ✔ rejects scope=mine without a token and keeps public reads unauthenticated (13.5592ms)
+  ✔ requires authentication to create a post (31.7263ms)
+  ✔ creates a post from multipart payload and forwards the image buffer to Cloudinary (128.2697ms)
+  ✔ rejects a mislabeled image file in the upload middleware before creating anything (31.8666ms)
+  ✔ lets only the owner edit a post (19.2015ms)
+  ✔ lets the owner or an Admin delete a post but forbids other customers (16.0069ms)
+  ✔ gates likes on authentication and returns the toggled state (22.0402ms)
+  ✔ lists comments publicly and creates comments for authenticated users (28.4105ms)
+  ✔ restricts comment deletion to the owner or an Admin (24.5461ms)
+  ✔ returns only public member fields from GET /members/:userId (15.8621ms)
+  ✔ rejects malformed member ids with 400 and unknown members with 404 (12.4787ms)
+  ✔ filters the public feed by authorId and rejects a non-uuid authorId (13.3259ms)
+✔ API: Community posts and highlights (429.0259ms)
+◇ injected env (33) from .env
 ▶ API: Employee branch-scoped orders
-  ✔ restricts the branch order list and ignores client branchId (97.4267ms)
-  ✔ passes only the JWT Employee ID to the status service, never a client branch ID (64.3355ms)
-✔ API: Employee branch-scoped orders (164.2456ms)
-◇ injected env (28) from .env
+  ✔ restricts the branch order list and ignores client branchId (92.5085ms)
+  ✔ passes only the JWT Employee ID to the status service, never a client branch ID (33.4932ms)
+✔ API: Employee branch-scoped orders (127.9267ms)
+◇ injected env (33) from .env
 ▶ API: Express endpoints (supertest)
-  ✔ TC-API-01: GET / va GET /api/health tra ve 200 OK (90.3118ms)
-  ✔ TC-API-02: GET route khong ton tai tra ve 404 (8.9892ms)
-  ✔ TC-API-03: POST auth chan payload khong hop le voi 400 (85.1483ms)
-  ✔ TC-API-04: Endpoint yeu cau dang nhap tra ve 401 khi thieu token (20.2128ms)
-  ✔ TC-API-05: GET /api/discounts tra ve danh sach tu model (10.3005ms)
-  ✔ TC-API-06: Admin endpoint phan quyen Customer va Admin (37.8338ms)
-  ✔ returns the specific conflict message when a Flash Sale overlaps another sale for the same book (21.8909ms)
-  ✔ rejects checkout payloads without expected unit prices before touching order services (17.7126ms)
-  ✔ TC-API-07: GET /api/books chan tham so sai voi 400 (23.5455ms)
-  ✔ TC-API-08: VNPAY IPN checksum sai tra ve RspCode 97 (10.6624ms)
-  ✔ TC-API-09: Shipper endpoint chan Customer voi 403 (8.6176ms)
-  ✔ passes the branch filter through the dashboard summary and rejects malformed branch IDs (20.2113ms)
-  ✔ TC-API-10: audit log chi cho Admin truy cap (20.9535ms)
-✔ API: Express endpoints (supertest) (380.1389ms)
-◇ injected env (28) from .env
+  ✔ TC-API-01: GET / va GET /api/health tra ve 200 OK (81.8638ms)
+  ✔ TC-API-02: GET route khong ton tai tra ve 404 (7.2669ms)
+  ✔ TC-API-03: POST auth chan payload khong hop le voi 400 (51.5846ms)
+  ✔ TC-API-04: Endpoint yeu cau dang nhap tra ve 401 khi thieu token (37.4321ms)
+  ✔ keeps image mutation endpoints protected before parsing multipart uploads (29.526ms)
+  ✔ TC-API-05: GET /api/discounts tra ve danh sach tu model (12.2206ms)
+  ✔ TC-API-06: Admin endpoint phan quyen Customer va Admin (25.4566ms)
+  ✔ returns the specific conflict message when a Flash Sale overlaps another sale for the same book (12.741ms)
+  ✔ rejects checkout payloads without expected unit prices before touching order services (13.2066ms)
+  ✔ TC-API-07: GET /api/books chan tham so sai voi 400 (30.4808ms)
+  ✔ TC-API-08: VNPAY IPN checksum sai tra ve RspCode 97 (7.7589ms)
+  ✔ TC-API-09: Shipper endpoint chan Customer voi 403 (7.7757ms)
+  ✔ passes the branch filter through the dashboard summary and rejects malformed branch IDs (31.4069ms)
+  ✔ TC-API-10: audit log chi cho Admin truy cap (15.1938ms)
+✔ API: Express endpoints (supertest) (367.1157ms)
+◇ injected env (33) from .env
 ▶ API: Manager branch-scoped staff listing
-  ✔ allows only authenticated Managers based on the database role (104.4419ms)
-  ✔ uses the authenticated Manager ID and ignores client-supplied branchId (27.0652ms)
-  ✔ rejects a Manager whose database branch scope is invalid (14.4193ms)
-✔ API: Manager branch-scoped staff listing (148.4445ms)
-◇ injected env (28) from .env
+  ✔ allows only authenticated Managers based on the database role (145.9786ms)
+  ✔ uses the authenticated Manager ID and ignores client-supplied branchId (15.7156ms)
+  ✔ rejects a Manager whose database branch scope is invalid (11.8964ms)
+✔ API: Manager branch-scoped staff listing (185.4048ms)
+◇ injected env (33) from .env
+▶ API: Notifications REST endpoints
+  ✔ requires authentication on every endpoint (89.1926ms)
+  ✔ denies the Shipper role on every endpoint (64.6741ms)
+  ✔ serves the authenticated user for all four roles and endpoints (144.4211ms)
+  ✔ keeps one user's notification invisible to another user (27.4182ms)
+✔ API: Notifications REST endpoints (328.2936ms)
+◇ injected env (33) from .env
 ▶ API: checkout branch validation
-  ✔ requires branchId on authenticated order creation (117.6897ms)
-✔ API: checkout branch validation (119.5069ms)
-◇ injected env (28) from .env
+  ✔ requires branchId on authenticated order creation (136.9221ms)
+✔ API: checkout branch validation (138.7321ms)
+◇ injected env (33) from .env
+▶ KAN-203 API: Role-scoped admin access (Manager / Employee / Customer / Shipper)
+  ▶ Manager (branch 7)
+    ✔ ep branchId thong ke ve chi nhanh cua chinh Manager, bo qua branchId client gui len (65.2429ms)
+    ✔ GET /api/admin/branches chi tra dung chi nhánh cua Manager (20.2686ms)
+    ✔ GET /api/admin/branches/:id chan chi nhánh khac (403) va cho chi nhánh minh (200) (41.9866ms)
+    ✔ inventory: cho doc/ghi chi nhánh cua minh, chan 403 chi nhánh khac (60.3867ms)
+    ✔ chan ghi chi nhánh: POST va DELETE /api/admin/branches tra 403 (22.6313ms)
+    ✔ ep branchId danh sach don hang admin ve chi nhanh cua Manager (12.1169ms)
+    ✔ doi trang thai don qua /admin/:id/status: chan don khac chi nhánh (403), cho don cung chi nhánh (200) (20.5262ms)
+    ✔ assign-shipper: chan don khac chi nhánh (403), cho don cung chi nhánh (201) (20.5296ms)
+    ✔ GET /api/admin/users ep branchId cua Manager va gioi han role Employee/Shipper (27.1893ms)
+    ✔ GET /api/admin/users/:id: chi xem duoc Employee/Shipper cung chi nhánh (25.6921ms)
+    ✔ chan thao tac ghi nhan su: POST /staff va PATCH /:id/block tra 403 (17.2836ms)
+    ✔ chan route Admin-only: statistics/promotions, books, audit-logs tra 403 (25.0777ms)
+    ✔ Manager chua duoc gan chi nhánh bi chan 403 tren route co scope (13.2158ms)
+  ✔ Manager (branch 7) (375.5534ms)
+  ▶ Employee (branch 3)
+    ✔ ep branchId danh sach don hang admin ve chi nhanh cua Employee (13.1764ms)
+    ✔ doi trang thai don trong chi nhánh van giu actorRole Employee de bao toan guard VNPAY (14.7603ms)
+    ✔ doc chi nhánh va inventory cua chi nhánh minh tra 200 (16.5346ms)
+    ✔ PUT inventory bi chan 403 (Employee khong duoc sua ton kho) (8.7436ms)
+    ✔ chan assign-shipper, statistics/summary va admin users: tat ca 403 (35.5744ms)
+  ✔ Employee (branch 3) (89.5815ms)
+  ▶ Customer va Shipper
+    ✔ Customer bi chan 403 tren toan bo route /api/admin da mo mong (48.9388ms)
+    ✔ Shipper bi chan 403 tren toan bo route /api/admin da mo mong (53.5296ms)
+  ✔ Customer va Shipper (103.0117ms)
+✔ KAN-203 API: Role-scoped admin access (Manager / Employee / Customer / Shipper) (569.2506ms)
+✔ auth route exclusions are preserved (2.7705ms)
+✔ change password middleware runs after protect and validation (1.0786ms)
+✔ rate limit scopes and limits are centralized (2.8488ms)
+✔ counter migration has unique composite key and expiry index (0.6521ms)
+✔ email OTP resend and verify code remains intact (0.9267ms)
+✔ email OTPs are six-digit numeric strings (4.8288ms)
+✔ OTP hashes are keyed, user-specific, and compared safely (1.4943ms)
+◇ injected env (33) from .env
 ▶ Integration: authMiddleware + jwt + rateLimitMiddleware
-  ✔ TC-INT-AUTH-01: protect + jwt xac thuc token hop le va chan token thieu/bi khoa (13.3155ms)
-  ✔ TC-INT-AUTH-02: optionalAuth cho phep guest va bo qua token loi (2.7642ms)
-  ✔ TC-INT-AUTH-03: restrictTo chan role khong hop le voi 403 (0.9726ms)
-  ✔ TC-INT-AUTH-04: createRateLimiter chan request thu N+1 voi ma 429 va Retry-After (0.8845ms)
-✔ Integration: authMiddleware + jwt + rateLimitMiddleware (21.0445ms)
+  ✔ TC-INT-AUTH-01: protect + jwt xac thuc token hop le va chan token thieu/bi khoa (10.1859ms)
+  ✔ TC-INT-AUTH-02: optionalAuth cho phep guest va bo qua token loi (0.6726ms)
+  ✔ TC-INT-AUTH-03: restrictTo chan role khong hop le voi 403 (0.4111ms)
+  ✔ TC-INT-AUTH-04: createRateLimiter chan request thu N+1 voi ma 429 va Retry-After (0.7387ms)
+✔ Integration: authMiddleware + jwt + rateLimitMiddleware (14.0984ms)
 ▶ GHN concurrent shipping-order creation
-  ✔ reuses the in-flight request for the same client order code (6.736ms)
-✔ GHN concurrent shipping-order creation (9.6326ms)
-◇ injected env (28) from .env
+  ✔ reuses the in-flight request for the same client order code (5.2059ms)
+✔ GHN concurrent shipping-order creation (7.1742ms)
+◇ injected env (33) from .env
 ▶ Integration: cross-feature checkout (Multi-branch + Flash Sale + Vouchers + HCM Internal Shipping)
-  ✔ TC-INT-XFEAT-01: kết hợp chi nhánh HCM + Flash Sale + mã giảm hàng + mã ship + giao nội thành không âm phí ship (8.6321ms)
-  ✔ TC-INT-XFEAT-02: chặn checkout với mã 409 khi Flash Sale hết hạn trước khi tạo đơn dù có voucher (39.562ms)
-  ✔ TC-INT-XFEAT-03: rollback transaction sạch khi chi nhánh HCM bị tắt hoạt động giữa chừng (1.3109ms)
-✔ Integration: cross-feature checkout (Multi-branch + Flash Sale + Vouchers + HCM Internal Shipping) (51.3487ms)
-◇ injected env (28) from .env
+  ✔ TC-INT-XFEAT-01: kết hợp chi nhánh HCM + Flash Sale + mã giảm hàng + mã ship + giao nội thành không âm phí ship (8.4346ms)
+  ✔ TC-INT-XFEAT-02: chặn checkout với mã 409 khi Flash Sale hết hạn trước khi tạo đơn dù có voucher (34.1407ms)
+  ✔ TC-INT-XFEAT-03: rollback transaction sạch khi chi nhánh HCM bị tắt hoạt động giữa chừng (1.3042ms)
+✔ Integration: cross-feature checkout (Multi-branch + Flash Sale + Vouchers + HCM Internal Shipping) (45.6788ms)
+◇ injected env (33) from .env
 ▶ Integration: compensate GHN shipment when order persistence fails
-  ✔ aborts before GHN shipping creation when reading branch stock fails (6.1527ms)
-  ✔ uses the selected branch for stock validation and transactional deduction (3.961ms)
-  ✔ cancels an already-created shipment when SQL order writes roll back (1.3239ms)
-  ✔ leaves the shipment for reconciliation when SQL commit outcome is uncertain (5.8184ms)
-  ✔ rechecks branch activity under the order transaction and cancels GHN if it changed (1.2389ms)
-✔ Integration: compensate GHN shipment when order persistence fails (20.8956ms)
+  ✔ aborts before GHN shipping creation when reading branch stock fails (5.4498ms)
+  ✔ uses the selected branch for stock validation and transactional deduction (3.2909ms)
+  ✔ cancels an already-created shipment when SQL order writes roll back (1.1088ms)
+  ✔ leaves the shipment for reconciliation when SQL commit outcome is uncertain (1.0307ms)
+  ✔ rechecks branch activity under the order transaction and cancels GHN if it changed (0.9345ms)
+✔ Integration: compensate GHN shipment when order persistence fails (13.6936ms)
 ▶ Integration: branch inventory cancellation
-  ✔ restores stock to the order's original branch within the cancellation transaction (4.9015ms)
-  ✔ restores branch stock to inventory_branch_id when it differs from the processing branch (1.2367ms)
-  ✔ keeps cancellation restoration on aggregate stock for pre-F-01 orders (1.4272ms)
-  ✔ rolls back cancellation if branch stock cannot be restored (1.0983ms)
-✔ Integration: branch inventory cancellation (9.233ms)
-◇ injected env (28) from .env
+  ✔ restores stock to the order's original branch within the cancellation transaction (2.3852ms)
+  ✔ restores branch stock to inventory_branch_id when it differs from the processing branch (1.0975ms)
+  ✔ keeps cancellation restoration on aggregate stock for pre-F-01 orders (0.6745ms)
+  ✔ rolls back cancellation if branch stock cannot be restored (0.7468ms)
+✔ Integration: branch inventory cancellation (5.2867ms)
+◇ injected env (33) from .env
 ▶ Integration: orderService.createOrderFromCart
-  ✔ TC-INT-ORD-01: chan thong tin nguoi nhan va phuong thuc thanh toan khong hop le (4.2068ms)
-  ✔ TC-INT-ORD-02: chan gio hang khong ton tai, gio rong hoac sach vuot ton kho (0.9774ms)
-  ✔ stores the original price and Flash Sale discount on order line snapshots (5.5533ms)
-  ✔ blocks order creation when a Flash Sale expires after checkout began (26.9537ms)
-  ✔ TC-INT-ORD-03: phat hien sai lech phi van chuyen GHN (expectedShippingFee mismatch -> 409) (1.0351ms)
-✔ Integration: orderService.createOrderFromCart (40.6326ms)
-◇ injected env (28) from .env
+  ✔ TC-INT-ORD-01: chan thong tin nguoi nhan va phuong thuc thanh toan khong hop le (7.2372ms)
+  ✔ TC-INT-ORD-02: chan gio hang khong ton tai, gio rong hoac sach vuot ton kho (1.4004ms)
+  ✔ stores the original price and Flash Sale discount on order line snapshots (7.2016ms)
+  ✔ blocks order creation when a Flash Sale expires after checkout began (24.6658ms)
+  ✔ TC-INT-ORD-03: phat hien sai lech phi van chuyen GHN (expectedShippingFee mismatch -> 409) (0.9557ms)
+✔ Integration: orderService.createOrderFromCart (43.8378ms)
+◇ injected env (33) from .env
 ▶ Integration: order with product and shipping vouchers
-  ✔ TC-INT-ORD-PROMO-01: tinh tong, COD, phi GHN va ghi hai voucher tach biet (7.4673ms)
-✔ Integration: order with product and shipping vouchers (9.2931ms)
+  ✔ TC-INT-ORD-PROMO-01: tinh tong, COD, phi GHN va ghi hai voucher tach biet (16.0026ms)
+✔ Integration: order with product and shipping vouchers (17.6461ms)
 ▶ Integration: phi ship noi thanh lay theo quang duong
-  ✔ TC-INT-SHIPKM-01: 1.7km thi thu san 15000d, 7.2km thi 36000d, 14.2km thi tran 40000d (3.933ms)
-  ✔ TC-INT-SHIPKM-02: khong do duoc quang duong thi dung phi tieu chuan, khong chan bao gia (0.463ms)
-  ✔ TC-INT-SHIPKM-03: don dat nguong mien phi thi 0d du quang duong xa (0.3833ms)
-  ✔ TC-INT-SHIPKM-04: policy cu chi co 2 truong van ra phi theo km mac dinh (0.4237ms)
-  ✔ TC-INT-SHIPKM-05: dia chi va ten phuong/quan duoc chuyen xuong bo tinh quang duong (4.5943ms)
-✔ Integration: phi ship noi thanh lay theo quang duong (11.7135ms)
-◇ injected env (28) from .env
+  ✔ TC-INT-SHIPKM-01: 1.7km thi thu san 15000d, 7.2km thi 36000d, 14.2km thi tran 40000d (4.6521ms)
+  ✔ TC-INT-SHIPKM-02: khong do duoc quang duong thi dung phi tieu chuan, khong chan bao gia (0.676ms)
+  ✔ TC-INT-SHIPKM-03: don dat nguong mien phi thi 0d du quang duong xa (0.518ms)
+  ✔ TC-INT-SHIPKM-04: policy cu chi co 2 truong van ra phi theo km mac dinh (0.8279ms)
+  ✔ TC-INT-SHIPKM-05: dia chi va ten phuong/quan duoc chuyen xuong bo tinh quang duong (0.7803ms)
+✔ Integration: phi ship noi thanh lay theo quang duong (9.3646ms)
+◇ injected env (33) from .env
 ▶ NFR Security: Auth, RBAC, Payload Limit & Integrity
-  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (72.2988ms)
-  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (12.6874ms)
+  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (74.3648ms)
+  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (11.382ms)
 {
   method: 'POST',
   path: '/api/auth/login',
@@ -128,48 +272,77 @@ Audit log recording failed after business mutation. {
     type: 'entity.too.large'
   }
 }
-  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (52.0242ms)
-  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (10.5882ms)
-  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (1.0284ms)
-  ✔ TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin (162.8863ms)
-  ✔ TC-NFR-SEC-07: chong truy cap cheo chi nhanh (Cross-branch IDOR) cua Manager va Employee (19.2627ms)
-  ✔ TC-NFR-SEC-08: chong Open Redirect tren VNPAY returnUrl ngoai origin/path cau hinh (1.6061ms)
-  ✔ TC-NFR-SEC-09: chong gia mao gia checkout (Price Tampering) truoc khi tao don (42.1388ms)
-  ✔ TC-NFR-SEC-10: kiem tra bootstrapAdmin.js khong hardcode mat khau va bat buoc doc tu env (0.9141ms)
-✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (377.737ms)
+  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (13.2194ms)
+  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (2.1161ms)
+  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (0.8889ms)
+  ✔ TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin (97.7129ms)
+  ✔ TC-NFR-SEC-07: chong truy cap cheo chi nhanh (Cross-branch IDOR) cua Manager va Employee (18.1521ms)
+  ✔ TC-NFR-SEC-08: chong Open Redirect tren VNPAY returnUrl ngoai origin/path cau hinh (1.0656ms)
+  ✔ TC-NFR-SEC-09: chong gia mao gia checkout (Price Tampering) truoc khi tao don (28.7382ms)
+  ✔ TC-NFR-SEC-10: kiem tra bootstrapAdmin.js khong hardcode mat khau va bat buoc doc tu env (0.8997ms)
+✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (252.3755ms)
 Audit log recording failed after business mutation. {
   action: 'UPDATE_BOOK',
   entityType: 'BOOK',
   entityId: 1,
   message: 'database unavailable'
 }
-✔ audit log sanitizes credentials case-insensitively and recursively (2.8213ms)
-✔ audit log rejects oversized snapshots (0.98ms)
-✔ audit log extracts request IP and user agent (0.3214ms)
-✔ audit log skips unchanged status snapshots for user, book, and discount (0.4888ms)
-✔ audit log forwards a transaction executor to the model (0.3384ms)
-✔ audit log best-effort mode does not fail business flow when persistence fails (1.5791ms)
-✔ audit log rejects an inverted date range before querying the database (0.6044ms)
-✔ audit log handles empty snapshots (0.2779ms)
-✔ audit log validates pagination and returns paginated rows (0.6401ms)
-◇ injected env (28) from .env
+✔ audit log sanitizes credentials case-insensitively and recursively (3.1424ms)
+✔ audit log rejects oversized snapshots (1.1297ms)
+✔ audit log extracts request IP and user agent (0.3327ms)
+✔ audit log skips unchanged status snapshots for user, book, and discount (0.5666ms)
+✔ audit log forwards a transaction executor to the model (0.3865ms)
+✔ audit log best-effort mode does not fail business flow when persistence fails (2.9156ms)
+✔ audit log rejects an inverted date range before querying the database (0.7617ms)
+✔ audit log handles empty snapshots (0.3228ms)
+✔ audit log validates pagination and returns paginated rows (0.7421ms)
+◇ injected env (33) from .env
 ▶ Unit: authService & jwt
-  ✔ TC-UNIT-AUTH-01: tao va giai ma Access/Refresh JWT token hop le (10.0218ms)
-  ✔ TC-UNIT-AUTH-02: register thanh cong va chan trung username/email (613.6027ms)
-  ✔ TC-UNIT-AUTH-03: login chan sai mat khau, tai khoan bi khoa va cap token khi hop le (16.7996ms)
-  ✔ TC-UNIT-AUTH-04: refresh token rotation va chan token bi thu hoi (4.885ms)
-  ✔ TC-UNIT-AUTH-05: tao staff bang role cho phep, hash password va khoi tao OTP dung luong hien co (1985.2662ms)
-  ✔ TC-UNIT-AUTH-06: chan email hoac CCCD trung va role khong duoc phep (1.5704ms)
-  ✔ TC-UNIT-AUTH-08: database unique constraint van chan duplicate phat sinh dong thoi (581.1313ms)
-  ✔ TC-UNIT-AUTH-07: tai khoan staff chua xac minh bi chan login, sau xac minh co the login (9.8199ms)
-✔ Unit: authService & jwt (3226.1199ms)
-◇ injected env (28) from .env
+  ✔ TC-UNIT-AUTH-01: tao va giai ma Access/Refresh JWT token hop le (14.1926ms)
+  ✔ TC-UNIT-AUTH-02: register thanh cong va chan trung username/email (524.2012ms)
+  ✔ TC-UNIT-AUTH-03: login chan sai mat khau, tai khoan bi khoa va cap token khi hop le (13.1456ms)
+  ✔ TC-UNIT-AUTH-04: refresh token rotation va chan token bi thu hoi (2.3255ms)
+  ✔ TC-UNIT-AUTH-05: tao staff bang role cho phep, hash password va khoi tao OTP dung luong hien co (1978.4632ms)
+  ✔ TC-UNIT-AUTH-06: chan email hoac CCCD trung va role khong duoc phep (1.3037ms)
+  ✔ TC-UNIT-AUTH-08: database unique constraint van chan duplicate phat sinh dong thoi (598.4532ms)
+  ✔ TC-UNIT-AUTH-07: tai khoan staff chua xac minh bi chan login, sau xac minh co the login (11.2264ms)
+✔ Unit: authService & jwt (3145.8942ms)
+◇ injected env (33) from .env
+▶ Unit: book create/update validation
+  ✔ sorts newest and oldest books by creation time rather than publication date (4.0912ms)
+  ✔ returns successful create snapshot without a post-commit lookup (2.8033ms)
+  ✔ does not convert an actual create database failure into success (1.3736ms)
+  ✔ accepts valid number and numeric string values (0.821ms)
+  ✔ accepts a publication date within the selected publication year (0.8955ms)
+  ✔ rejects a publication date outside the selected publication year (1.2816ms)
+  ✔ requires a publication year when a publication date is provided (1.27ms)
+  ✔ rejects decimal, scientific, null, empty, boolean and non-number inputs (0.7949ms)
+  ✔ rejects overflow and invalid integer values for quantity and discount (0.7392ms)
+  ✔ maps create database duplicate ISBN to 409 (0.5799ms)
+  ✔ does not classify an unrelated unique constraint as duplicate ISBN (0.4593ms)
+  ✔ does not classify an unrelated SQL error as duplicate ISBN (0.3998ms)
+  ✔ maps a 2627 create race on UX_books_isbn_active to 409 (0.3549ms)
+  ✔ rejects an active duplicate ISBN when creating (0.3815ms)
+  ✔ allows creating with the ISBN of a soft-deleted book (0.6625ms)
+  ✔ returns 400 for a missing or hidden category ID (0.8557ms)
+  ✔ rolls back book creation when category synchronization fails (4.489ms)
+  ✔ allows an update to keep the same ISBN (0.9246ms)
+  ✔ accepts an update whose publication date belongs to the selected year (1.5051ms)
+  ✔ rejects an update publication date outside the selected year (0.5111ms)
+  ✔ rejects an update publication date when no publication year is available (0.284ms)
+  ✔ rejects an update ISBN owned by another active book (0.4897ms)
+  ✔ maps an update database duplicate ISBN race to 409 (0.6831ms)
+  ✔ rejects restoring a deleted book when another active book uses its ISBN (0.6543ms)
+  ✔ maps a restore database duplicate race to 409 (0.5783ms)
+✔ Unit: book create/update validation (31.2573ms)
+◇ injected env (33) from .env
 An active, verified Admin already exists; bootstrap skipped.
 ▶ Unit: bootstrapAdmin script (KAN-170)
-  ✔ TC-UNIT-BOOT-01: chuẩn hóa cấu hình admin hợp lệ và chặn biến môi trường sai/thiếu (4.8211ms)
-  ✔ TC-UNIT-BOOT-02: assertDatabaseConfiguration yêu cầu đủ 4 biến kết nối DB (1.1248ms)
-  ✔ TC-UNIT-BOOT-03: bỏ qua an toàn khi đã có 1 Admin hợp lệ và rollback khi dữ liệu Admin bất thường (2.8511ms)
-✔ Unit: bootstrapAdmin script (KAN-170) (10.6705ms)
+  ✔ TC-UNIT-BOOT-01: chuẩn hóa cấu hình admin hợp lệ và chặn biến môi trường sai/thiếu (5.4562ms)
+  ✔ TC-UNIT-BOOT-02: assertDatabaseConfiguration yêu cầu đủ 4 biến kết nối DB (4.7572ms)
+  ✔ TC-UNIT-BOOT-03: bỏ qua an toàn khi đã có 1 Admin hợp lệ và rollback khi dữ liệu Admin bất thường (5.9964ms)
+✔ Unit: bootstrapAdmin script (KAN-170) (18.4293ms)
+◇ injected env (33) from .env
 Audit log recording failed after business mutation. {
   action: 'UPDATE_BRANCH_STOCK',
   entityType: 'BRANCH',
@@ -177,182 +350,357 @@ Audit log recording failed after business mutation. {
   message: 'audit table unavailable'
 }
 ▶ Unit: branch audit trail
-  ✔ records CREATE_BRANCH with the created snapshot when an admin creates a branch (6.1638ms)
-  ✔ writes no audit record when the caller omits the request context (0.7035ms)
-  ✔ records ACTIVATE_BRANCH inside the update transaction before commit (1.6518ms)
-  ✔ labels a profile-only edit as UPDATE_BRANCH and skips the stock locks (0.6882ms)
-  ✔ records DEACTIVATE_BRANCH when a branch is switched off (0.6411ms)
-  ✔ writes no audit record for an update when the caller omits the request context (0.5899ms)
-  ✔ does not audit an activation that fails the verified-Manager guard (1.2039ms)
-  ✔ records ARCHIVE_BRANCH inside the delete transaction before commit (0.8599ms)
-  ✔ does not audit a deletion that is blocked by remaining stock (0.498ms)
-✔ Unit: branch audit trail (15.2957ms)
+  ✔ records CREATE_BRANCH with the created snapshot when an admin creates a branch (3.7474ms)
+  ✔ writes no audit record when the caller omits the request context (0.7713ms)
+  ✔ records ACTIVATE_BRANCH inside the update transaction before commit (1.5929ms)
+  ✔ labels a profile-only edit as UPDATE_BRANCH and skips the stock locks (0.5543ms)
+  ✔ records DEACTIVATE_BRANCH when a branch is switched off (1.2874ms)
+  ✔ does not revoke Employee sockets when branch deactivation rolls back (1.1574ms)
+  ✔ writes no audit record for an update when the caller omits the request context (0.4107ms)
+  ✔ does not audit an activation that fails the verified-Manager guard (0.4322ms)
+  ✔ records ARCHIVE_BRANCH inside the delete transaction before commit (0.7188ms)
+  ✔ does not audit a deletion that is blocked by remaining stock (0.4502ms)
+✔ Unit: branch audit trail (13.1879ms)
 ▶ Unit: branch stock audit trail
-  ✔ records UPDATE_BRANCH_STOCK with the previous and new branch quantity (1.0107ms)
-  ✔ records a null previous quantity when the branch had no stock row for the book (0.3293ms)
-  ✔ rejects a stock write on an inactive branch before touching stock or the audit log (0.3923ms)
-  ✔ skips the extra stock read and audit write when no request context is given (0.2606ms)
-  ✔ keeps the stock saved when the audit insert itself fails (2.3258ms)
-  ✔ rejects an invalid quantity before touching stock or the audit log (0.4803ms)
-✔ Unit: branch stock audit trail (5.1682ms)
+  ✔ records UPDATE_BRANCH_STOCK with the previous and new branch quantity (0.8662ms)
+  ✔ records a null previous quantity when the branch had no stock row for the book (0.3633ms)
+  ✔ rejects a stock write on an inactive branch before touching stock or the audit log (0.3095ms)
+  ✔ skips the extra stock read and audit write when no request context is given (0.188ms)
+  ✔ keeps the stock saved when the audit insert itself fails (1.21ms)
+  ✔ rejects an invalid quantity before touching stock or the audit log (0.2986ms)
+✔ Unit: branch stock audit trail (3.5094ms)
 ▶ Unit: branch inventory write locking
-  ✔ locks and rechecks the branch before changing stock (6.1845ms)
-  ✔ locks the book before the branch for quantity updates (1.3471ms)
-  ✔ locks distinct book rows in ascending order (0.7374ms)
-  ✔ locks branch rows in deterministic order before seeding inventory (0.8322ms)
-  ✔ does not write inventory after the branch was soft-deleted (1.2388ms)
-  ✔ conditionally deducts branch stock and synchronizes the total book quantity (0.7392ms)
-  ✔ does not synchronize total quantity when branch stock deduction fails (0.6073ms)
-  ✔ restores stock to the branch and synchronizes aggregate quantity (1.0448ms)
-  ✔ inserts a branch inventory row when cancellation restores missing stock (0.6187ms)
-✔ Unit: branch inventory write locking (15.8995ms)
+  ✔ locks and rechecks the branch before changing stock (5.1548ms)
+  ✔ locks the book before the branch for quantity updates (2.4989ms)
+  ✔ locks distinct book rows in ascending order (0.6002ms)
+  ✔ locks branch rows in deterministic order before seeding inventory (1.1049ms)
+  ✔ does not write inventory after the branch was soft-deleted (1.6719ms)
+  ✔ conditionally deducts branch stock and synchronizes the total book quantity (1.0203ms)
+  ✔ does not synchronize total quantity when branch stock deduction fails (2.73ms)
+  ✔ restores stock to the branch and synchronizes aggregate quantity (1.0108ms)
+  ✔ inserts a branch inventory row when cancellation restores missing stock (7.3388ms)
+✔ Unit: branch inventory write locking (26.022ms)
+◇ injected env (33) from .env
 ▶ Unit: transactional branch deletion guards
-  ✔ locks the branch first, checks dependencies and stock, then soft-deletes atomically (6.4407ms)
-  ✔ rolls back before checking dependencies when the branch is default or missing (2.012ms)
-  ✔ blocks even pending or soft-deleted internal staff references (0.5941ms)
-  ✔ blocks branches with pending orders even when no Shipper assignment exists (0.6553ms)
-  ✔ blocks nonterminal Shipper assignments and positive stock (1.3452ms)
-✔ Unit: transactional branch deletion guards (20.388ms)
+  ✔ locks the branch first, checks dependencies and stock, then soft-deletes atomically (3.4784ms)
+  ✔ rolls back before checking dependencies when the branch is default or missing (1.5763ms)
+  ✔ blocks even pending or soft-deleted internal staff references (0.5594ms)
+  ✔ blocks branches with pending orders even when no Shipper assignment exists (0.4903ms)
+  ✔ blocks nonterminal Shipper assignments and positive stock (0.6718ms)
+✔ Unit: transactional branch deletion guards (8.6165ms)
+◇ injected env (33) from .env
 ▶ Unit: branch staff roster
-  ✔ counts only active staff and separates verified from pending Managers (4.0937ms)
-  ✔ attaches staff counts to each branch and defaults a missing roster row to zeros (1.9203ms)
-  ✔ returns zeroed staff when a branch has no roster row at all (0.5111ms)
-✔ Unit: branch staff roster (8.3857ms)
+  ✔ counts only active staff and separates verified from pending Managers (2.225ms)
+  ✔ attaches staff counts to each branch and defaults a missing roster row to zeros (1.6565ms)
+  ✔ returns zeroed staff when a branch has no roster row at all (0.3868ms)
+✔ Unit: branch staff roster (5.9686ms)
 ▶ Unit: cartService
-  ✔ TC-UNIT-CART-01: addItem chan bookId va quantity khong hop le (ca am va ca bien) (5.6604ms)
-  ✔ TC-UNIT-CART-02: addItem chan sach khong ton tai, het hang, vuot ton kho va them thanh cong (4.311ms)
-  ✔ TC-UNIT-CART-03: updateItemQuantity chan sach khong co trong gio va cap nhat thanh cong (1.0017ms)
-  ✔ TC-UNIT-CART-04: removeItem va clearCart xoa dung san pham va chan sach khong co trong gio (0.9367ms)
-  ✔ TC-UNIT-CART-05: calculateCartSummary tinh tong goc, tien giam va phi ship (1.107ms)
-  ✔ TC-UNIT-CART-06: validateCart phat hien gio trong, sach het hang, ngung kinh doanh va doi gia (1.8559ms)
-  ✔ TC-UNIT-CART-07: applyCoupon chan ma rong/gio trong va ap ma thanh cong cho item duoc chon (1.2839ms)
-✔ Unit: cartService (18.9557ms)
+  ✔ TC-UNIT-CART-01: addItem chan bookId va quantity khong hop le (ca am va ca bien) (3.1227ms)
+  ✔ TC-UNIT-CART-02: addItem chan sach khong ton tai, het hang, vuot ton kho va them thanh cong (3.5879ms)
+  ✔ TC-UNIT-CART-03: updateItemQuantity chan sach khong co trong gio va cap nhat thanh cong (5.7185ms)
+  ✔ TC-UNIT-CART-04: removeItem va clearCart xoa dung san pham va chan sach khong co trong gio (1.4365ms)
+  ✔ TC-UNIT-CART-05: calculateCartSummary tinh tong goc, tien giam va phi ship (0.9823ms)
+  ✔ TC-UNIT-CART-06: validateCart phat hien gio trong, sach het hang, ngung kinh doanh va doi gia (1.4297ms)
+  ✔ TC-UNIT-CART-07: applyCoupon chan ma rong/gio trong va ap ma thanh cong cho item duoc chon (1.4803ms)
+✔ Unit: cartService (19.9612ms)
+◇ injected env (33) from .env
+▶ Chat application service
+  ✔ publishes a newly created message and returns the service result (3.1969ms)
+  ✔ does not publish an idempotent message retry (0.4275ms)
+  ✔ publishes the committed read receipt and returns the service result (0.5873ms)
+  ✔ preserves committed results when event publication rejects (0.5933ms)
+✔ Chat application service (6.6141ms)
+◇ injected env (41) from .env
+✔ validateChatMessageContent allows empty payloads only when allowEmpty is set (3.5324ms)
+✔ validateChatMessageContent keeps rejecting non-strings and overlong text with allowEmpty (0.5006ms)
+✔ normalizeChatMessageContent forwards the allowEmpty option (0.34ms)
+✔ image-only message uploads to the chat folder and stores the image url (9.8097ms)
+✔ image plus text message stores the trimmed content together with the image url (3.2645ms)
+✔ image send to an inaccessible conversation fails before any Cloudinary upload (2.2757ms)
+✔ image send to an inactive branch is rejected before any Cloudinary upload (0.9687ms)
+✔ image retry with identical content reuses the saved message without uploading again (0.7096ms)
+✔ image retry against a text-only stored message conflicts without uploading (1.6126ms)
+✔ text retry against a stored image message conflicts before any transaction (0.9498ms)
+✔ text-only send never reaches the Cloudinary service and keeps the original flow (0.7173ms)
+✔ empty content without an image is still rejected before opening a transaction (0.655ms)
+✔ chatApplicationService publishes the stored image url for a newly created image message (1.0953ms)
+✔ chatApplicationService fans out a notification after a persisted image-only message (2.7585ms)
+✔ Customer list scope is limited to owned branch conversations (2.4542ms)
+✔ Employee list scope includes current-branch support and same-branch Employee–Manager only (0.5ms)
+✔ conversation lookup binds the authenticated Employee branch and uses branch-based support access (0.736ms)
+✔ conversation lookup keeps Manager and Admin direct-chat predicates (0.3166ms)
+✔ Manager and Admin list predicates are restricted to direct member relationships (0.5328ms)
+✔ conversation list selects one role-relevant avatar without changing joins or pagination (0.4762ms)
+✔ Shipper access predicate cannot match conversations (0.4554ms)
+✔ branch manager lookup is scoped to verified active-branch Managers (0.3231ms)
+✔ Manager direct-chat contacts are limited to active verified Admins (0.3635ms)
+✔ message history query includes sender identity and role (0.4028ms)
+◇ injected env (33) from .env
+▶ Unit: chat notification recipients
+  ✔ sends customer branch messages to the branch employees only (3.1387ms)
+  ✔ does not query the branch when the conversation has no branch snapshot (0.518ms)
+  ✔ sends staff replies in a branch conversation back to the customer (0.3511ms)
+  ✔ never notifies the Shipper role (0.3653ms)
+  ✔ resolves the opposite participant of a direct conversation (0.4309ms)
+  ✔ returns nobody for unknown conversation types and missing actors (0.3942ms)
+✔ Unit: chat notification recipients (7.5919ms)
+▶ Unit: chat notification sender name privacy
+  ✔ hides the staff name when the message goes to a Customer (6.4946ms)
+  ✔ keeps the customer name for staff recipients (0.8265ms)
+  ✔ keeps internal staff names in direct conversations (0.478ms)
+  ✔ does not leak the hidden name through the notification title (15.8375ms)
+✔ Unit: chat notification sender name privacy (24.0462ms)
+▶ Unit: chat message notification fan-out
+  ✔ notifies resolved recipients without changing the service result (1.2353ms)
+  ✔ skips the fan-out when there is no valid recipient (0.7013ms)
+  ✔ keeps the committed message result when the fan-out rejects (0.9705ms)
+✔ Unit: chat message notification fan-out (4.5622ms)
+◇ injected env (41) from .env
+✔ conversation authorization uses the current DB user and shared conversation predicate (6.2672ms)
+✔ conversation authorization rejects inaccessible conversations and unsupported users (1.6242ms)
+✔ conversation authorization rejects an Employee at an inactive branch (0.905ms)
+✔ direct conversation is reused for the same pair and relationship type (15.7636ms)
+✔ Customer can reopen an existing conversation for a branch that is no longer active (0.8997ms)
+✔ Customer cannot create a new conversation for an inactive branch (0.7986ms)
+✔ direct Employee–Manager creation rejects different current branches (0.5883ms)
+✔ Employee can look up Managers only from their current active branch (0.5115ms)
+✔ non-Employees cannot look up branch Managers (0.7353ms)
+✔ Manager can look up active Admin contacts (0.5703ms)
+✔ non-Managers cannot look up Admin contacts (0.3239ms)
+✔ a concurrent direct-conversation unique conflict returns the existing pair thread (0.7247ms)
+✔ message retry returns the saved message and does not insert a duplicate (1.3239ms)
+✔ message idempotency key reused with different content returns conflict (0.5538ms)
+✔ Customer can read an inactive branch conversation but cannot send a new message (0.5285ms)
+✔ retry of an already saved message remains idempotent after its branch becomes inactive (0.2653ms)
+✔ Customer message history hides Employee identity while preserving sender role (0.4664ms)
+✔ Employee outside the current branch scope cannot load the old branch history (0.3525ms)
+✔ Employee at an inactive branch cannot access or send chat messages (0.5172ms)
+✔ message limit is enforced after trimming before opening a database transaction (0.4159ms)
+✔ message content must be nonempty after trimming before opening a transaction (0.4091ms)
+◇ injected env (32) from .env
+✔ uploads an image buffer into the validated managed folder (16.3287ms)
+✔ deletes an uploaded managed image after a database write failure (7.9578ms)
+✔ does not delete an asset without verified managed ownership (0.7028ms)
+✔ cleans up an upload when its URL cannot fit the existing database column (3.6456ms)
+✔ keeps the existing persistence path when no file is supplied (1.307ms)
+✔ accepts a numbered chat conversation folder (4.0126ms)
+✔ rejects malformed chat folders before contacting Cloudinary (1.5892ms)
+✔ accepts the shared community folder and its uuid subfolder (2.4475ms)
+✔ rejects malformed community folders before contacting Cloudinary (2.8277ms)
+◇ injected env (33) from .env
+✔ listPosts rejects scope=mine without a viewer (3.5005ms)
+✔ listPosts rejects invalid sort, topic and pagination bounds (1.4224ms)
+✔ listPosts maps ALL topic to null and scope=mine to authorId (0.8868ms)
+✔ listPosts validates and forwards authorId while scope=mine keeps the viewer (0.9841ms)
+✔ getMemberProfile validates the uuid, forwards to the model and 404s on unknown members (2.0237ms)
+✔ getHighlights returns all six topics with counts even when empty (0.8799ms)
+✔ createPost rejects bad topic, empty or oversized content before touching Cloudinary (0.9983ms)
+✔ createPost rejects a missing book with 404 before touching Cloudinary (0.9087ms)
+✔ createPost uploads the image then persists trimmed content with book and folder (3.1089ms)
+✔ updatePost returns 404 for a missing post and 403 for a non-owner without uploading (1.4916ms)
+✔ updatePost uploads a new image for the owner and passes viewerUserId to the model (3.3593ms)
+✔ updatePost keeps the image without removeImage, clears it with removeImage (0.8804ms)
+✔ deletePost allows the owner and Admin, forbids others, and 404s on missing posts (2.5154ms)
+✔ toggleLike maps missing posts to 404 and forwards the like state (0.9544ms)
+✔ listComments 404s on a missing post and paginates otherwise (1.3875ms)
+✔ createComment validates content and post existence before inserting (1.342ms)
+✔ deleteComment allows the owner and Admin, forbids others, and 404s on missing comments (1.0727ms)
 ▶ Unit: discountService
-  ✔ TC-UNIT-DISC-01: createDiscount chan du lieu am, % > 100, ngay ket thuc < ngay bat dau (2.948ms)
-  ✔ TC-UNIT-DISC-02: calculateDiscountValue tinh giam gia PERCENT co tran maxDiscountValue va FIXED (0.8388ms)
-  ✔ TC-UNIT-DISC-03: getDiscountByCode chan ma het han, chua den ngay ap dung, het luot (1.7912ms)
-  ✔ TC-UNIT-DISC-04: validateAndCalculatePromotion tinh giam gia don hang va FREESHIP (29.7755ms)
-  ✔ TC-UNIT-DISC-05: voucher ship tinh theo phi quote, tran o phi thuc te va can dia chi (134.8475ms)
-  ✔ TC-UNIT-DISC-06: voucher ship chi nhan fixed discount (0.729ms)
-✔ Unit: discountService (173.4399ms)
-◇ injected env (28) from .env
+  ✔ TC-UNIT-DISC-01: createDiscount chan du lieu am, % > 100, ngay ket thuc < ngay bat dau (3.2844ms)
+  ✔ TC-UNIT-DISC-02: calculateDiscountValue tinh giam gia PERCENT co tran maxDiscountValue va FIXED (0.5351ms)
+  ✔ TC-UNIT-DISC-03: getDiscountByCode chan ma het han, chua den ngay ap dung, het luot (1.7133ms)
+  ✔ TC-UNIT-DISC-04: validateAndCalculatePromotion tinh giam gia don hang va FREESHIP (25.0706ms)
+  ✔ TC-UNIT-DISC-05: voucher ship tinh theo phi quote, tran o phi thuc te va can dia chi (110.1911ms)
+  ✔ TC-UNIT-DISC-06: voucher ship chi nhan fixed discount (0.5871ms)
+✔ Unit: discountService (143.6027ms)
+◇ injected env (33) from .env
 ▶ Unit: Employee branch-scoped orders
-  ✔ derives the branch from the authenticated Employee and ignores a supplied branchId (3.9987ms)
-  ✔ fails closed when the Employee has no verified active branch scope (1.1617ms)
-  ✔ rejects Employee cancellation of paid VNPAY orders before any mutation (1.5903ms)
-✔ Unit: Employee branch-scoped orders (9.4379ms)
+  ✔ derives the branch from the authenticated Employee and ignores a supplied branchId (4.7394ms)
+  ✔ fails closed when the Employee has no verified active branch scope (1.0695ms)
+  ✔ rejects Employee cancellation of paid VNPAY orders before any mutation (1.7144ms)
+✔ Unit: Employee branch-scoped orders (11.9308ms)
 ▶ Flash Sale overlap protection
-  ✔ does not restore a hidden campaign if its book now overlaps an active campaign (3.3708ms)
-  ✔ restores a hidden campaign when no active campaign overlaps (0.6296ms)
-✔ Flash Sale overlap protection (5.5851ms)
+  ✔ does not restore a hidden campaign if its book now overlaps an active campaign (3.1886ms)
+  ✔ restores a hidden campaign when no active campaign overlaps (0.6777ms)
+✔ Flash Sale overlap protection (5.6417ms)
 ▶ Unit: flashSaleService
-  ✔ TC-UNIT-FS-01: chặn tên không hợp lệ, mức giảm ngoài 1..100 và danh sách sách rỗng/trùng (3.3034ms)
-  ✔ TC-UNIT-FS-02: chặn khung thời gian không hợp lệ (endsAt <= startsAt hoặc ngày sai) (0.7689ms)
-  ✔ TC-UNIT-FS-03: chặn sách không tồn tại/đã xóa mềm và tạo thành công khi hợp lệ (2.1093ms)
-  ✔ TC-UNIT-FS-04: list và changeStatus kiểm tra ID (400), không tìm thấy (404) và cập nhật thành công (0.9144ms)
-✔ Unit: flashSaleService (8.962ms)
+  ✔ TC-UNIT-FS-01: chặn tên không hợp lệ, mức giảm ngoài 1..100 và danh sách sách rỗng/trùng (8.6942ms)
+  ✔ TC-UNIT-FS-02: chặn khung thời gian không hợp lệ (endsAt <= startsAt hoặc ngày sai) (0.9362ms)
+  ✔ TC-UNIT-FS-03: chặn sách không tồn tại/đã xóa mềm và tạo thành công khi hợp lệ (2.1315ms)
+  ✔ TC-UNIT-FS-04: list và changeStatus kiểm tra ID (400), không tìm thấy (404) và cập nhật thành công (0.9692ms)
+✔ Unit: flashSaleService (14.732ms)
+✔ keeps legacy JSON requests unchanged (100.8256ms)
+✔ parses multipart payload and accepts a valid image signature (148.2529ms)
+✔ rejects a file whose declared MIME type does not match its signature (13.8261ms)
+✔ rejects an image exceeding the configured size limit (42.4392ms)
+▶ KAN-204: shipper assignments tra ve chi nh truc thuoc
+  ✔ TC-KAN204-01: du branch {id, code, name, address, phone} ca khi assignments rong (5.4256ms)
+  ✔ TC-KAN204-02: branch payload day du khi co don va giu nguyen cac truong cu (1.1007ms)
+✔ KAN-204: shipper assignments tra ve chi nh truc thuoc (12.1041ms)
+▶ KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh
+  ✔ TC-KAN204-03: origin mac dinh hoac khong origin dung dung addressKey cu va km tu SHOP_ORIGIN (1129.0331ms)
+  ✔ TC-KAN204-04: origin chi nhánh khac (Củ Chi) tinh km tu chi nhánh va cache key tach rieng (3321.033ms)
+  ✔ TC-KAN204-05: fallback findAreaPoint khi geocode origin khong ra ket qua (2206.4454ms)
+✔ KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh (6656.9717ms)
+▶ KAN-204: calculateShippingFee nhan branchId noi thanh
+  ✔ TC-KAN204-06: branchId hop le -> origin duoc truyen xuong bo tinh khoang cach (1.5534ms)
+  ✔ TC-KAN204-07: khong branchId hoac chi nhánh khong ton tai -> giu hanh vi cu (khong origin) (0.3381ms)
+✔ KAN-204: calculateShippingFee nhan branchId noi thanh (2.0149ms)
+▶ Unit: newest-first listing order
+  ✔ orders active and deleted categories by creation time then id (6.4218ms)
+  ✔ orders active and admin branches by creation time then id (3.9589ms)
+✔ Unit: newest-first listing order (12.8812ms)
+▶ Unit: notifySafe
+  ✔ persists a valid notification and publishes the realtime event (1.9906ms)
+  ✔ skips invalid type, category and empty payloads without touching the model (0.4544ms)
+  ✔ does not publish when the dedupe key already exists (1.3794ms)
+  ✔ fails safe when the model rejects (0.442ms)
+  ✔ fails safe when realtime publication rejects (0.3657ms)
+  ✔ truncates the title and body to the storage limits (0.3021ms)
+  ✔ keeps the created notification when the unread count query fails (0.4486ms)
+✔ Unit: notifySafe (7.0402ms)
+▶ Unit: notifyOrderStatusChangeSafe
+  ✔ builds the Vietnamese order status notification from a numeric status (0.7083ms)
+  ✔ maps every supported status label and keeps unknown values (0.5967ms)
+  ✔ skips the database when the recipient or payload is unusable (0.378ms)
+✔ Unit: notifyOrderStatusChangeSafe (1.8784ms)
+▶ Unit: notifyChatMessageSafe
+  ✔ notifies unique recipients, excludes the sender and previews long messages (0.9125ms)
+  ✔ falls back to the generic title when the sender name is missing (0.2365ms)
+  ✔ creates and publishes an image-only chat notification (0.2718ms)
+  ✔ does nothing without recipients, message or preview (0.2995ms)
+  ✔ fails safe when the model rejects (0.4586ms)
+✔ Unit: notifyChatMessageSafe (2.4579ms)
+▶ Unit: notification query and read commands
+  ✔ lists notifications with pagination metadata (0.6516ms)
+  ✔ rejects an invalid page or limit (0.98ms)
+  ✔ counts unread notifications for the authenticated user (0.2365ms)
+  ✔ validates the notification id and reports a missing notification as 404 (0.8679ms)
+  ✔ publishes notification:read after a successful mark (0.4316ms)
+  ✔ skips the realtime event when no notification was unread (0.3747ms)
+  ✔ publishes notification:read-all when notifications were marked read (1.0758ms)
+✔ Unit: notification query and read commands (5.0268ms)
 ▶ Unit: SQL Server BIT flags in order assignment guards
-  ✔ rejects a blocked Shipper represented by a boolean BIT before assignment (4.1772ms)
-  ✔ rejects a deleted branch represented by a boolean BIT (0.9861ms)
-  ✔ rejects a blocked Admin assigner represented by a boolean BIT (0.7715ms)
-  ✔ rejects listing assignments for a blocked Shipper represented by a boolean BIT (0.6295ms)
-  ✔ returns branch identity and pickup address on shipper assignments (0.7975ms)
-✔ Unit: SQL Server BIT flags in order assignment guards (10.7494ms)
+  ✔ rejects a blocked Shipper represented by a boolean BIT before assignment (10.0069ms)
+  ✔ rejects a deleted branch represented by a boolean BIT (1.1033ms)
+  ✔ rejects a blocked Admin assigner represented by a boolean BIT (1.1683ms)
+  ✔ rejects listing assignments for a blocked Shipper represented by a boolean BIT (2.4349ms)
+  ✔ returns branch identity and pickup address on shipper assignments (2.95ms)
+✔ Unit: SQL Server BIT flags in order assignment guards (20.174ms)
+▶ Unit: assignInternalOrderToShipper transaction lookups
+  ✔ reads shipper and order snapshots sequentially on the same transaction (38.5308ms)
+  ✔ rejects with 409 when shipper and order belong to different branches and rolls back (41.5003ms)
+✔ Unit: assignInternalOrderToShipper transaction lookups (82.1321ms)
 ▶ Unit: shared terminal assignment statuses
-  ✔ uses the same terminal status parameters for shipper transfer and branch deletion checks (8.8357ms)
-✔ Unit: shared terminal assignment statuses (11.2212ms)
-◇ injected env (28) from .env
+  ✔ uses the same terminal status parameters for shipper transfer and branch deletion checks (4.4813ms)
+✔ Unit: shared terminal assignment statuses (6.2066ms)
+◇ injected env (33) from .env
 ▶ Unit: checkout branch validation
-  ✔ requires a positive integer branchId before loading the cart (4.1195ms)
-  ✔ rejects missing, deleted, or inactive branches before any order work (0.803ms)
-✔ Unit: checkout branch validation (6.8916ms)
+  ✔ requires a positive integer branchId before loading the cart (4.4085ms)
+  ✔ rejects missing, deleted, or inactive branches before any order work (0.7387ms)
+✔ Unit: checkout branch validation (6.8207ms)
 ▶ Unit: order branch persistence
-  ✔ binds branchId and inserts it into dbo.orders (3.3228ms)
-  ✔ locks and finds nonterminal orders for a branch (1.126ms)
-✔ Unit: order branch persistence (7.3538ms)
-◇ injected env (28) from .env
+  ✔ binds branchId and inserts it into dbo.orders (3.3009ms)
+  ✔ locks and finds nonterminal orders for a branch (0.6404ms)
+✔ Unit: order branch persistence (6.0851ms)
+◇ injected env (33) from .env
 ▶ Unit: paymentService (VNPAY)
-  ✔ TC-UNIT-PAY-01: sortObject & buildSignData sap xep key va encode dung chuan (6.8561ms)
-  ✔ TC-UNIT-PAY-02: getVnpayResponseText tra ve thong diep dung va fallback (0.5253ms)
-  ✔ TC-UNIT-PAY-03: generatePaymentUrl tao URL hop le va verifyPaymentSignature xac thuc dung (2.6349ms)
-  ✔ TC-UNIT-PAY-03A: chi cho phep URL callback VNPAY da cau hinh (2.8792ms)
-  ✔ TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen (2.245ms)
-  ✔ TC-UNIT-PAY-05: processPaymentReturn xu ly thanh cong va that bai dung chuan (2.921ms)
-  ✔ TC-UNIT-PAY-06: processPaymentIPN tra ve ma RspCode dung cho checksum sai, don da xac nhan va thanh cong (1.7291ms)
-✔ Unit: paymentService (VNPAY) (22.3872ms)
+  ✔ TC-UNIT-PAY-01: sortObject & buildSignData sap xep key va encode dung chuan (7.2084ms)
+  ✔ TC-UNIT-PAY-02: getVnpayResponseText tra ve thong diep dung va fallback (0.4914ms)
+  ✔ TC-UNIT-PAY-03: generatePaymentUrl tao URL hop le va verifyPaymentSignature xac thuc dung (2.7703ms)
+  ✔ TC-UNIT-PAY-03A: chi cho phep URL callback VNPAY da cau hinh (7.8027ms)
+  ✔ TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen (2.4325ms)
+  ✔ TC-UNIT-PAY-05: processPaymentReturn xu ly thanh cong va that bai dung chuan (2.4756ms)
+  ✔ TC-UNIT-PAY-06: processPaymentIPN tra ve ma RspCode dung cho checksum sai, don da xac nhan va thanh cong (2.0119ms)
+✔ Unit: paymentService (VNPAY) (28.5807ms)
 ▶ Unit: pricing utils
-  ✔ TC-UNIT-PRICE-01: tinh don gia sau giam gia hop le va ca bien 0%/100% (2.615ms)
-  ✔ TC-UNIT-PRICE-FLASH-SALE: áp dụng giá Flash Sale đúng biên thời gian và trả về giảm giá thường khi hết hạn (0.4931ms)
-  ✔ TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000) (0.2231ms)
-  ✔ TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon (1.4628ms)
-  ✔ TC-UNIT-PRICE-04: nhan dien ma khuyen mai FREESHIP (0.3441ms)
-  ✔ TC-UNIT-PRICE-05: tach giam tien hang va ho tro ship, khong lam am phi ship (0.4616ms)
-  ✔ TC-UNIT-PRICE-06: phan loai vung giao hang theo ma tinh/quan (shippingZone) (0.3264ms)
-✔ Unit: pricing utils (8.0178ms)
+  ✔ TC-UNIT-PRICE-01: tinh don gia sau giam gia hop le va ca bien 0%/100% (2.8946ms)
+  ✔ TC-UNIT-PRICE-FLASH-SALE: áp dụng giá Flash Sale đúng biên thời gian và trả về giảm giá thường khi hết hạn (0.4967ms)
+  ✔ TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000) (0.2719ms)
+  ✔ TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon (1.3485ms)
+  ✔ TC-UNIT-PRICE-04: nhan dien ma khuyen mai FREESHIP (0.3036ms)
+  ✔ TC-UNIT-PRICE-05: tach giam tien hang va ho tro ship, khong lam am phi ship (0.3812ms)
+  ✔ TC-UNIT-PRICE-06: phan loai vung giao hang theo ma tinh/quan (shippingZone) (0.3144ms)
+✔ Unit: pricing utils (7.911ms)
 ▶ Unit: phi ship noi thanh theo km
-  ✔ TC-UNIT-SHIPKM-01: cong thuc 5000d/km, lam tron 1000d, san 15000d va tran 40000d (2.0392ms)
-  ✔ TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va van thu muc toi thieu, khong ra phi am (0.391ms)
-  ✔ TC-UNIT-SHIPKM-03: policy thieu truong moi thi dung mac dinh, policy custom thi theo custom (0.2766ms)
-  ✔ TC-UNIT-SHIPKM-04: phi tam tinh trong gio hang van theo nguong mien phi cu (0.2299ms)
-  ✔ TC-UNIT-SHIPKM-05: haversine + he so duong bo + lam tron km (0.6652ms)
-  ✔ TC-UNIT-SHIPKM-06: fallback khu vuc khong nham Quan 1 voi Quan 10/12, uu tien phuong (2.6241ms)
-✔ Unit: phi ship noi thanh theo km (8.9009ms)
+  ✔ TC-UNIT-SHIPKM-01: cong thuc 5000d/km, lam tron 1000d, san 15000d va tran 40000d (1.5876ms)
+  ✔ TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va van thu muc toi thieu, khong ra phi am (0.2944ms)
+  ✔ TC-UNIT-SHIPKM-03: policy thieu truong moi thi dung mac dinh, policy custom thi theo custom (0.2261ms)
+  ✔ TC-UNIT-SHIPKM-04: phi tam tinh trong gio hang van theo nguong mien phi cu (0.2167ms)
+  ✔ TC-UNIT-SHIPKM-05: haversine + he so duong bo + lam tron km (0.6088ms)
+  ✔ TC-UNIT-SHIPKM-06: fallback khu vuc khong nham Quan 1 voi Quan 10/12, uu tien phuong (1.7908ms)
+✔ Unit: phi ship noi thanh theo km (6.6339ms)
+▶ Unit: TTL cache helper
+  ✔ serves miss then hit, expires after ttl, and clears on invalidateAll (1.7486ms)
+✔ Unit: TTL cache helper (3.5285ms)
+▶ Unit: statistics service response cache
+  ✔ caches getOverview per branchId, expires on ttl, and refetches after invalidateAll (0.998ms)
+  ✔ invalidates automatically when an order is created or its status changes (3.407ms)
+✔ Unit: statistics service response cache (4.6862ms)
 ▶ Unit: storePolicyService
-  ✔ TC-UNIT-POL-01: getShippingPolicy đọc DB, dùng cache trong TTL và fallback về mặc định khi DB lỗi (2.6927ms)
-  ✔ TC-UNIT-POL-02: ràng buộc maxFee >= minFee và bỏ qua giá trị âm/không hợp lệ trong DB (0.4064ms)
-  ✔ TC-UNIT-POL-03: updateShippingPolicy validate biên và xóa cache sau khi cập nhật thành công (15.5418ms)
-✔ Unit: storePolicyService (20.5229ms)
-◇ injected env (28) from .env
+  ✔ TC-UNIT-POL-01: getShippingPolicy đọc DB, dùng cache trong TTL và fallback về mặc định khi DB lỗi (5.3097ms)
+  ✔ TC-UNIT-POL-02: ràng buộc maxFee >= minFee và bỏ qua giá trị âm/không hợp lệ trong DB (0.8309ms)
+  ✔ TC-UNIT-POL-03: updateShippingPolicy validate biên và xóa cache sau khi cập nhật thành công (27.6656ms)
+✔ Unit: storePolicyService (37.3712ms)
+◇ injected env (33) from .env
 ▶ Unit: Manager staff listing model
-  ✔ derives branch scope from Manager ID and applies safe filters and pagination in SQL (2.4769ms)
-✔ Unit: Manager staff listing model (3.6229ms)
-◇ injected env (28) from .env
+  ✔ derives branch scope from Manager ID and applies safe filters and pagination in SQL (6.1744ms)
+✔ Unit: Manager staff listing model (8.0811ms)
+◇ injected env (33) from .env
 ▶ Unit: pending user model writes
-  ✔ stores staff role, CCCD and unverified state with its OTP in one transaction (4.0831ms)
-✔ Unit: pending user model writes (5.3978ms)
-◇ injected env (28) from .env
+  ✔ stores staff role, CCCD and unverified state with its OTP in one transaction (5.3187ms)
+✔ Unit: pending user model writes (7.066ms)
+◇ injected env (33) from .env
 ▶ Unit: Employee database branch scope flags
-  ✔ accepts an active Employee row with SQL Server boolean BIT values and rejects a blocked one (1.6945ms)
-✔ Unit: Employee database branch scope flags (2.9574ms)
-◇ injected env (28) from .env
+  ✔ accepts an active Employee row with SQL Server boolean BIT values and rejects a blocked one (2.141ms)
+✔ Unit: Employee database branch scope flags (4.0752ms)
+◇ injected env (33) from .env
 ▶ Unit: Manager staff listing service
-  ✔ passes only the authenticated Manager ID and validated filters to the model (1.6814ms)
-  ✔ moves the destination and source Manager records in unique-index-safe order (9.2503ms)
-  ✔ accepts boolean BIT values when changing an Employee role (0.7305ms)
-  ✔ accepts boolean BIT values when blocking an active Employee (0.6998ms)
-  ✔ accepts boolean BIT values when restoring a blocked Employee (0.8579ms)
-  ✔ rejects a Manager without a valid database branch scope (0.8699ms)
-✔ Unit: Manager staff listing service (15.3695ms)
-ℹ tests 182
-ℹ suites 39
-ℹ pass 182
+  ✔ passes only the authenticated Manager ID and validated filters to the model (2.5522ms)
+  ✔ moves the destination and source Manager records in unique-index-safe order (9.6645ms)
+  ✔ accepts boolean BIT values when changing an Employee role (0.9294ms)
+  ✔ accepts boolean BIT values when blocking an active Employee (0.6433ms)
+  ✔ does not revoke Socket.IO connections when a role update rolls back (0.9126ms)
+  ✔ surfaces Socket.IO revocation failures after still revoking refresh tokens (0.4048ms)
+  ✔ accepts boolean BIT values when restoring a blocked Employee (0.5937ms)
+  ✔ does not revoke Socket.IO connections when restoring an account rolls back (0.325ms)
+  ✔ rejects a Manager without a valid database branch scope (0.2534ms)
+✔ Unit: Manager staff listing service (18.0547ms)
+ℹ tests 444
+ℹ suites 64
+ℹ pass 444
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 34594.5938
--------------------------|---------|----------|---------|---------|---------------------------------
-File                     | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s               
--------------------------|---------|----------|---------|---------|---------------------------------
-All files                |    75.1 |    77.88 |   84.21 |    75.1 |                                 
- middleware              |   74.61 |    78.33 |   88.88 |   74.61 |                                 
-  authMiddleware.js      |   85.13 |    77.77 |     100 |   85.13 | 27-28,30-31,55-61               
-  errorMiddleware.js     |   83.87 |    76.92 |     100 |   83.87 | 16-20                           
-  rateLimitMiddleware.js |   58.02 |    73.33 |      75 |   58.02 | 21-27,30-31,55-79               
-  validateMiddleware.js  |     100 |      100 |     100 |     100 |                                 
- services                |   71.51 |    74.23 |   78.66 |   71.51 |                                 
-  auditLogService.js     |     100 |      100 |     100 |     100 |                                 
-  authService.js         |   46.82 |    80.28 |   54.54 |   46.82 | ...-456,458-485,487-492,494-502 
-  cartService.js         |   81.74 |    56.43 |   83.33 |   81.74 | ...-443,447-448,450-451,453-454 
-  discountService.js     |   61.93 |    62.62 |   66.66 |   61.93 | ...-364,376-377,387-388,390-391 
-  flashSaleService.js    |     100 |    96.55 |     100 |     100 | 19                              
-  paymentService.js      |   80.31 |    72.15 |     100 |   80.31 | ...-268,273-274,279-280,284-307 
-  storePolicyService.js  |     100 |      100 |     100 |     100 |                                 
- utils                   |   97.85 |    93.39 |   96.66 |   97.85 |                                 
-  AppError.js            |     100 |    83.33 |     100 |     100 | 8                               
-  emailOtp.js            |   69.56 |      100 |   66.66 |   69.56 | 15-21                           
-  geoDistance.js         |     100 |      100 |     100 |     100 |                                 
-  jwt.js                 |     100 |      100 |     100 |     100 |                                 
-  pricing.js             |     100 |    90.76 |     100 |     100 | 14,63,98-105,139-140            
-  shippingZone.js        |     100 |      100 |     100 |     100 |                                 
--------------------------|---------|----------|---------|---------|---------------------------------
+ℹ duration_ms 34651.5004
+---------------------------|---------|----------|---------|---------|-------------------------------
+File                       | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s             
+---------------------------|---------|----------|---------|---------|-------------------------------
+All files                  |   76.51 |    79.65 |   85.93 |   76.51 |                               
+ middleware                |   80.69 |     83.8 |   93.33 |   80.69 |                               
+  authMiddleware.js        |   91.13 |    91.66 |     100 |   91.13 | 60-66                         
+  branchScopeMiddleware.js |   91.66 |    83.33 |     100 |   91.66 | 21,29-30                      
+  errorMiddleware.js       |   83.87 |    76.92 |     100 |   83.87 | 16-20                         
+  imageUploadMiddleware.js |   84.61 |    79.16 |     100 |   84.61 | 22-27,32-33,54-55,59-60       
+  rateLimitMiddleware.js   |   58.02 |    73.33 |      75 |   58.02 | 21-27,30-31,55-79             
+  validateMiddleware.js    |     100 |      100 |     100 |     100 |                               
+ services                  |   71.51 |    74.23 |   78.66 |   71.51 |                               
+  auditLogService.js       |     100 |      100 |     100 |     100 |                               
+  authService.js           |   46.82 |    80.28 |   54.54 |   46.82 | ...56,458-485,487-492,494-502 
+  cartService.js           |   81.74 |    56.43 |   83.33 |   81.74 | ...43,447-448,450-451,453-454 
+  discountService.js       |   61.93 |    62.62 |   66.66 |   61.93 | ...64,376-377,387-388,390-391 
+  flashSaleService.js      |     100 |    96.55 |     100 |     100 | 19                            
+  paymentService.js        |   80.31 |    72.15 |     100 |   80.31 | ...68,273-274,279-280,284-307 
+  storePolicyService.js    |     100 |      100 |     100 |     100 |                               
+ utils                     |   99.48 |    94.81 |   97.36 |   99.48 |                               
+  AppError.js              |     100 |    83.33 |     100 |     100 | 8                             
+  chatMessageContent.js    |     100 |      100 |     100 |     100 |                               
+  emailOtp.js              |     100 |      100 |     100 |     100 |                               
+  geoDistance.js           |     100 |      100 |     100 |     100 |                               
+  jwt.js                   |     100 |      100 |     100 |     100 |                               
+  pricing.js               |     100 |    90.76 |     100 |     100 | 14,63,98-105,139-140          
+  shippingZone.js          |     100 |      100 |     100 |     100 |                               
+  statsCache.js            |     100 |      100 |     100 |     100 |                               
+  ttlCache.js              |    92.3 |      100 |   83.33 |    92.3 | 21-22                         
+---------------------------|---------|----------|---------|---------|-------------------------------
