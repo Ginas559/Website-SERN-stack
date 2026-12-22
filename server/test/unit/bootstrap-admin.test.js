@@ -6,14 +6,12 @@ setupTestEnv();
 
 const { sql } = require("../../src/config/connectDB");
 const {
-    BootstrapError,
     getAdminConfiguration,
     assertDatabaseConfiguration,
     bootstrapAdmin,
 } = require("../../src/scripts/bootstrapAdmin");
 
 const MANAGED_ENV_KEYS = [
-    "BOOTSTRAP_ADMIN_USERNAME",
     "BOOTSTRAP_ADMIN_FULL_NAME",
     "BOOTSTRAP_ADMIN_EMAIL",
     "BOOTSTRAP_ADMIN_PASSWORD",
@@ -51,7 +49,6 @@ afterEach(() => {
 });
 
 function setValidAdminEnv() {
-    process.env.BOOTSTRAP_ADMIN_USERNAME = "  rootadmin  ";
     process.env.BOOTSTRAP_ADMIN_FULL_NAME = "  Quản Trị Viên  ";
     process.env.BOOTSTRAP_ADMIN_EMAIL = "  Admin@Bookstore.VN  ";
     process.env.BOOTSTRAP_ADMIN_PASSWORD = "StrongPassword1";
@@ -110,14 +107,11 @@ describe("Unit: bootstrapAdmin script (KAN-170)", () => {
     it("TC-UNIT-BOOT-01: chuẩn hóa cấu hình admin hợp lệ và chặn biến môi trường sai/thiếu", () => {
         setValidAdminEnv();
         const cfg = getAdminConfiguration();
-        assert.equal(cfg.username, "rootadmin");
         assert.equal(cfg.fullName, "Quản Trị Viên");
         assert.equal(cfg.email, "admin@bookstore.vn");
         assert.equal(cfg.phoneNumber, "0901234567");
 
-        // Thiếu username
-        delete process.env.BOOTSTRAP_ADMIN_USERNAME;
-        assert.throws(() => getAdminConfiguration(), BootstrapError);
+        assert.equal(Object.prototype.hasOwnProperty.call(cfg, "username"), false);
 
         // Email không hợp lệ
         setValidAdminEnv();

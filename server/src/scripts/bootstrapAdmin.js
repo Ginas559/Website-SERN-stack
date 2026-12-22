@@ -39,7 +39,6 @@ function requiredEnvironmentValue(name) {
 }
 
 function getAdminConfiguration() {
-    const username = requiredEnvironmentValue("BOOTSTRAP_ADMIN_USERNAME").trim();
     const fullName = requiredEnvironmentValue("BOOTSTRAP_ADMIN_FULL_NAME").trim();
     const email = requiredEnvironmentValue("BOOTSTRAP_ADMIN_EMAIL").trim().toLowerCase();
     const password = requiredEnvironmentValue("BOOTSTRAP_ADMIN_PASSWORD");
@@ -52,9 +51,6 @@ function getAdminConfiguration() {
         ? addressValue.trim()
         : null;
 
-    if (username.length < 3 || username.length > 255) {
-        throw new BootstrapError("BOOTSTRAP_ADMIN_USERNAME must be between 3 and 255 characters.");
-    }
     if (fullName.length < 2 || fullName.length > 255) {
         throw new BootstrapError("BOOTSTRAP_ADMIN_FULL_NAME must be between 2 and 255 characters.");
     }
@@ -71,7 +67,7 @@ function getAdminConfiguration() {
         throw new BootstrapError("BOOTSTRAP_ADMIN_ADDRESS must be between 2 and 255 characters.");
     }
 
-    return { username, fullName, email, password, phoneNumber, address };
+    return { fullName, email, password, phoneNumber, address };
 }
 
 function assertDatabaseConfiguration() {
@@ -144,7 +140,6 @@ async function assertInsertSchema(transaction) {
         SELECT requiredColumn.name
         FROM (VALUES
             (N'id', N'char', 36, 0),
-            (N'username', N'nvarchar', 510, 0),
             (N'full_name', N'nvarchar', 510, 1),
             (N'email', N'nvarchar', 510, 0),
             (N'phone_number', N'nvarchar', 510, 1),
@@ -175,7 +170,6 @@ async function assertInsertSchema(transaction) {
         SELECT requiredKey.constraintName
         FROM (VALUES
             (N'PK_users', N'PK', N'id'),
-            (N'UQ_users_username', N'UQ', N'username'),
             (N'UQ_users_email', N'UQ', N'email')
         ) AS requiredKey(constraintName, constraintType, columnName)
         LEFT JOIN sys.key_constraints AS keyConstraint
@@ -283,7 +277,7 @@ async function assertInsertSchema(transaction) {
           AND columnInfo.is_computed = 0
           AND columnInfo.default_object_id = 0
           AND columnInfo.name NOT IN (
-              N'id', N'username', N'full_name', N'email', N'phone_number',
+              N'id', N'full_name', N'email', N'phone_number',
               N'address', N'password', N'role', N'isVerified', N'isDelete',
               N'branch_id', N'cccd'
           );
@@ -345,19 +339,17 @@ async function getActiveAdmins(transaction) {
     return result.recordset;
 }
 
-async function assertNoAccountConflict(transaction, { username, email }) {
+async function assertNoAccountConflict(transaction, { email }) {
     const result = await new sql.Request(transaction)
-        .input("username", sql.NVarChar(255), username)
         .input("email", sql.NVarChar(255), email)
         .query(`
             SELECT TOP (1) id
             FROM dbo.Users
-            WHERE username = @username
-               OR email = @email;
+            WHERE email = @email;
         `);
 
     if (result.recordset.length > 0) {
-        throw new BootstrapError("The configured Admin username or email is already in use.");
+        throw new BootstrapError("The configured Admin email is already in use.");
     }
 }
 
@@ -365,7 +357,6 @@ async function createAdmin(transaction, admin) {
     const passwordHash = await bcrypt.hash(admin.password, 12);
     await new sql.Request(transaction)
         .input("id", sql.Char(36), uuidv4())
-        .input("username", sql.NVarChar(255), admin.username)
         .input("fullName", sql.NVarChar(255), admin.fullName)
         .input("email", sql.NVarChar(255), admin.email)
         .input("phoneNumber", sql.NVarChar(255), admin.phoneNumber)
@@ -378,11 +369,11 @@ async function createAdmin(transaction, admin) {
         .input("cccd", sql.NVarChar(12), null)
         .query(`
             INSERT INTO dbo.Users (
-                id, username, full_name, email, phone_number, [address], [password],
+                id, full_name, email, phone_number, [address], [password],
                 role, isVerified, isDelete, branch_id, cccd
             )
             VALUES (
-                @id, @username, @fullName, @email, @phoneNumber, @address, @passwordHash,
+                @id, @fullName, @email, @phoneNumber, @address, @passwordHash,
                 @role, @isVerified, @isDelete, @branchId, @cccd
             );
         `);

@@ -19,13 +19,12 @@ describe('Admin user avatars', () => {
   it('renders the user image and preserves its alt text and size', () => {
     renderDetailModal({
       id: 'user-1',
-      username: 'alice',
       full_name: 'Alice Author',
       role: 'Customer',
       avatar: '/alice.png',
     })
 
-    const avatar = screen.getByRole('img', { name: 'alice' })
+    const avatar = screen.getByRole('img', { name: 'Alice Author' })
     expect(avatar).toHaveAttribute('src', '/alice.png')
     expect(avatar).toHaveClass('admin-user-avatar-large')
     expect(avatar.style.getPropertyValue('--shared-avatar-size')).toBe('60px')
@@ -34,13 +33,12 @@ describe('Admin user avatars', () => {
   it('shows initials when the user has no avatar URL', () => {
     renderDetailModal({
       id: 'user-1',
-      username: 'alice',
       full_name: 'Alice Author',
       role: 'Customer',
       avatar: null,
     })
 
-    const avatar = screen.getByRole('img', { name: 'alice' })
+    const avatar = screen.getByRole('img', { name: 'Alice Author' })
     expect(avatar).toHaveTextContent('A')
     expect(avatar).toHaveClass('shared-avatar-fallback', 'admin-user-avatar-large')
   })
@@ -48,15 +46,14 @@ describe('Admin user avatars', () => {
   it('replaces a failed user image with initials', () => {
     renderDetailModal({
       id: 'user-1',
-      username: 'alice',
       full_name: 'Alice Author',
       role: 'Customer',
       avatar: '/broken.png',
     })
 
-    fireEvent.error(screen.getByRole('img', { name: 'alice' }))
+    fireEvent.error(screen.getByRole('img', { name: 'Alice Author' }))
 
-    const avatar = screen.getByRole('img', { name: 'alice' })
+    const avatar = screen.getByRole('img', { name: 'Alice Author' })
     expect(avatar).toHaveTextContent('A')
     expect(avatar).toHaveClass('shared-avatar-fallback', 'admin-user-avatar-large')
   })

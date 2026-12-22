@@ -34,7 +34,7 @@ describe("API: Express endpoints (supertest)", () => {
     });
 
     it("TC-API-03: POST auth chan payload khong hop le voi 400", async () => {
-        const regRes = await request(app).post("/api/auth/register").send({ username: "ab", email: "bad-email", password: "123", confirmPassword: "456" });
+        const regRes = await request(app).post("/api/auth/register").send({ fullName: "A", email: "bad-email", phone: "123", address: "A", password: "123", confirmPassword: "456" });
         assert.equal(regRes.status, 400);
 
         const loginRes = await request(app).post("/api/auth/login").send({ email: "not-an-email", password: "" });

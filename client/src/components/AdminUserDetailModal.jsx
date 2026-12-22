@@ -31,16 +31,15 @@ function AdminUserDetailModal({ isOpen, user = null, onClose }) {
           <div className="admin-user-detail-header-info">
             <Avatar
               src={user.avatar}
-              name={user.full_name || user.fullName || user.username || 'U'}
-              alt={user.username}
+              name={user.full_name || user.fullName || 'U'}
+              alt={user.full_name || user.fullName || 'U'}
               size={60}
               className="admin-user-avatar-large"
             />
             <div>
               <h2 className="admin-modal-title">
-                {user.full_name || user.fullName || user.username}
+                {user.full_name || user.fullName}
               </h2>
-              <div className="admin-user-username-tag">@{user.username}</div>
             </div>
           </div>
           <button type="button" className="admin-modal-close" onClick={onClose}>

@@ -51,7 +51,6 @@ describe("Unit: pending user model writes", () => {
                     return {
                         recordset: [{
                             id: this.inputs.id,
-                            username: this.inputs.username,
                             email: this.inputs.email,
                             role: this.inputs.role || "Customer",
                             isVerified: 0
@@ -75,7 +74,6 @@ describe("Unit: pending user model writes", () => {
         try {
             const result = await userModel.createPendingUserWithEmailOtp({
                 id: "staff-id",
-                username: "staff_staff-id",
                 fullName: "Staff User",
                 email: "staff@example.com",
                 phone: "0900000000",
@@ -116,7 +114,6 @@ describe("Unit: pending user model writes", () => {
             queries.length = 0;
             await userModel.createPendingUserWithEmailOtp({
                 id: "customer-id",
-                username: "customer",
                 fullName: "Customer User",
                 email: "customer@example.com",
                 phone: "0900000001",
@@ -127,7 +124,7 @@ describe("Unit: pending user model writes", () => {
             });
             const customerInsert = queries.find(({ query }) => query.includes("INSERT INTO dbo.Users"));
             const customerInsertColumns = customerInsert.query.slice(0, customerInsert.query.indexOf("OUTPUT"));
-            assert.match(customerInsertColumns, /INSERT INTO dbo\.Users \(id, username, full_name, email, phone_number, \[address\], \[password\]\)/);
+            assert.match(customerInsertColumns, /INSERT INTO dbo\.Users \(id, full_name, email, phone_number, \[address\], \[password\]\)/);
             assert.doesNotMatch(customerInsertColumns, /cccd|isVerified/i);
 
             transactionState.committed = false;
@@ -135,7 +132,6 @@ describe("Unit: pending user model writes", () => {
             failOtpInsert = true;
             await assert.rejects(() => userModel.createPendingUserWithEmailOtp({
                 id: "staff-failure",
-                username: "staff_staff-failure",
                 fullName: "Staff User",
                 email: "staff-failure@example.com",
                 phone: "0900000002",

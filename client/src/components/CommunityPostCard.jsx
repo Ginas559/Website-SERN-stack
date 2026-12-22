@@ -31,7 +31,7 @@ export default function CommunityPostCard({
   const [liking, setLiking] = useState(false)
   const [actionError, setActionError] = useState('')
 
-  const authorName = post.author?.fullName || post.author?.username || 'Thành viên'
+  const authorName = post.author?.fullName || 'Thành viên'
   const postMemberId = post.author?.id || post.userId || null
   const canSelectMember = typeof onSelectMember === 'function'
   const isOwner = Boolean(currentUser)
@@ -252,7 +252,7 @@ export default function CommunityPostCard({
             </p>
           )}
           {!commentsLoading && (comments || []).map((comment) => {
-            const commentName = comment.author?.fullName || comment.author?.username || 'Thành viên'
+            const commentName = comment.author?.fullName || 'Thành viên'
             const commentMemberId = comment.author?.id || comment.userId || null
             const canDelete = (currentUser && String(comment.userId || '').toLowerCase() === String(currentUser.id || '').toLowerCase())
               || isAdmin

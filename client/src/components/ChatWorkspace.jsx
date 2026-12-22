@@ -52,9 +52,9 @@ function formatMessageTime(value) {
 function getConversationTitle(conversation, role) {
   if (conversation.conversationType === 'CUSTOMER_BRANCH') {
     if (role === 'Customer') return conversation.branchName || `Chi nhánh #${conversation.branchId}`
-    return conversation.customerName || conversation.customerUsername || 'Khách hàng'
+    return conversation.customerName || 'Khách hàng'
   }
-  return conversation.peerName || conversation.peerUsername || `${conversation.peerRole || 'Người tham gia'}`
+  return conversation.peerName || `${conversation.peerRole || 'Người tham gia'}`
 }
 
 function getConversationSubtitle(conversation, role) {
@@ -74,16 +74,16 @@ function getConversationAvatar(conversation, role) {
   return isEmployeeCustomerBranch
     ? {
         src: conversation.customerAvatar,
-        name: conversation.customerName || conversation.customerUsername || 'Khách hàng',
+        name: conversation.customerName || 'Khách hàng',
       }
     : {
         src: conversation.peerAvatar,
-        name: conversation.peerName || conversation.peerUsername || conversation.peerRole || 'Người tham gia',
+        name: conversation.peerName || conversation.peerRole || 'Người tham gia',
       }
 }
 
 function getContactName(contact) {
-  return contact.fullName || contact.full_name || contact.username || contact.email || 'Tài khoản'
+  return contact.fullName || contact.full_name || contact.email || 'Tài khoản'
 }
 
 function getMessageAuthor(message, conversation, currentUser) {
@@ -94,10 +94,10 @@ function getMessageAuthor(message, conversation, currentUser) {
   if (conversation.conversationType === 'CUSTOMER_BRANCH') {
     if (currentUser?.role === 'Customer') return 'Nhân viên tư vấn'
     if (message.senderRole === 'Customer') return 'Khách hàng'
-    return message.senderName || message.senderUsername || 'Nhân viên tư vấn'
+    return message.senderName || 'Nhân viên tư vấn'
   }
 
-  return message.senderName || message.senderUsername || conversation.peerName
+  return message.senderName || conversation.peerName
     || message.senderRole || 'Người tham gia'
 }
 

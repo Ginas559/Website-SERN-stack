@@ -55,7 +55,6 @@ function user(id, role, branchId = null) {
     return {
         id,
         role,
-        username: `username-${role}`,
         fullName: `Full Name ${role}`,
         branchId,
         branchIsDeleted: branchId === null ? null : 0,
@@ -390,7 +389,6 @@ test("Customer message history hides Employee identity while preserving sender r
         id: 31,
         senderId: employeeId,
         senderName: "Employee A",
-        senderUsername: "employee.a",
         senderRole: "Employee",
         content: "Hello"
     }]);
@@ -399,7 +397,7 @@ test("Customer message history hides Employee identity while preserving sender r
 
     assert.equal(result.messages[0].senderRole, "Employee");
     assert.equal(result.messages[0].senderName, null);
-    assert.equal(result.messages[0].senderUsername, null);
+    assert.equal(Object.prototype.hasOwnProperty.call(result.messages[0], "senderUsername"), false);
 });
 
 test("Employee outside the current branch scope cannot load the old branch history", async () => {

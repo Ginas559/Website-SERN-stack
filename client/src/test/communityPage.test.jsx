@@ -24,7 +24,7 @@ vi.mock('../services/bookService', () => ({
   default: { getPublicBooks: vi.fn() },
 }))
 
-const me = { id: 'user-1', role: 'Customer', fullName: 'Phuc Tien', username: 'phuc' }
+const me = { id: 'user-1', role: 'Customer', fullName: 'Phuc Tien' }
 const guestUser = null
 
 const book = { id: 55, title: 'De Men Phieu Luu Ky', author: 'To Hoai', price: 100000, discount: 10, image: null }
@@ -35,7 +35,7 @@ const post = {
   content: 'Cuon sach rat hay, dang doc.',
   createdAt: '2026-06-10T09:00:00.000Z',
   imageUrl: null,
-  author: { fullName: 'Phuc Tien', username: 'phuc', role: 'Customer', avatar: null },
+  author: { fullName: 'Phuc Tien', role: 'Customer', avatar: null },
   book,
   likeCount: 3,
   commentCount: 1,
@@ -43,7 +43,7 @@ const post = {
 }
 const highlights = {
   topics: [{ code: 'QA', label: 'Hoi dap', count: 4 }],
-  topMembers: [{ id: 'm1', fullName: 'Thanh vien B', username: 'b', avatar: null, postCount: 5, totalLikes: 9 }],
+  topMembers: [{ id: 'm1', fullName: 'Thanh vien B', avatar: null, postCount: 5, totalLikes: 9 }],
   featuredPost: {
     id: 2,
     topic: 'FAVORITE_QUOTE',
@@ -63,7 +63,6 @@ function renderPage(props = {}) {
 const memberProfile = {
   id: 'm1',
   fullName: 'Thanh vien B',
-  username: 'b',
   role: 'Customer',
   avatar: null,
   postCount: 5,
@@ -89,7 +88,7 @@ describe('CommunityPage', () => {
 
     expect(await screen.findByText('Cuon sach rat hay, dang doc.')).toBeTruthy()
     expect(screen.getByText('Hoi dap')).toBeTruthy()
-    expect(screen.getByText('Thanh vien B')).toBeTruthy()
+    expect(screen.getAllByText('Thanh vien B').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/12 tim/).length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Trích dẫn yêu thích' }))
@@ -157,13 +156,13 @@ describe('CommunityPage', () => {
   it('luong 4: tha tim cap nhat so tim, mo binh gui va gui binh luan moi', async () => {
     communityService.toggleLike.mockResolvedValue({ postId: 1, liked: true, likeCount: 4 })
     communityService.getComments.mockResolvedValue({
-      comments: [{ id: 10, userId: 'other-1', content: ' Minh dong y', author: { fullName: 'Nguoi khac', username: 'other' }, createdAt: '2026-06-10T10:00:00.000Z' }],
+      comments: [{ id: 10, userId: 'other-1', content: ' Minh dong y', author: { fullName: 'Nguoi khac' }, createdAt: '2026-06-10T10:00:00.000Z' }],
     })
     communityService.createComment.mockResolvedValue({
       id: 11,
       userId: 'user-1',
       content: 'Binh luan cua toi',
-      author: { fullName: 'Phuc Tien', username: 'phuc' },
+      author: { fullName: 'Phuc Tien' },
       createdAt: '2026-06-10T11:00:00.000Z',
     })
     renderPage()
@@ -222,7 +221,7 @@ describe('CommunityPage', () => {
     await waitFor(() => {
       expect(communityService.getPosts).toHaveBeenCalledWith(expect.objectContaining({ authorId: 'm1' }))
     })
-    expect(screen.getByText('@b')).toBeTruthy()
+    expect(screen.getAllByText('Thanh vien B').length).toBeGreaterThan(0)
     expect(screen.getByText('5 bài viết')).toBeTruthy()
     expect(screen.getByText('9 tim')).toBeTruthy()
     expect(await screen.findByText('Bai cua Thanh vien B')).toBeTruthy()

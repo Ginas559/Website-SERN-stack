@@ -189,7 +189,6 @@ describe("Unit: chat notification sender name privacy", () => {
         role: "Employee",
         branchId: 7,
         fullName: "Nguyễn Nhân Viên",
-        username: "staff-a",
         isDelete: 0,
         isVerified: 1,
         branchIsActive: 1,
@@ -200,7 +199,6 @@ describe("Unit: chat notification sender name privacy", () => {
         role: "Customer",
         branchId: null,
         fullName: "Trần Khách Hàng",
-        username: "cust-a",
         isDelete: 0,
         isVerified: 1
     };

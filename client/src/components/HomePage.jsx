@@ -421,7 +421,7 @@ export default function HomePage({
                   <button type="button" className="feed-post" onClick={() => onNavigate({ tab: 'community' })}>
                     <strong>{String(post.content || '').slice(0, 120)}</strong>
                     <span>
-                      {post.author?.fullName || post.author?.username || 'Thành viên'}
+                      {post.author?.fullName || 'Thành viên'}
                       <em className="feed-topic">{topicLabel(post.topic)}</em>
                     </span>
                   </button>

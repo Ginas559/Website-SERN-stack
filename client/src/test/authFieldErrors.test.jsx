@@ -43,7 +43,6 @@ async function openRegisterForm() {
 
 async function fillRegisterForm({ phone = '0123456789' } = {}) {
   await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A')
-  await userEvent.type(screen.getByLabelText('Username'), 'nguyenvippro')
   await userEvent.type(screen.getByLabelText('Số điện thoại'), phone)
   await userEvent.type(screen.getByLabelText('Địa chỉ'), 'Thu Duc, TP.HCM')
   await userEvent.type(screen.getByLabelText('Email'), 'nguyenkodungaI@gmail.com')

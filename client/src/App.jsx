@@ -40,7 +40,6 @@ const hasInitialPaymentReturn = typeof window !== 'undefined' && isPaymentReturn
 
 function createEmptyAuthForm(token = '') {
   return {
-    username: '',
     fullName: '',
     email: '',
     phone: '',
@@ -617,7 +616,7 @@ function App() {
             : mode === 'change' ? '/auth/change-password'
               : mode === 'verify' ? '/auth/verify-email' : '/auth/login'
       const payload = mode === 'register'
-        ? { username: form.username, fullName: form.fullName, email: form.email, phone: form.phone, address: form.address, password: form.password, confirmPassword: form.confirmPassword }
+        ? { fullName: form.fullName, email: form.email, phone: form.phone, address: form.address, password: form.password, confirmPassword: form.confirmPassword }
         : mode === 'verify'
           ? { email: verificationEmail || form.email, otp: form.otp }
         : mode === 'forgot'
@@ -973,11 +972,6 @@ function App() {
                   {mode === 'register' && (
                     <AuthField label="Họ và tên" errors={fieldErrors.fullName}>
                       <input name="fullName" value={form.fullName} onChange={update} required minLength="2" />
-                    </AuthField>
-                  )}
-                  {mode === 'register' && (
-                    <AuthField label="Username" errors={fieldErrors.username}>
-                      <input name="username" value={form.username} onChange={update} required minLength="3" />
                     </AuthField>
                   )}
                   {mode === 'register' && (
