@@ -139,6 +139,11 @@ describe("API: Branches, Flash Sales, Shipping & Store Policies", () => {
             .send({ provinceId: 202, toDistrictId: 1451, toWardCode: "20901", weightInGrams: 50000 });
         assert.equal(heavyReq.status, 400);
 
+        const badBranchReq = await request(app)
+            .post("/api/shipping/calculate-fee")
+            .send({ provinceId: 202, toDistrictId: 1451, toWardCode: "20901", branchId: "abc" });
+        assert.equal(badBranchReq.status, 400);
+
         stubs.stub(ghnService, "calculateShippingFee", async () => ({
             shippingFee: 20000,
             deliveryType: "INTERNAL",
@@ -154,6 +159,7 @@ describe("API: Branches, Flash Sales, Shipping & Store Policies", () => {
                 toWardCode: "20901",
                 address: "1 Võ Văn Ngân, Thủ Đức",
                 orderTotal: 120000,
+                branchId: 17,
             });
         assert.equal(okRes.status, 200);
         assert.equal(okRes.body.data?.shippingFee ?? okRes.body.shippingFee, 20000);
@@ -170,11 +176,10 @@ describe("API: Branches, Flash Sales, Shipping & Store Policies", () => {
         const badBody = await request(app)
             .put("/api/admin/store-policies/shipping")
             .set("Authorization", `Bearer ${adminToken}`)
-            .send({ standardFee: -5000, freeThreshold: 250000 });
+            .send({ freeThreshold: -5000 });
         assert.equal(badBody.status, 400);
 
-        stubs.stub(storePolicyService, "updateShippingPolicy", async ({ standardFee, freeThreshold }) => ({
-            standardFee,
+        stubs.stub(storePolicyService, "updateShippingPolicy", async ({ freeThreshold }) => ({
             freeThreshold,
             updatedAt: "2026-12-15T14:00:00.000Z",
         }));
@@ -182,7 +187,61 @@ describe("API: Branches, Flash Sales, Shipping & Store Policies", () => {
         const okRes = await request(app)
             .put("/api/admin/store-policies/shipping")
             .set("Authorization", `Bearer ${adminToken}`)
-            .send({ standardFee: 25000, freeThreshold: 250000 });
+            .send({ freeThreshold: 250000 });
         assert.equal(okRes.status, 200);
+    });
+
+    it("TC-API-POL-02: Admin updates perKmFee, while invalid rates and non-Admin updates are rejected", async () => {
+        const managerToken = stubAuthUser("Manager");
+        const forbidden = await request(app)
+            .put("/api/admin/store-policies/shipping")
+            .set("Authorization", `Bearer ${managerToken}`)
+            .send({ perKmFee: 6000 });
+        assert.equal(forbidden.status, 403);
+
+        const adminToken = stubAuthUser("Admin");
+        for (const perKmFee of [0, -1, 6000.5, 1000001]) {
+            const invalid = await request(app)
+                .put("/api/admin/store-policies/shipping")
+                .set("Authorization", `Bearer ${adminToken}`)
+                .send({ perKmFee });
+            assert.equal(invalid.status, 400);
+        }
+
+        let updatePayload = null;
+        stubs.stub(storePolicyService, "updateShippingPolicy", async (payload, adminUserId) => {
+            updatePayload = { payload, adminUserId };
+            return {
+                freeThreshold: 250000,
+                perKmFee: payload.perKmFee,
+                updatedAt: "2026-12-15T14:00:00.000Z",
+            };
+        });
+
+        const updated = await request(app)
+            .put("/api/admin/store-policies/shipping")
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({ perKmFee: 6000, expectedUpdatedAt: "2026-12-15T13:00:00.000Z" });
+
+        assert.equal(updated.status, 200);
+        assert.equal(updated.body.data.perKmFee, 6000);
+        assert.equal(Object.hasOwn(updated.body.data, "standardFee"), false);
+        assert.equal(updatePayload.payload.perKmFee, 6000);
+        assert.equal(updatePayload.payload.freeThreshold, undefined);
+        assert.equal(updatePayload.adminUserId, "u-admin");
+
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({
+            freeThreshold: 250000,
+            perKmFee: 5000,
+            minFee: 15000,
+            updatedAt: "2026-12-15T14:00:00.000Z",
+        }));
+        const policy = await request(app)
+            .get("/api/admin/store-policies/shipping")
+            .set("Authorization", `Bearer ${adminToken}`);
+        assert.equal(policy.status, 200);
+        assert.equal(policy.body.data.perKmFee, 5000);
+        assert.equal(Object.hasOwn(policy.body.data, "standardFee"), false);
+        assert.equal(Object.hasOwn(policy.body.data, "maxFee"), false);
     });
 });

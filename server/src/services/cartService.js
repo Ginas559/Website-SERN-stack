@@ -7,7 +7,6 @@ const {
     calculateEffectiveUnitPrice,
     getEffectiveDiscount,
     isFlashSaleActive,
-    calculateShippingFee,
     calculateSelectedItemsTotals
 } = require("../utils/pricing");
 
@@ -79,14 +78,13 @@ async function getCart(userId) {
     const syncedCart = await cartModel.syncTotals(cart.id);
 
     const shippingRule = await storePolicyService.getShippingPolicy();
-    const shippingFee = calculateShippingFee(syncedCart.total, shippingRule);
 
     return {
         id: syncedCart.id,
         userId: syncedCart.user_id,
         total: syncedCart.total,
         totalQuantity: syncedCart.total_quantity,
-        shippingFee,
+        shippingFee: null,
         shippingRule,
         discountId: syncedCart.discount_id,
         createdAt: syncedCart.createdAt,
@@ -238,7 +236,6 @@ async function calculateCartSummary(userId) {
     }
 
     const shippingRule = await storePolicyService.getShippingPolicy();
-    const shippingFee = calculateShippingFee(finalTotal, shippingRule);
 
     return {
         cartId: cart.id,
@@ -246,7 +243,7 @@ async function calculateCartSummary(userId) {
         subtotal,
         discountTotal,
         finalTotal,
-        shippingFee,
+        shippingFee: null,
         shippingRule,
         totalQuantity,
         itemCount: details.length,

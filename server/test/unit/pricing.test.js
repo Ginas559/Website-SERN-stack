@@ -5,12 +5,10 @@ const { setupTestEnv } = require("../helpers/testEnv");
 setupTestEnv();
 
 const {
-    SHIPPING_RULE,
     calculateDiscountedUnitPrice,
     calculateEffectiveUnitPrice,
     getEffectiveDiscount,
     applyEffectivePricing,
-    calculateShippingFee,
     calculateSelectedItemsTotals,
     isShippingPromotion
 } = require("../../src/utils/pricing");
@@ -45,14 +43,6 @@ describe("Unit: pricing utils", () => {
         assert.equal(getEffectiveDiscount(book, new Date("2026-12-10T11:00:00.000Z")), 10);
         assert.equal(getEffectiveDiscount({ ...book, flash_sale_is_deleted: true }, new Date("2026-12-10T10:30:00.000Z")), 10);
         assert.equal(applyEffectivePricing(book, new Date("2026-12-10T10:30:00.000Z")).flashSaleActive, true);
-    });
-
-    it("TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000)", () => {
-        assert.equal(calculateShippingFee(0), 0);
-        assert.equal(calculateShippingFee(249999), SHIPPING_RULE.standardFee);
-        assert.equal(calculateShippingFee(250000), 0);
-        assert.equal(calculateShippingFee(500000), 0);
-        assert.equal(calculateShippingFee(100000, { freeThreshold: 100000, standardFee: 30000 }), 0);
     });
 
     it("TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon", () => {

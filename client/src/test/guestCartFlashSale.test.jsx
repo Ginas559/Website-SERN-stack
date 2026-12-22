@@ -8,7 +8,7 @@ import bookService from '../services/bookService'
 
 vi.mock('../services/bookService', () => ({ default: { getById: vi.fn() } }))
 vi.mock('../services/orderService', () => ({
-  default: { getShippingRule: vi.fn().mockResolvedValue({ standardFee: 25000, freeThreshold: 250000 }) },
+  default: { getShippingRule: vi.fn().mockResolvedValue({ freeThreshold: 250000 }) },
 }))
 
 const makeStore = () => configureStore({ reducer: { cart: cartReducer } })

@@ -31,6 +31,33 @@ const inFlightOrders = new Map();
 
 const CACHE_TTL_MS = 3600000;
 
+function parseShippingBranchId(branchId) {
+    const parsedBranchId = Number(branchId);
+    if (!Number.isInteger(parsedBranchId) || parsedBranchId <= 0 || parsedBranchId > 2147483647) {
+        throw new AppError("Vui lòng chọn chi nhánh đang hoạt động để tính phí vận chuyển.", 400, undefined, {
+            code: "BRANCH_NOT_AVAILABLE"
+        });
+    }
+    return parsedBranchId;
+}
+
+async function resolveActiveBranchOrigin(branchId) {
+    const parsedBranchId = parseShippingBranchId(branchId);
+    const branch = await branchModel.findById(parsedBranchId, { includeDeleted: false });
+    if (!branch || Number(branch.is_active) !== 1) {
+        throw new AppError("Chi nhánh đã ngừng hoạt động hoặc không tồn tại. Vui lòng chọn lại.", 409, undefined, {
+            code: "BRANCH_NOT_AVAILABLE"
+        });
+    }
+    return {
+        branchId: branch.id,
+        address: branch.address,
+        provinceName: branch.province_name,
+        districtName: branch.district_name,
+        wardName: branch.ward_name
+    };
+}
+
 function getGhnHeaders() {
     if (!GHN_CONFIG.token) {
         throw new AppError("Cấu hình GHN_TOKEN chưa được thiết lập trong hệ thống.", 500);
@@ -211,50 +238,34 @@ async function calculateShippingFee({
     address = "",
     branchId = null
 }) {
+    const origin = await resolveActiveBranchOrigin(branchId);
     const addressSelection = await validateAddressSelection({
         provinceId,
         districtId: toDistrictId,
         wardCode: toWardCode
     });
-    const storePolicy = await storePolicyService.getShippingPolicy();
     const shippingZone = resolveShippingZone(addressSelection);
 
     if (shippingZone === DELIVERY_ZONE.INTERNAL_CITY) {
+        const storePolicy = await storePolicyService.getShippingPolicy({ bypassCache: true });
         const isFree = orderTotal >= storePolicy.freeThreshold;
-        // KAN-204: noi thanh tinh phi theo km tu dung chi nhánh phat sinh (origin);
-        // khong co branchId hop le thi giu nguyen hanh vi cu (SHOP_ORIGIN mac dinh)
-        const parsedBranchId = Number(branchId);
-        let origin = null;
-        if (Number.isInteger(parsedBranchId) && parsedBranchId > 0) {
-            const originBranch = await branchModel.findById(parsedBranchId, { includeDeleted: false });
-            if (originBranch) {
-                origin = {
-                    branchId: originBranch.id,
-                    address: originBranch.address,
-                    provinceName: originBranch.province_name,
-                    districtName: originBranch.district_name,
-                    wardName: originBranch.ward_name
-                };
-            }
-        }
         const distance = await shippingDistanceService.resolveDeliveryDistance({
             address,
             provinceName: addressSelection.provinceName,
             districtName: addressSelection.districtName,
             wardName: addressSelection.wardName,
-            ...(origin ? { origin } : {})
+            origin
         });
         const distanceRule = resolveDistanceFeeRule(storePolicy);
         const distancePricing = distance.distanceKm === null
             ? null
             : calculateDistanceShippingFee(distance.distanceKm, distanceRule);
-        const fee = isFree ? 0 : (distancePricing ? distancePricing.fee : storePolicy.standardFee);
+        const fee = isFree ? 0 : (distancePricing ? distancePricing.fee : null);
 
         return {
             deliveryType: "INTERNAL",
             deliveryProvider: "Shop Shipper (Nội thành TP.HCM)",
             estimatedDelivery: "Giao nhanh trong 24 giờ",
-            standardFee: storePolicy.standardFee,
             freeThreshold: storePolicy.freeThreshold,
             isFreeShipping: isFree,
             shippingFee: fee,
@@ -264,7 +275,6 @@ async function calculateShippingFee({
             isDistanceApproximate: distance.isApproximate,
             perKmFee: distanceRule.perKmFee,
             minFee: distanceRule.minFee,
-            maxFee: distanceRule.maxFee,
             distanceFee: distancePricing ? distancePricing.fee : null,
             rawFeeData: null
         };
@@ -299,7 +309,6 @@ async function calculateShippingFee({
         deliveryType: "GHN",
         deliveryProvider: "GHN Express (Giao Hàng Nhanh)",
         estimatedDelivery: "2 - 4 ngày làm việc",
-        standardFee: calculatedGhnFee,
         freeThreshold: null,
         isFreeShipping: false,
         shippingFee: calculatedGhnFee,

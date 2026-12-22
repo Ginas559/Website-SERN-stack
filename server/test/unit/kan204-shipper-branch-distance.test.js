@@ -109,24 +109,21 @@ describe("KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh", () => {
         });
     }
 
-    it("TC-KAN204-03: origin mac dinh hoac khong origin dung dung addressKey cu va km tu SHOP_ORIGIN", async () => {
+    it("TC-KAN204-03: khong origin thi khong doc cache, khong geocode va khong tinh khoang cach", async () => {
         const keys = { lookups: [], saved: [] };
         stubDistanceCache(keys);
         stubGeoFetch([]);
 
         const withoutOrigin = await shippingDistanceService.resolveDeliveryDistance({ address: DISTANCE.address });
-        assert.equal(withoutOrigin.distanceKm, 12);
-        assert.equal(keys.saved[0], legacyKey());
-
-        const defaultBranchOrigin = await shippingDistanceService.resolveDeliveryDistance({
-            address: DISTANCE.address,
-            origin: { branchId: 3, address: "1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức", districtName: "Thành phố Thủ Đức", provinceName: "TP. Hồ Chí Minh" }
+        assert.deepEqual(withoutOrigin, {
+            distanceKm: null,
+            durationMin: null,
+            source: null,
+            isApproximate: false,
+            customerLocation: null
         });
-        assert.equal(defaultBranchOrigin.distanceKm, 12);
-        assert.equal(keys.saved[1], legacyKey());
-
-        const originPoint = await shippingDistanceService.resolveOriginPoint(null);
-        assert.deepEqual(originPoint, { point: shippingDistanceService.SHOP_ORIGIN, isDefault: true });
+        assert.deepEqual(keys, { lookups: [], saved: [] });
+        assert.equal(await shippingDistanceService.resolveOriginPoint(null), null);
     });
 
     it("TC-KAN204-04: origin chi nhánh khac (Củ Chi) tinh km tu chi nhánh va cache key tach rieng", async () => {
@@ -155,7 +152,7 @@ describe("KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh", () => {
         assert.equal(nominatimCallsAfter, nominatimCallsBefore, "origin chi nhanh phai duoc cache in-memory");
     });
 
-    it("TC-KAN204-05: fallback findAreaPoint khi geocode origin khong ra ket qua", async () => {
+    it("TC-KAN204-05: geocode origin that bai thi khong fallback SHOP_ORIGIN va khong goi OSRM", async () => {
         const keys = { lookups: [], saved: [] };
         stubDistanceCache(keys);
         const calls = [];
@@ -180,9 +177,9 @@ describe("KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh", () => {
             address: DISTANCE.address,
             origin: { branchId: 11, address: "400 Huyen That 11", districtName: null, provinceName: null }
         });
-        // "huyen that 11" khong co trong HCM_AREA_POINTS -> fallback SHOP_ORIGIN, key van phan chi nhanh
-        assert.equal(result.distanceKm, 12);
-        assert.equal(keys.saved[0], legacyKey("branch:11|"));
+        assert.equal(result.distanceKm, null);
+        assert.deepEqual(keys.saved, []);
+        assert.equal(calls.some((url) => url.includes("router.project-osrm.org")), false);
     });
 });
 
@@ -193,7 +190,7 @@ describe("KAN-204: calculateShippingFee nhan branchId noi thanh", () => {
         toWardCode: "90737",
         address: "77 Du Tan Lap 2, Thu Duc"
     };
-    const FULL_POLICY = { freeThreshold: 250000, standardFee: 25000, perKmFee: 5000, minFee: 15000, maxFee: 40000 };
+    const FULL_POLICY = { freeThreshold: 250000, perKmFee: 5000, minFee: 15000 };
 
     function stubMasterDataAndPolicy() {
         process.env.GHN_TOKEN = "test-ghn-token";
@@ -218,7 +215,8 @@ describe("KAN-204: calculateShippingFee nhan branchId noi thanh", () => {
         address: "300 Du Lo Cu Chi",
         province_name: "TP. Hồ Chí Minh",
         district_name: "Huyện Củ Chi",
-        ward_name: "Thị trấn Củ Chi"
+        ward_name: "Thị trấn Củ Chi",
+        is_active: 1
     };
 
     it("TC-KAN204-06: branchId hop le -> origin duoc truyen xuong bo tinh khoang cach", async () => {
@@ -239,10 +237,10 @@ describe("KAN-204: calculateShippingFee nhan branchId noi thanh", () => {
             wardName: CU_CHI_BRANCH.ward_name
         });
         assert.equal(quote.distanceKm, 35);
-        assert.equal(quote.shippingFee, 40000);
+        assert.equal(quote.shippingFee, 175000);
     });
 
-    it("TC-KAN204-07: khong branchId hoac chi nhánh khong ton tai -> giu hanh vi cu (khong origin)", async () => {
+    it("TC-KAN204-07: khong branchId hoac chi nhánh khong hop le -> reject va khong tinh khoang cach", async () => {
         stubMasterDataAndPolicy();
         let branchLookups = 0;
         stubs.stub(branchModel, "findById", async () => {
@@ -255,14 +253,35 @@ describe("KAN-204: calculateShippingFee nhan branchId noi thanh", () => {
             return { distanceKm: 12, durationMin: 15, source: "OSRM", isApproximate: false, customerLocation: null };
         });
 
-        await ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000 });
-        await ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000, branchId: "abc" });
-        await ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000, branchId: 999 });
+        await assert.rejects(
+            () => ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000 }),
+            (error) => error.statusCode === 400 && error.code === "BRANCH_NOT_AVAILABLE"
+        );
+        await assert.rejects(
+            () => ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000, branchId: "abc" }),
+            (error) => error.statusCode === 400 && error.code === "BRANCH_NOT_AVAILABLE"
+        );
+        await assert.rejects(
+            () => ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000, branchId: 999 }),
+            (error) => error.statusCode === 409 && error.code === "BRANCH_NOT_AVAILABLE"
+        );
 
-        assert.equal(receivedArgs.length, 3);
-        for (const args of receivedArgs) {
-            assert.equal("origin" in args, false);
-        }
+        assert.equal(receivedArgs.length, 0);
         assert.equal(branchLookups, 1, "chi tra cuu DB khi branchId la so nguyen duong");
+    });
+
+    it("TC-KAN204-08: chi nhánh inactive -> reject va khong tinh khoang cach", async () => {
+        let distanceCalls = 0;
+        stubs.stub(branchModel, "findById", async () => ({ id: 7, is_active: 0 }));
+        stubs.stub(shippingDistanceService, "resolveDeliveryDistance", async () => {
+            distanceCalls += 1;
+            return { distanceKm: 12, durationMin: 15, source: "OSRM", isApproximate: false, customerLocation: null };
+        });
+
+        await assert.rejects(
+            () => ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000, branchId: 7 }),
+            (error) => error.statusCode === 409 && error.code === "BRANCH_NOT_AVAILABLE"
+        );
+        assert.equal(distanceCalls, 0);
     });
 });

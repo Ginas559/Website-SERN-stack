@@ -41,9 +41,9 @@
 | `TC-AUDIT-UNIT-03` | AC-AUDIT-07 (Request context) | Positive | Trích xuất actor, IP và user-agent từ request | Context audit đầy đủ và an toàn | Automated (Pass) |
 | `TC-UNIT-BRANCH-01..25` | KAN-151..166 (Multi-branch) | Positive + Negative + Boundary | Khóa tồn kho chi nhánh (`branch-inventory-lock`), kiểm tra xóa chi nhánh (`branch-service-delete`), danh sách nhân sự (`branch-staff-roster`), audit chi nhánh (`branch-audit-log`), validate đơn theo chi nhánh (`order-branch-validation`, `order-model-branch`) | Đảm bảo invariant đa chi nhánh và transaction rollback | Automated (Pass) |
 | `TC-UNIT-STAFF-01..15` | KAN-154..167 (Manager & Employee) | Positive + Negative | Phạm vi chi nhánh theo DB (`user-model-manager-staff`, `user-service-manager-staff`, `user-model-staff-scope`, `user-model-pending`), xử lý đơn nhân viên (`employee-order-service`) và cờ bit phân công (`order-assignment-bit-flags`, `order-assignment-terminal-status`) | Cô lập nhân sự & đơn hàng đúng chi nhánh, xử lý BIT SQL Server | Automated (Pass) |
-| `TC-UNIT-SHIPKM-01..06` | PR #136, KAN-176 (Ship nội thành km) | Positive + Negative + Boundary | Tính phí 5.000đ/km, sàn 15.000đ, trần 40.000đ, Haversine, fallback quận/phường HCM (`shipping-distance.test.js`) | Phí hợp lệ trong `[15000..40000]`, không âm, phân loại toàn TP.HCM nội thành | Automated (Pass) |
+| `TC-UNIT-SHIPKM-01..06` | PR #136, KAN-176 (Ship nội thành km) | Positive + Negative + Boundary | Tính phí theo `perKmFee` từ policy, kiểm tra 10km × 6.000đ và 39,9km × 3.000đ, sàn 15.000đ, Haversine và khu vực HCM (`shipping-distance.test.js`) | Rate dương hợp lệ; phí không bị giới hạn tối đa | Automated (Pass) |
 | `TC-UNIT-FS-01..04` | KAN-174 (Flash Sale Service & Model) | Positive + Negative + Boundary | Validate tên, `%` `[1..100]`, `bookIds` không trùng, khung giờ `endsAt > startsAt`, sách tồn tại, trùng lịch overlap và `changeStatus` (`flash-sale-service.test.js`, `flash-sale-model.test.js`) | Chặn dữ liệu sai (`400`/`404`/`409`), tạo/cập nhật đúng | Automated (Pass) |
-| `TC-UNIT-POL-01..03` | Store Policy Service | Positive + Negative + Boundary | Cache TTL 30s, fallback khi DB lỗi, `maxFee >= minFee`, validate số nguyên và xóa cache sau update (`store-policy-service.test.js`) | Trả policy chuẩn hoặc fallback, chặn biên âm/vượt trần | Automated (Pass) |
+| `TC-UNIT-POL-01..04` | Store Policy Service | Positive + Negative + Boundary | Cache TTL 30s, đọc lại policy mới nhất, từ chối DB/rate lỗi, validate `perKmFee` và kiểm tra optimistic concurrency giữa các policy (`store-policy-service.test.js`) | Không fallback rate khi thiếu/lỗi; chỉ chấp nhận số nguyên `1..1.000.000` | Automated (Pass) |
 | `TC-UNIT-BOOT-01..03` | KAN-170 (Bootstrap Initial Admin) | Positive + Negative + Boundary | Chuẩn hóa env `BOOTSTRAP_ADMIN_*`, kiểm tra đủ 4 biến DB, idempotent skip khi đã có 1 Admin verified và rollback khi bất thường (`bootstrap-admin.test.js`) | Không tạo trùng Admin, chặn env yếu/sai | Automated (Pass) |
 
 
@@ -63,7 +63,7 @@
 | `TC-AUDIT-INT-01` | AC-AUDIT-03 (Transaction integrity) | Negative | Insert audit thất bại trong luồng transaction-aware | Business mutation rollback | Automated (Pass) |
 | `TC-INT-GHN-01..10` | PR #118, KAN-164..165 (GHN Rollback & Concurrency) | Positive + Negative + Boundary | Chống tạo trùng đơn GHN đồng thời (`ghn-concurrent-create`), hủy vận đơn bù trừ khi SQL rollback và hoàn tồn kho đúng chi nhánh khi hủy đơn (`order-ghn-rollback`) | Không rò rỉ vận đơn GHN, tồn kho chi nhánh khớp giao dịch | Automated (Pass) |
 | `TC-INT-ORD-PROMO-01` | PR #123 (Shipping + Product Vouchers) | Positive | Đặt đơn áp đồng thời mã giảm hàng và mã giảm phí ship (`order-shipping-promotion`) | Tách riêng 2 voucher, COD & phí GHN chính xác | Automated (Pass) |
-| `TC-INT-SHIPKM-01..05` | PR #136, KAN-176 (Internal Distance Quote) | Positive + Boundary | Báo giá nội thành HCM theo km (1.7km sàn, 7.2km giữa, 14.2km trần, fallback khi lỗi bản đồ, ngưỡng freeship) (`shipping-internal-distance`) | Trả phí đúng quy tắc và không chặn báo giá khi fallback | Automated (Pass) |
+| `TC-INT-SHIPKM-01..08` | PR #136, KAN-176 (Internal Distance Quote) | Positive + Boundary | Báo giá nội thành theo rate policy hiện hành (1.7km sàn, 7.2km giữa, 10km rate mới, 14.2km trên 40.000đ, freeship); thiếu rate bị từ chối và GHN không dùng policy nội thành (`shipping-internal-distance`) | Trả phí đúng rate/sàn/freeship, không áp mức trần và không ảnh hưởng GHN | Automated (Pass) |
 | `TC-INT-XFEAT-01..03` | Cross-feature Post-Merge Checkout | Positive + Negative + Boundary | Đặt đơn kết hợp cùng lúc **Multi-branch + Flash Sale + Product Voucher + Shipping Voucher + Ship nội thành HCM**; chặn `409` khi Flash Sale hết hạn; rollback khi chi nhánh bị tắt giữa chừng (`order-cross-feature-flow`) | Snapshot giá đúng, không âm phí ship, khấu trừ đúng chi nhánh hoặc rollback sạch | Automated (Pass) |
 
 
@@ -89,7 +89,7 @@
 | `TC-API-EMP-01..02` | KAN-167 (Employee Orders API) | Positive + Negative | Nhân viên chỉ xem/cập nhật đơn thuộc chi nhánh từ JWT, bỏ qua `branchId` client truyền (`employee-orders`) | `200` đúng chi nhánh, không lộ đơn chi nhánh khác | Automated (Pass) |
 | `TC-API-BRANCH-01..02` | KAN-152, KAN-169 (Branches API) | Positive + Negative | Public `GET /api/branches`, Admin `POST /api/admin/branches` kiểm tra RBAC & regex mã chi nhánh (`branches-flashsales-shipping`) | `200`/`201`, chặn non-Admin `403`, payload sai `400` | Automated (Pass) |
 | `TC-API-FS-01` | KAN-174 (Flash Sales API) | Positive + Negative | `/api/admin/flash-sales` GET/POST/PATCH status kiểm tra RBAC, `%` giảm, ISO8601 và trùng lịch (`branches-flashsales-shipping`, `endpoints`) | `200`/`400`/`403`/`409` đúng hợp đồng API | Automated (Pass) |
-| `TC-API-SHIP-01`, `TC-API-POL-01` | PR #136, Store Policy API | Positive + Negative | `POST /api/shipping/calculate-fee` báo giá nội thành HCM & `GET/PUT /api/admin/store-policies/shipping` phân quyền Admin (`branches-flashsales-shipping`) | `200` khi hợp lệ, `400` khi biên âm/quá tải, `403` khi non-Admin | Automated (Pass) |
+| `TC-API-SHIP-01`, `TC-API-POL-01..02` | PR #136, Store Policy API | Positive + Negative | `POST /api/shipping/calculate-fee`; `GET/PUT /api/admin/store-policies/shipping` trả/cập nhật `perKmFee`, kiểm tra rate và phân quyền Admin (`branches-flashsales-shipping`) | `200` khi hợp lệ, `400` khi rate sai, `403` khi non-Admin | Automated (Pass) |
 
 
 ---
@@ -118,7 +118,7 @@
 | ID | Feature / AC | Loại ca | Mô tả kịch bản kiểm thử | Kết quả mong đợi | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `TC-FE-UNIT-01` | AC-FE-01 (Shipping Rule Cache) | Positive | `loadShippingRule` gọi API 1 lần và cache trong TTL | `getShippingRule` được gọi đúng 1 lần | Automated (Pass) |
-| `TC-FE-UNIT-02` | AC-FE-02 (Shipping Fallback) | Negative + Boundary | API lỗi hoặc rule âm -> fallback `DEFAULT_SHIPPING_RULE` | `{ freeThreshold: 250000, standardFee: 25000 }` | Automated (Pass) |
+| `TC-FE-UNIT-02` | AC-FE-02 (Shipping Fallback) | Negative + Boundary | API lỗi hoặc rule âm -> fallback `DEFAULT_SHIPPING_RULE` | `{ freeThreshold: 250000 }` | Automated (Pass) |
 | `TC-FE-SLICE-01` | AC-FE-03 (Cart Initial State) | Positive | Kiểm tra state khởi tạo mặc định của `cartSlice` | `items: []`, `total: 0`, `loading: false` | Automated (Pass) |
 | `TC-FE-SLICE-02` | AC-FE-04 (Fetch Cart) | Positive | Dispatch `fetchCart` thành công | Cập nhật `items`, `total`, `totalQuantity` | Automated (Pass) |
 | `TC-FE-SLICE-03` | AC-FE-05 (Add/Remove Cart) | Positive + Negative | `addToCart.rejected` lưu `error`; `removeFromCart.fulfilled` làm rỗng | `error = "Vượt quá tồn kho"`, sau xóa `items = []` | Automated (Pass) |

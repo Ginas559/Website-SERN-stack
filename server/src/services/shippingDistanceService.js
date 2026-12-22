@@ -2,8 +2,6 @@ const crypto = require("crypto");
 const shippingDistanceModel = require("../models/shippingDistanceModel");
 const { estimateRoadKm, isValidCoordinate, roundKm } = require("../utils/geoDistance");
 
-const SHOP_ORIGIN = Object.freeze({ lat: 10.8496, lng: 106.7721 });
-
 const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 const OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
 const USER_AGENT = "BookStore-HCMUTE/1.0 (shipping fee quote for course project)";
@@ -68,21 +66,13 @@ function isInsideVietnam(point) {
 // de khong goi Nominatim lap lai cho cung mot chi nhanh.
 const originPointCache = new Map();
 
-function isDefaultOriginAddress(address) {
-    const normalized = normalizeText(address);
-    if (!normalized) {
-        return true;
-    }
-    return normalized.includes("vo van ngan") && normalized.includes("thu duc");
-}
-
 async function resolveOriginPoint(origin = null) {
-    if (!origin || typeof origin !== "object") {
-        return { point: SHOP_ORIGIN, isDefault: true };
+    if (!origin || typeof origin !== "object" || origin.branchId === null || origin.branchId === undefined) {
+        return null;
     }
     const cleanAddress = String(origin.address || "").replace(/[\r\n\t]+/g, " ").trim();
-    if (isDefaultOriginAddress(cleanAddress)) {
-        return { point: SHOP_ORIGIN, isDefault: true };
+    if (!cleanAddress) {
+        return null;
     }
     const cacheKey = normalizeText(cleanAddress);
     if (originPointCache.has(cacheKey)) {
@@ -97,7 +87,10 @@ async function resolveOriginPoint(origin = null) {
     if (!point) {
         const areaHint = [areaNames.wardName, areaNames.districtName, areaNames.provinceName].filter(Boolean).join(", ");
         const area = findAreaPoint(`${cleanAddress} ${areaHint}`);
-        point = area ? { lat: area.lat, lng: area.lng } : SHOP_ORIGIN;
+        if (!area) {
+            return null;
+        }
+        point = { lat: area.lat, lng: area.lng };
     }
     const resolved = Object.freeze({ lat: Number(point.lat), lng: Number(point.lng) });
     originPointCache.set(cacheKey, resolved);
@@ -160,7 +153,7 @@ async function geocodeAddress(queryAddress, areaNames) {
     return null;
 }
 
-async function fetchRoadRoute(destination, originPoint = SHOP_ORIGIN) {
+async function fetchRoadRoute(destination, originPoint) {
     const url = `${OSRM_ROUTE_URL}/${originPoint.lng},${originPoint.lat};${destination.lng},${destination.lat}?overview=false`;
     const data = await fetchJson(url);
     const route = data?.routes?.[0];
@@ -192,6 +185,10 @@ function fromCacheRow(row) {
 }
 
 async function resolveDeliveryDistance({ address, provinceName = null, districtName = null, wardName = null, origin = null } = {}) {
+    if (!origin || typeof origin !== "object" || origin.branchId === null || origin.branchId === undefined) {
+        return emptyResult();
+    }
+
     const cleanAddress = String(address || "").replace(/[\r\n\t]+/g, " ").trim();
     const areaNames = { wardName, districtName, provinceName };
     const areaHint = [wardName, districtName, provinceName].filter(Boolean).join(", ");
@@ -200,11 +197,7 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
         return emptyResult();
     }
 
-    // KAN-204: chi khop branchId vao key khi diem xuat phat khac mac dinh
-    // => khong co origin/branchId thi addressKey giu nguyen nhu cu (tuong thich cache & test cu)
-    const hasCustomOrigin = Boolean(origin && origin.branchId !== null && origin.branchId !== undefined)
-        && !isDefaultOriginAddress(origin.address);
-    const originPrefix = hasCustomOrigin ? `branch:${origin.branchId}|` : "";
+    const originPrefix = `branch:${origin.branchId}|`;
     const addressKey = crypto.createHash("sha256").update(`${originPrefix}${normalizeText(queryAddress)}`).digest("hex");
 
     try {
@@ -231,7 +224,11 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
         isApproximate = true;
     }
 
-    const { point: originPoint } = await resolveOriginPoint(origin);
+    const originResolution = await resolveOriginPoint(origin);
+    if (!originResolution) {
+        return emptyResult();
+    }
+    const { point: originPoint } = originResolution;
     const route = await fetchRoadRoute(location, originPoint);
     let distanceKm;
     let durationMin = null;
@@ -271,10 +268,8 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
 }
 
 module.exports = {
-    SHOP_ORIGIN,
     HCM_AREA_POINTS,
     findAreaPoint,
-    isDefaultOriginAddress,
     resolveOriginPoint,
     resolveDeliveryDistance
 };

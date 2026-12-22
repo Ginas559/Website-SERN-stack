@@ -12,7 +12,7 @@ import bookService from '../services/bookService';
 import CartSummary from './CartSummary';
 import EmptyCart from './EmptyCart';
 import { MaterialCommunityIcon } from './common/Icons';
-import { useShippingRule, calculateSelectedItemsTotals, calculateShippingFee } from '../utils/pricing';
+import { useShippingRule, calculateSelectedItemsTotals } from '../utils/pricing';
 import './Cart.css';
 
 function cleanCartData(rawList) {
@@ -398,8 +398,10 @@ function CartPage({
             const refreshedItems = cleanCartData(refreshedCart?.items || [])
                 .filter((item) => item.stock > 0 && selectedItemIds.includes(item.bookId || item.id));
             const refreshedTotals = calculateSelectedItemsTotals(refreshedItems);
-            const refreshedShippingFee = calculateShippingFee(refreshedTotals.subtotal, shippingRule);
-            if (onCheckout) onCheckout(refreshedItems, refreshedTotals.subtotal + refreshedShippingFee);
+            const refreshedShippingFee = refreshedTotals.subtotal >= shippingRule.freeThreshold
+                ? 0
+                : null;
+            if (onCheckout) onCheckout(refreshedItems, refreshedTotals.subtotal + (refreshedShippingFee || 0));
         } catch (error) {
             triggerToast(error || 'Không thể xác thực giỏ hàng.', 'warning');
         }
@@ -410,8 +412,8 @@ function CartPage({
         [selectedItems]
     );
 
-    const shippingFee = calculateShippingFee(subtotal, shippingRule);
-    const total = subtotal + shippingFee;
+    const shippingFee = subtotal >= shippingRule.freeThreshold ? 0 : null;
+    const total = subtotal + (shippingFee || 0);
 
 
     return (

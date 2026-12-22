@@ -37,3 +37,8 @@ client/cypress.config.js
 
 # Local-only dev tools (demo seeding and test rigs), never committed
 server/.dev-tools/
+
+# Python virtual environments
+.venv/
+.venv-*/
+venv/
