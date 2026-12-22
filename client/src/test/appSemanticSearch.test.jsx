@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -83,6 +83,10 @@ afterEach(() => {
 })
 
 describe('App semantic book search', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, document.title, '/?tab=books')
+  })
+
   it('submits semantic query and valid category/price filters without keyword-only fields', async () => {
     const user = userEvent.setup()
     vi.spyOn(bookService, 'semanticSearch').mockResolvedValue(searchEnvelope([makeBook(31, 'Sách ngữ nghĩa')]))
