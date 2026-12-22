@@ -125,6 +125,36 @@ form {
   box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.12);
 }
 
+.auth-field {
+  display: grid;
+  gap: 4px;
+}
+
+.auth-field.invalid input {
+  border-color: #dc2626;
+  background: #fff7f7;
+}
+
+.auth-field.invalid input:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.field-hint {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin: 0;
+}
+
 .auth-card button[type="submit"] {
   border: 0;
   border-radius: 8px;
