@@ -54,6 +54,47 @@ test("rejects a file whose declared MIME type does not match its signature", asy
     assert.match(response.body.message, /không khớp/i);
 });
 
+test("accepts an empty object payload with exactly one valid image file", async () => {
+    const response = await request(createTestApp())
+        .put("/profile")
+        .field("payload", "{}")
+        .attach("imageFile", pngBuffer, { filename: "proof.png", contentType: "image/png" });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.payload, {});
+    assert.equal(response.body.fileName, "proof.png");
+});
+
+test("rejects a multipart request without an image file", async () => {
+    const response = await request(createTestApp())
+        .put("/profile")
+        .field("payload", "{}");
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.fileName, null);
+});
+
+test("rejects more than one image file", async () => {
+    const response = await request(createTestApp())
+        .put("/profile")
+        .field("payload", "{}")
+        .attach("imageFile", pngBuffer, { filename: "proof-1.png", contentType: "image/png" })
+        .attach("imageFile", pngBuffer, { filename: "proof-2.png", contentType: "image/png" });
+
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /một file ảnh/i);
+});
+
+test("rejects an image with an unsupported MIME type", async () => {
+    const response = await request(createTestApp())
+        .put("/profile")
+        .field("payload", "{}")
+        .attach("imageFile", Buffer.from("not an image"), { filename: "proof.gif", contentType: "image/gif" });
+
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /JPEG, PNG hoặc WebP/i);
+});
+
 test("rejects an image exceeding the configured size limit", async () => {
     const response = await request(createTestApp())
         .put("/profile")

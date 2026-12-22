@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import shipperService from '../services/shipperService'
+import { validateImageFile } from '../utils/imageUpload'
+import DeliveryProofViewer from './DeliveryProofViewer'
 import { MaterialCommunityIcon } from './common/Icons'
 import './ShipperAssignments.css'
 import 'leaflet/dist/leaflet.css'
@@ -124,6 +126,8 @@ export default function ShipperAssignments() {
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [codCollected, setCodCollected] = useState(false)
+  const [proofUploading, setProofUploading] = useState(false)
+  const [proofError, setProofError] = useState('')
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const requestSequence = useRef(0)
@@ -367,7 +371,43 @@ export default function ShipperAssignments() {
     }
   }, [mapTarget])
 
+  const handleProofFileChange = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !completeTarget) return
+
+    const validationMessage = validateImageFile(file)
+    if (validationMessage) {
+      setProofError(validationMessage)
+      return
+    }
+
+    setProofUploading(true)
+    setProofError('')
+    try {
+      const response = await shipperService.uploadDeliveryProof(completeTarget.id, file)
+      const uploadedUrl = response?.data?.deliveryProofImage
+      if (!uploadedUrl) {
+        throw new Error('Không nhận được đường dẫn ảnh minh chứng từ máy chủ.')
+      }
+      setCompleteTarget((prev) => (prev && prev.id === completeTarget.id
+        ? { ...prev, order: { ...(prev.order || {}), deliveryProofImage: uploadedUrl } }
+        : prev))
+      setAssignments((prev) => prev.map((item) => (item.id === completeTarget.id
+        ? { ...item, order: { ...(item.order || {}), deliveryProofImage: uploadedUrl } }
+        : item)))
+    } catch (uploadError) {
+      setProofError(uploadError.message || 'Tải ảnh minh chứng thất bại. Vui lòng thử lại.')
+    } finally {
+      setProofUploading(false)
+    }
+  }
+
   const runAction = async (assignment, action, value = '') => {
+    if (action === 'complete' && !assignment.order?.deliveryProofImage) {
+      setProofError('Vui lòng tải lên ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.')
+      return
+    }
     setBusyId(assignment.id)
     setActionError('')
     try {
@@ -379,6 +419,7 @@ export default function ShipperAssignments() {
       setReason('')
       setNote('')
       setCodCollected(false)
+      setProofError('')
       await loadAssignments()
     } catch (actionRequestError) {
       setActionError(actionRequestError.message || 'Thao tác không thành công. Vui lòng tải lại danh sách.')
@@ -491,6 +532,13 @@ export default function ShipperAssignments() {
               {assignment.note && <p className="shipper-card-note"><b>Ghi chú:</b> {assignment.note}</p>}
               {assignment.rejectionReason && <p className="shipper-card-note"><b>Lý do từ chối:</b> {assignment.rejectionReason}</p>}
               {assignment.cancellationReason && <p className="shipper-card-note"><b>Lý do hủy:</b> {assignment.cancellationReason}</p>}
+              {order.deliveryProofImage && (
+                <DeliveryProofViewer
+                  imageUrl={order.deliveryProofImage}
+                  title="Ảnh minh chứng giao hàng"
+                  compact
+                />
+              )}
               {assignment.status === 'ASSIGNED' && assignment.isActive && (
                 <div className="shipper-card-actions">
                   <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
@@ -501,7 +549,7 @@ export default function ShipperAssignments() {
               {assignment.status === 'ACCEPTED' && assignment.isActive && (
                 <div className="shipper-card-actions">
                   <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
-                   <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
+                   <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setProofError(''); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
                 </div>
               )}
                {mapTarget?.assignmentId === assignment.id && (
@@ -581,12 +629,46 @@ export default function ShipperAssignments() {
         </div>
       )}
       {completeTarget && (
-        <div className="shipper-modal-backdrop" role="presentation" onClick={() => setCompleteTarget(null)}>
-            <form className="shipper-modal" onSubmit={(event) => { event.preventDefault(); runAction(completeTarget, 'complete', note) }} onClick={(event) => event.stopPropagation()}>
-            <h2>Hoàn tất giao hàng</h2><p>Có thể thêm ghi chú bàn giao nếu cần.</p>
+        <div className="shipper-modal-backdrop" role="presentation" onClick={() => { if (!proofUploading) { setCompleteTarget(null); setProofError('') } }}>
+          <form className="shipper-modal" onSubmit={(event) => { event.preventDefault(); runAction(completeTarget, 'complete', note) }} onClick={(event) => event.stopPropagation()}>
+            <h2>Hoàn tất giao hàng</h2>
+            <p>Vui lòng tải lên 1 ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.</p>
+            <div className="shipper-pod-section">
+              {completeTarget.order?.deliveryProofImage ? (
+                <DeliveryProofViewer
+                  imageUrl={completeTarget.order.deliveryProofImage}
+                  title="Ảnh minh chứng đã tải lên"
+                  compact
+                />
+              ) : (
+                <label className="shipper-pod-upload-label">
+                  <span className="shipper-pod-upload-title">
+                    <MaterialCommunityIcon name="image-outline" size={18} />
+                    {proofUploading ? 'Đang tải ảnh lên...' : 'Chọn ảnh minh chứng (JPEG, PNG, WebP · tối đa 5 MB)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={proofUploading || busyId === completeTarget.id}
+                    onChange={handleProofFileChange}
+                    aria-label="Chọn ảnh minh chứng giao hàng"
+                  />
+                </label>
+              )}
+              {proofError && <div className="shipper-alert error" role="alert">{proofError}</div>}
+            </div>
             {completeTarget.order?.paymentMethod === 'COD' && <label className="shipper-cod-confirm"><input type="checkbox" checked={codCollected} onChange={(event) => setCodCollected(event.target.checked)} /> <span>Đã thu đủ {formatCurrency(completeTarget.order.total)} tiền COD từ khách</span></label>}
             <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="Ghi chú hoàn tất (không bắt buộc)" />
-            <div className="shipper-modal-actions"><button type="button" onClick={() => setCompleteTarget(null)}>Hủy</button><button type="submit" className="shipper-action primary" disabled={busyId === completeTarget.id}>Xác nhận hoàn tất</button></div>
+            <div className="shipper-modal-actions">
+              <button type="button" disabled={proofUploading} onClick={() => { setCompleteTarget(null); setProofError('') }}>Hủy</button>
+              <button
+                type="submit"
+                className="shipper-action primary"
+                disabled={busyId === completeTarget.id || proofUploading || !completeTarget.order?.deliveryProofImage}
+              >
+                {proofUploading ? 'Đang tải ảnh...' : 'Đã giao thành công'}
+              </button>
+            </div>
           </form>
         </div>
       )}

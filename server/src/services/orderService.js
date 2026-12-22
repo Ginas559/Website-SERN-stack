@@ -836,6 +836,8 @@ function parseOrderJsonFields(order) {
 
     return {
         ...order,
+        delivery_proof_image: order.delivery_proof_image || null,
+        deliveryProofImage: order.delivery_proof_image || null,
         branchInfo,
         branch_info: branchInfo,
         ghn_info: ghnInfo || null,

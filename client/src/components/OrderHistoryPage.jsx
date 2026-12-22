@@ -7,6 +7,7 @@ import { invalidateBooks } from '../store/slices/bookSlice'
 import shippingService from '../services/shippingService'
 import { getPaymentMethodLabel } from '../utils/pricing'
 import { MaterialCommunityIcon } from './common/Icons'
+import DeliveryProofViewer from './DeliveryProofViewer'
 import './OrderHistory.css'
 
 function formatCurrency(amount) {
@@ -803,6 +804,13 @@ function OrderHistoryPage({
                           </>
                         )}
                       </div>
+                    )}
+                    {(order.delivery_proof_image || order.deliveryProofImage) && (
+                      <DeliveryProofViewer
+                        imageUrl={order.delivery_proof_image || order.deliveryProofImage}
+                        title="Ảnh minh chứng giao hàng"
+                        compact
+                      />
                     )}
                   </div>
 
