@@ -1,22 +1,14 @@
 /**
- * Moves the demo dataset between databases through gzip JSON files in
- * src/scripts/deploySnapshot/, so the deployed database can be filled offline.
+ * Imports gzip JSON value files from src/scripts/deploySnapshot/ into the
+ * configured database. Rows are matched by natural key, catalog rows are
+ * refreshed, transactional rows are kept, and snapshot ids are remapped to
+ * target ids before inserting dependent rows.
  *
- *   export  dumps the connected database (run where the demo data lives)
- *   import  writes the snapshot into the connected database without deleting
- *           anything: rows are matched by natural key, matched rows are refreshed
- *           for catalog tables and left alone for transactional ones, missing rows
- *           are inserted, and snapshot ids are remapped to the ids the target
- *           database assigns so foreign keys stay intact. Refreshing a matched row
- *           only writes non-null snapshot values, never its createdAt/updatedAt, and
- *           never a Manager for a branch that already has one, so target-only data is
- *           neither blanked nor displaced.
- *
- * Usage: node src/scripts/deploySnapshot.js export [--dir=<snapshotDir>]
- *        node src/scripts/deploySnapshot.js import [--dry-run] [--update-all]
- *            [--dir=<snapshotDir>] [--skip-tables=Table,Table] [--no-resync]
+ * Usage: node src/scripts/deploySnapshot.js import [--dry-run]
+ *            [--dir=<snapshotDir>]
  */
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
@@ -47,10 +39,9 @@ const val = (name) => {
 };
 
 const DRY_RUN = has("dry-run");
-const UPDATE_ALL = has("update-all");
 const SNAPSHOT_DIR = path.resolve(val("dir") || path.join(__dirname, "deploySnapshot"));
-const SKIP_TABLES = new Set((val("skip-tables") || "").split(",").map((s) => s.trim()).filter(Boolean));
-const RESYNC_STOCK = !has("no-resync");
+const MARKER_DIR = path.join(os.homedir(), ".local/state/website-sern/snapshot-import");
+const MARKER_FILE = "snapshot-import.done";
 
 /**
  * Export order follows the foreign keys and is also the import order; the importer
@@ -91,16 +82,6 @@ const SPECS = [
     { table: "Notifications", pk: "id", keys: ["user_id", "dedupe_key"], onMatch: "skip" }
 ];
 
-/** Keeps the feed and history readable when the files are inspected by hand. */
-const ORDER_BY = {
-    Users: "role, username",
-    comments: "parent_id, id",
-    CommunityPosts: "id",
-    CommunityPostComments: "id",
-    Notifications: "id",
-    orders: "createdAt"
-};
-
 const INT_TYPES = new Set(["int", "smallint", "tinyint"]);
 const NUM_TYPES = new Set(["decimal", "numeric", "money", "smallmoney", "float", "real", "bigint"]);
 const DATE_TYPES = new Set(["date", "datetime", "datetime2", "smalldatetime", "datetimeoffset"]);
@@ -113,25 +94,6 @@ const NO_REFRESH = new Set(["createdAt", "updatedAt"]);
 const pad = (n, w) => String(n).padStart(w, "0");
 const naive = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)} `
     + `${pad(d.getUTCHours(), 2)}:${pad(d.getUTCMinutes(), 2)}:${pad(d.getUTCSeconds(), 2)}.${pad(d.getUTCMilliseconds(), 3)}`;
-
-/**
- * Date columns are stored as the naive text in the database (the driver reads naive
- * values as UTC parts), so writing that text keeps the import independent of the
- * timezone of whichever machine runs it. A replacer cannot do this because
- * Date.toJSON runs first. Sub-millisecond digits are dropped.
- */
-function datesToText(rows) {
-    return rows.map((row) => {
-        let copy = null;
-        for (const [key, value] of Object.entries(row)) {
-            if (value instanceof Date) {
-                copy = copy || { ...row };
-                copy[key] = naive(value);
-            }
-        }
-        return copy || row;
-    });
-}
 
 /** Snapshot dates are the naive text stored in the database; a stray ISO instant is read back in UTC parts. */
 function dateText(value, dateOnly) {
@@ -262,51 +224,24 @@ async function schemaOf(transaction, table) {
     return schemaCache.get(table);
 }
 
-/* ------------------------------------------------------------------- export */
-
-async function exportSnapshot() {
-    const pool = await connectDB();
-    try {
-        const meta = { exportedAt: new Date().toISOString(), database: process.env.DB_NAME, tables: {} };
-        fs.mkdirSync(SNAPSHOT_DIR, { recursive: true });
-        console.log(`exporting ${process.env.DB_NAME} -> ${SNAPSHOT_DIR}\n`);
-
-        let totalRows = 0;
-        let totalBytes = 0;
-        for (const spec of SPECS) {
-            const table = spec.table;
-            const exists = await pool.request().query(
-                `SELECT COUNT(*) n FROM sys.tables WHERE name = N'${table}'`
-            );
-            if (!exists.recordset[0].n) {
-                console.warn(`${table.padEnd(22)} table not found, skipped`);
-                continue;
-            }
-            const rows = await pool.request().query(
-                `SELECT * FROM dbo.[${table}] ORDER BY ${ORDER_BY[table] || "1"}`
-            ).then((r) => datesToText(r.recordset));
-
-            const payload = JSON.stringify({ table, rowCount: rows.length, rows });
-            const packed = zlib.gzipSync(payload, { level: 9 });
-            fs.writeFileSync(path.join(SNAPSHOT_DIR, `${table}.json.gz`), packed);
-            fs.rmSync(path.join(SNAPSHOT_DIR, `${table}.json`), { force: true });
-            meta.tables[table] = { rowCount: rows.length, bytes: Buffer.byteLength(payload), gzipped: packed.length };
-            totalRows += rows.length;
-            totalBytes += packed.length;
-            console.log(`${table.padEnd(22)} ${String(rows.length).padStart(5)} rows  ${(packed.length / 1024).toFixed(1)} KB gz`);
-        }
-
-        fs.writeFileSync(path.join(SNAPSHOT_DIR, "_meta.json"), JSON.stringify(meta, null, 1));
-        console.log(`\n${totalRows} rows -> ${SNAPSHOT_DIR} (${(totalBytes / 1024 / 1024).toFixed(2)} MB gz)`);
-    } finally {
-        await pool.close();
-    }
-}
-
 /* ------------------------------------------------------------------- import */
 
-async function importSnapshotMain() {
+function markerPath(markerDir = MARKER_DIR) {
+    return path.join(markerDir, MARKER_FILE);
+}
+
+function hasCompletedMarker(markerDir = MARKER_DIR) {
+    return fs.existsSync(markerPath(markerDir));
+}
+
+function createCompletedMarker(markerDir = MARKER_DIR) {
+    fs.mkdirSync(markerDir, { recursive: true });
+    fs.writeFileSync(markerPath(markerDir), "completed\n");
+}
+
+async function executeSnapshotImport(dryRun = DRY_RUN) {
     if (!fs.existsSync(SNAPSHOT_DIR)) throw new SnapshotError(`snapshot directory not found: ${SNAPSHOT_DIR}`);
+
     const meta = JSON.parse(fs.readFileSync(path.join(SNAPSHOT_DIR, "_meta.json"), "utf8"));
     const pool = await connectDB();
     try {
@@ -314,15 +249,34 @@ async function importSnapshotMain() {
             .query("SELECT DB_NAME() AS db, @@SERVERNAME AS srv").then((r) => r.recordset[0]);
 
         console.log(`snapshot ${Object.keys(meta.tables || {}).length} tables, ${meta.exportedAt} from ${meta.database}`);
-        console.log(`target   ${target.db} on ${target.srv}${DRY_RUN ? "   [dry run: rolled back]" : ""}\n`);
+        console.log(`target   ${target.db} on ${target.srv}${dryRun ? "   [dry run: rolled back]" : ""}\n`);
 
-        await importSnapshot(pool, target);
+        await importSnapshot(pool, target, dryRun);
     } finally {
         await pool.close();
     }
 }
 
-async function importSnapshot(pool, target) {
+async function importSnapshotMain({
+    dryRun = DRY_RUN,
+    markerDir = MARKER_DIR,
+    executeImport = executeSnapshotImport,
+} = {}) {
+    if (!dryRun && hasCompletedMarker(markerDir)) {
+        console.log("snapshot import already completed; skipped");
+        return false;
+    }
+
+    await executeImport(dryRun);
+
+    if (!dryRun) {
+        createCompletedMarker(markerDir);
+        console.log(`completed marker written at ${markerPath(markerDir)}`);
+    }
+    return true;
+}
+
+async function importSnapshot(pool, target, dryRun = DRY_RUN) {
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
@@ -333,9 +287,7 @@ async function importSnapshot(pool, target) {
 
     try {
         await acquireImportLock(transaction);
-        const present = SPECS.filter((spec) => !SKIP_TABLES.has(spec.table) && readSnapshot(spec.table));
-        const skipped = SPECS.filter((spec) => SKIP_TABLES.has(spec.table)).map((spec) => spec.table);
-        if (skipped.length) console.log(`skipped by request: ${skipped.join(", ")}\n`);
+        const present = SPECS.filter((spec) => readSnapshot(spec.table));
         const fks = await loadForeignKeys(transaction);
         await preflightSchema(transaction, present, fks);
 
@@ -385,7 +337,7 @@ async function importSnapshot(pool, target) {
                 if (hit !== undefined) {
                     if (pk) maps[spec.table][raw[pk.name]] = hit === true ? raw[pk.name] : hit;
                     if (spec.table === "books" && pk) touchedBooks.add(hit === true ? raw[pk.name] : hit);
-                    const refresh = (spec.onMatch !== "skip" || UPDATE_ALL) && updatable.length;
+                    const refresh = spec.onMatch !== "skip" && updatable.length;
                     if (refresh) await applyUpdate(transaction, spec, columns, row, updatable, tally);
                     else tally.kept += 1;
                     continue;
@@ -410,9 +362,9 @@ async function importSnapshot(pool, target) {
             console.log(`${spec.table.padEnd(22)} ${String(rows.length).padStart(5)} rows  +${tally.inserted} new  ~${tally.updated} refreshed  =${tally.kept} kept${note}${clash}`);
         }
 
-        if (RESYNC_STOCK && touchedBooks.size) await resyncStock(transaction, touchedBooks, stats);
+        if (touchedBooks.size) await resyncStock(transaction, touchedBooks, stats);
 
-        if (DRY_RUN) {
+        if (dryRun) {
             await transaction.rollback();
             console.log("\ndry run finished, rolled back - nothing was written");
         } else {
@@ -610,10 +562,9 @@ async function resyncStock(transaction, bookIds, stats) {
 /* --------------------------------------------------------------------- main */
 
 async function run() {
-    if (MODE === "export") return exportSnapshot();
     if (MODE === "import") return importSnapshotMain();
     throw new SnapshotError(
-        `mode "${MODE || ""}" is not supported - use export or import (see the header of ${path.basename(__filename)})`
+        `mode "${MODE || ""}" is not supported - use import (see the header of ${path.basename(__filename)})`
     );
 }
 
@@ -624,4 +575,10 @@ if (require.main === module) {
     });
 }
 
-module.exports = { SPECS, exportSnapshot, importSnapshotMain };
+module.exports = {
+    SPECS,
+    markerPath,
+    hasCompletedMarker,
+    createCompletedMarker,
+    importSnapshotMain,
+};
