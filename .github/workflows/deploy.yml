@@ -166,12 +166,28 @@ jobs:
             exit 1
           fi
 
+          if [ ! -f .env.ai ]; then
+            echo "Deployment aborted: .env.ai is missing; it will not be created." >&2
+            exit 1
+          fi
+
+          if git ls-files --error-unmatch -- .env.ai >/dev/null 2>&1; then
+            echo "Deployment aborted: .env.ai is tracked by this checkout." >&2
+            exit 1
+          fi
+
           echo "Stage: Fetch latest source"
           git fetch origin dev
 
           remote_env_path="$(git ls-tree -r --name-only FETCH_HEAD -- server/.env)"
           if [ -n "$remote_env_path" ]; then
             echo "Deployment aborted: origin/dev tracks server/.env; refusing to overwrite it." >&2
+            exit 1
+          fi
+
+          remote_ai_env_path="$(git ls-tree -r --name-only FETCH_HEAD -- .env.ai)"
+          if [ -n "$remote_ai_env_path" ]; then
+            echo "Deployment aborted: origin/dev tracks .env.ai; refusing to overwrite it." >&2
             exit 1
           fi
 
@@ -185,6 +201,11 @@ jobs:
 
           if [ ! -f server/.env ]; then
             echo "Deployment aborted: server/.env is missing after updating source." >&2
+            exit 1
+          fi
+
+          if [ ! -f .env.ai ]; then
+            echo "Deployment aborted: .env.ai is missing after updating source." >&2
             exit 1
           fi
 
@@ -234,6 +255,7 @@ jobs:
           fi
 
           echo "Stage: Verify backend status"
+          backend_online="no"
           for attempt in {1..10}; do
             process_status="$(pm2 jlist | node -e '
               let input = "";
@@ -249,15 +271,129 @@ jobs:
             ')"
 
             if [ "$process_status" = "online" ]; then
-              echo "Deployment completed; bookstore-backend is online."
-              exit 0
+              backend_online="yes"
+              break
             fi
 
             sleep 2
           done
 
-          echo "Deployment failed: bookstore-backend did not reach the online state." >&2
-          exit 1
+          if [ "$backend_online" != "yes" ]; then
+            echo "Deployment failed: bookstore-backend did not reach the online state." >&2
+            exit 1
+          fi
+
+          echo "Stage: Validate Python venv support"
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "Deployment failed: python3 is not installed or is not on PATH." >&2
+            exit 1
+          fi
+          if ! python3 -c "import venv" >/dev/null 2>&1; then
+            echo "Deployment failed: python3 venv module is unavailable." >&2
+            exit 1
+          fi
+
+          echo "Stage: Ensure AI virtualenv and dependencies"
+          cd "$DEPLOY_DIR"
+          if [ ! -x "$DEPLOY_DIR/.venv-ai/bin/python" ]; then
+            python3 -m venv "$DEPLOY_DIR/.venv-ai"
+          fi
+
+          req_hash_file="$DEPLOY_DIR/.venv-ai/.requirements.sha256"
+          current_req_hash="$(sha256sum "$DEPLOY_DIR/requirements.txt" | awk '{print $1}')"
+          installed_req_hash=""
+          if [ -f "$req_hash_file" ]; then
+            installed_req_hash="$(cat "$req_hash_file")"
+          fi
+          if [ "$current_req_hash" != "$installed_req_hash" ]; then
+            "$DEPLOY_DIR/.venv-ai/bin/pip" install --no-cache-dir -r "$DEPLOY_DIR/requirements.txt"
+            printf '%s\n' "$current_req_hash" > "$req_hash_file"
+          else
+            echo "AI Python dependencies unchanged; skipping pip install."
+          fi
+
+          echo "Stage: Build initial AI index if missing"
+          if [ ! -f "$DEPLOY_DIR/ai-data/manifest.json" ]; then
+            (
+              trap 'rm -rf /tmp/books-snapshot.json /tmp/ai-candidate' EXIT
+              rm -rf /tmp/books-snapshot.json /tmp/ai-candidate
+              cd "$DEPLOY_DIR"
+              node server/src/scripts/exportAiBooks.js /tmp/books-snapshot.json
+              "$DEPLOY_DIR/.venv-ai/bin/python" -m ai_service.build /tmp/books-snapshot.json /tmp/ai-candidate
+              "$DEPLOY_DIR/.venv-ai/bin/python" -m ai_service.activation /tmp/ai-candidate
+              mkdir -p "$DEPLOY_DIR/ai-data"
+              cp /tmp/ai-candidate/* "$DEPLOY_DIR/ai-data/"
+            )
+          else
+            echo "Existing AI index found at ai-data/manifest.json; skipping initial build."
+          fi
+
+          echo "Stage: Check existing AI process"
+          ai_process_exists="$(pm2 jlist | node -e '
+            let input = "";
+            process.stdin.on("data", (chunk) => { input += chunk; });
+            process.stdin.on("end", () => {
+              const processes = JSON.parse(input);
+              process.stdout.write(
+                processes.some((item) => item.name === "bookstore-ai") ? "yes" : "no",
+              );
+            });
+          ')"
+
+          echo "Stage: Restart or start AI service"
+          (
+            unset GEMINI_API_KEY GOOGLE_API_KEY GOOGLE_GEMINI_BASE_URL
+            export AI_DATA_DIR="$DEPLOY_DIR/ai-data"
+            cd "$DEPLOY_DIR"
+            if [ "$ai_process_exists" = "yes" ]; then
+              pm2 restart bookstore-ai --update-env
+            else
+              pm2 start "$DEPLOY_DIR/.venv-ai/bin/python" \
+                --name bookstore-ai \
+                --cwd "$DEPLOY_DIR" \
+                -- -m uvicorn ai_service.app:app --host 127.0.0.1 --port 8001 --workers 1
+            fi
+          )
+
+          echo "Stage: Verify AI service health"
+          ai_healthy="no"
+          for attempt in {1..15}; do
+            if health_json="$(curl -sf http://127.0.0.1:8001/health 2>/dev/null)"; then
+              health_ok="$(printf '%s' "$health_json" | node -e '
+                let input = "";
+                process.stdin.on("data", (chunk) => { input += chunk; });
+                process.stdin.on("end", () => {
+                  try {
+                    const data = JSON.parse(input);
+                    process.stdout.write(
+                      data.status === "ok" && data.indexLoaded === true ? "ok" : "not-ready",
+                    );
+                  } catch {
+                    process.stdout.write("not-ready");
+                  }
+                });
+              ')"
+              if [ "$health_ok" = "ok" ]; then
+                ai_healthy="yes"
+                break
+              fi
+            fi
+            sleep 2
+          done
+
+          if [ "$ai_healthy" != "yes" ]; then
+            echo "Deployment failed: bookstore-ai did not pass /health with status=ok and indexLoaded=true." >&2
+            exit 1
+          fi
+
+          echo "Stage: Reconcile AI index"
+          cd "$DEPLOY_DIR/server"
+          npm run ai:reconcile
+
+          echo "Stage: Save PM2 process list"
+          pm2 save
+
+          echo "Deployment completed; bookstore-backend and bookstore-ai are online."
           REMOTE
           then
             if [ -s "$ssh_error_file" ]; then

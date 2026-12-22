@@ -118,13 +118,48 @@ one child process: it removes those three names from the uvicorn environment,
 keeps everything else, and prints which source each setting came from. The
 virtualenv must exist at `.venv-ai` next to the repository root.
 
-## Install the services
+## Staging deployment (PM2 + GitHub Actions)
+
+EC2 staging runs from `/home/ubuntu/Website-SERN-stack` (branch `dev`, user
+`ubuntu`, `t3.small` with 2 GB RAM) and manages both `bookstore-backend` and
+`bookstore-ai` with PM2 via `.github/workflows/deploy.yml`:
+
+- Verifies `.env.ai` exists on EC2 and is not tracked locally or on `origin/dev`
+  (same guard as `server/.env`).
+- Creates `.venv-ai` if absent and installs `requirements.txt` only when its
+  SHA-256 differs from `.venv-ai/.requirements.sha256`.
+- Builds the initial FAISS index into `ai-data/` if `ai-data/manifest.json`
+  does not exist yet.
+- Unsets `GEMINI_API_KEY`, `GOOGLE_API_KEY`, and `GOOGLE_GEMINI_BASE_URL` and
+  exports `AI_DATA_DIR=/home/ubuntu/Website-SERN-stack/ai-data` before starting
+  or restarting `bookstore-ai` (`127.0.0.1:8001`, `--workers 1`).
+- Polls `http://127.0.0.1:8001/health` until `status` is `"ok"` and
+  `indexLoaded` is `true`, runs `npm run ai:reconcile`, and runs `pm2 save`.
+
+One-time EC2 steps for `ubuntu`:
+
+1. Enable 2 GB swap on `t3.small` if not already present (prevents OOM during
+   pip installs or index rebuilds).
+2. Configure PM2 to restart both processes after reboot (run the command that
+   `pm2 startup` prints):
+
+   ```bash
+   pm2 startup
+   pm2 save
+   ```
+
+3. Schedule reconcile every 30 minutes via `crontab -e`:
+
+   ```cron
+   */30 * * * * cd /home/ubuntu/Website-SERN-stack/server && /usr/bin/npm run ai:reconcile >> /home/ubuntu/ai-reconcile.log 2>&1
+   ```
+
+## Install the services (systemd alternative)
 
 > Staging EC2 (`Website-SERN-stack`) does **not** use these units: it runs
-> `bookstore-ai` under PM2, started by the GitHub Actions deploy workflow
-> (see [ai_aws_deploy_plan.md](ai_aws_deploy_plan.md)). The systemd units below
-> are the alternative for a VM without CI/CD. Never enable both — they fight
-> over port 8001.
+> `bookstore-ai` under PM2 via GitHub Actions (see the section above). The
+> systemd units below (`/srv/bookstore`) are only an alternative for a VM
+> without CI/CD. Never enable both — they fight over port 8001.
 
 ```bash
 sudo cp deploy/ai-service.service /etc/systemd/system/ai-service.service
