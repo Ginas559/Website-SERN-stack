@@ -34,3 +34,6 @@ cypress/
 cypress.config.js
 client/cypress/
 client/cypress.config.js
+
+# Local-only dev tools (demo seeding and test rigs), never committed
+server/.dev-tools/
