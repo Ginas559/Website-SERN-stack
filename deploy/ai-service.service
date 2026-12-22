@@ -11,7 +11,8 @@ Group=ubuntu
 WorkingDirectory=/srv/bookstore
 Environment=PYTHONUNBUFFERED=1
 # AI_DATA_DIR và AI_INTERNAL_TOKEN nằm trong file này (chmod 600, không commit).
-EnvironmentFile=/etc/bookstore/ai.env
+# Cùng một đường dẫn mà ai_service/config.py và docs/ai-deployment.md dùng.
+EnvironmentFile=/srv/bookstore/.env.ai
 ExecStart=/srv/bookstore/.venv-ai/bin/uvicorn ai_service.app:app --host 127.0.0.1 --port 8001
 Restart=always
 RestartSec=3

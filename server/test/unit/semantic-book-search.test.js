@@ -48,7 +48,7 @@ describe("Unit: semantic book search orchestration", () => {
             maxPrice: 500,
         });
 
-        assert.deepEqual(sentToPython, { query: "backend books", topK: 2 });
+        assert.deepEqual(sentToPython, { query: "backend books", topK: 20 });
         assert.deepEqual(sqlLookup.bookIds, [12, 34]);
         assert.equal(sqlLookup.options.categoryId, 3);
         assert.equal(sqlLookup.options.minPrice, 50);
@@ -63,6 +63,74 @@ describe("Unit: semantic book search orchestration", () => {
         assert.equal(result.total, 2);
         assert.equal(result.page, 1);
         assert.equal(result.limit, 2);
+    });
+
+    it("requests only topK candidates when no post-filter is active", async () => {
+        let sentToPython;
+        stubs.stub(aiSearchClient, "searchBooks", async (request) => {
+            sentToPython = request;
+            return [{ bookId: 12, score: 0.9 }];
+        });
+        stubs.stub(bookModel, "findClientBooksByIds", async () => ({
+            books: [{ id: 12, title: "Hit", price: 100 }],
+            total: 1,
+            page: 1,
+            limit: 3,
+            totalPages: 1,
+            priceRange: { min: 0, max: 1000 },
+        }));
+        stubs.stub(branchModel, "findDefault", async () => null);
+
+        await bookService.getSemanticClientBooks({ query: "backend", topK: 3 });
+
+        assert.deepEqual(sentToPython, { query: "backend", topK: 3 });
+    });
+
+    it("widens the candidate pool for filters and truncates back to topK in rank order", async () => {
+        const candidates = Array.from({ length: 20 }, (_, index) => ({
+            bookId: 100 + index,
+            score: 1 - index / 100,
+        }));
+        let sentToPython;
+        stubs.stub(aiSearchClient, "searchBooks", async (request) => {
+            sentToPython = request;
+            return candidates;
+        });
+        stubs.stub(bookModel, "findClientBooksByIds", async (bookIds, options) => {
+            assert.equal(bookIds.length, 20);
+            assert.equal(options.limit, 20);
+            const survivors = [0, 2, 5, 9, 13, 7].map((offset) => ({
+                id: 100 + offset,
+                title: `Book ${offset}`,
+                price: 100,
+            }));
+            return {
+                books: survivors,
+                total: survivors.length,
+                page: 1,
+                limit: 20,
+                totalPages: 1,
+                priceRange: { min: 0, max: 1000 },
+            };
+        });
+        stubs.stub(branchModel, "findDefault", async () => null);
+
+        const result = await bookService.getSemanticClientBooks({
+            query: "backend",
+            topK: 5,
+            categoryId: 7,
+        });
+
+        assert.deepEqual(sentToPython, { query: "backend", topK: 20 });
+        assert.deepEqual(
+            result.books.map((book) => book.id),
+            [100, 102, 105, 107, 109]
+        );
+        assert.equal(result.books[0].similarityScore, 1);
+        assert.equal(result.books.length, 5);
+        assert.equal(result.total, 5);
+        assert.equal(result.limit, 5);
+        assert.equal(result.totalPages, 1);
     });
 
     it("returns an empty result set when Python returns no candidates", async () => {

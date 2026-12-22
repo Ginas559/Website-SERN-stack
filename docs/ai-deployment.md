@@ -56,16 +56,15 @@ ALTER DATABASE [BookStore] SET ALLOW_SNAPSHOT_ISOLATION ON;
 Without it the export fails with an opaque `AggregateError`.
 
 ```bash
-sudo mkdir -p /etc/bookstore
-sudo chown -R "$USER" /etc/bookstore
-
 python3 -m venv /srv/bookstore/.venv-ai
 /srv/bookstore/.venv-ai/bin/pip install -r /srv/bookstore/requirements.txt
 ```
 
 Two environment files, neither committed (`.env*` is gitignored):
 
-`/srv/bookstore/.env.ai` — read by the Python service:
+`/srv/bookstore/.env.ai` — read by the Python service (`ai_service/config.py`
+loads it from the checkout root, and `deploy/ai-service.service` passes it to
+systemd through `EnvironmentFile`):
 
 ```text
 GEMINI_API_KEY=...
@@ -79,10 +78,36 @@ AI_DATA_DIR=/srv/bookstore/ai-data
 PYTHON_AI_SERVICE_URL=http://127.0.0.1:8001
 AI_INTERNAL_TOKEN=<same value as above>
 AI_INDEX_SYNC_ENABLED=true
+TRUST_PROXY=1
 ```
 
 `AI_INDEX_SYNC_ENABLED` stays `false` by default so local development and the
 test suite never call Gemini.
+
+### Rate limiting behind Nginx
+
+`POST /api/books/semantic-search` and `POST /api/auth/refresh` are rate limited
+per client IP (`req.ip`). When the Node API sits behind Nginx every socket peer
+is `127.0.0.1`, so without a trusted proxy those limiters bucket all customers
+together: one minute of combined traffic (or a single spammer) trips a `429` for
+everyone. `TRUST_PROXY` fixes this:
+
+- `TRUST_PROXY` is the number of reverse-proxy hops Express may trust from
+  `X-Forwarded-For`. It defaults to `1` when `NODE_ENV=production` and `false`
+  otherwise. Set it to your real hop count (`1` for a single Nginx in front).
+- Never set it higher than the number of proxies you actually run: a larger hop
+  count lets a client forge `X-Forwarded-For` and pick its own bucket.
+- Nginx must overwrite, not append, the client address, so a spoofed header from
+  the browser cannot survive. In the `location` that proxies to `:3000`:
+
+  ```nginx
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  ```
+
+  With `$remote_addr` (not `$proxy_add_x_forwarded_for`) Nginx rebuilds the
+  chain from the real socket, which is what one trusted hop expects.
+
 
 Environment variables beat the file: `GEMINI_API_KEY`, `GOOGLE_API_KEY` and
 `GOOGLE_GEMINI_BASE_URL` already exported in the shell win over `.env.ai`, so a
@@ -94,6 +119,12 @@ keeps everything else, and prints which source each setting came from. The
 virtualenv must exist at `.venv-ai` next to the repository root.
 
 ## Install the services
+
+> Staging EC2 (`Website-SERN-stack`) does **not** use these units: it runs
+> `bookstore-ai` under PM2, started by the GitHub Actions deploy workflow
+> (see [ai_aws_deploy_plan.md](ai_aws_deploy_plan.md)). The systemd units below
+> are the alternative for a VM without CI/CD. Never enable both — they fight
+> over port 8001.
 
 ```bash
 sudo cp deploy/ai-service.service /etc/systemd/system/ai-service.service

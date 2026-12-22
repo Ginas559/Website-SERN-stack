@@ -7,11 +7,38 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from ai_service.app import create_app
-from ai_service.index_builder import build_staging_index
+from ai_service.document_embedding import ApiKeyNotConfiguredError as DocumentApiKeyNotConfiguredError
+from ai_service.index_builder import (
+    InvalidEmbeddingError,
+    TransientEmbeddingProviderError,
+    build_staging_index,
+)
 from ai_service.tests.test_index_store import book_payload, stable_embedder
 
 
 TOKEN = "internal-test-token"
+
+
+class FailingBatchEmbedder:
+    """Batch context whose every embedding attempt raises the given error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+        self.calls: list[str] = []
+        self.entered = 0
+        self.exited = 0
+
+    def __call__(self, document: str) -> None:
+        self.calls.append(document)
+        raise self.error
+
+    def __enter__(self) -> "FailingBatchEmbedder":
+        self.entered += 1
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> bool:
+        self.exited += 1
+        return False
 
 
 class IndexEndpointTests(unittest.TestCase):
@@ -32,16 +59,23 @@ class IndexEndpointTests(unittest.TestCase):
             shutil.rmtree(output_dir)
         build_staging_index(snapshot, output_dir, stable_embedder)
 
-    def client(self, token: str | None = TOKEN) -> TestClient:
-        def document_embedder(document: str):
-            self.document_calls.append(document)
-            return stable_embedder(document)
+    def client(
+        self,
+        token: str | None = TOKEN,
+        document_embedder=None,
+        sync_embedder=None,
+    ) -> TestClient:
+        if document_embedder is None:
+            def document_embedder(document: str):
+                self.document_calls.append(document)
+                return stable_embedder(document)
 
         return TestClient(
             create_app(
                 index_dir=self.data_dir,
                 embedder=stable_embedder,
                 document_embedder=document_embedder,
+                sync_embedder=sync_embedder,
                 internal_token=token,
             )
         )
@@ -172,6 +206,94 @@ class IndexEndpointTests(unittest.TestCase):
         self.assertEqual(reloaded.status_code, 200)
         self.assertEqual(reloaded.json()["indexedBooks"], 3)
         self.assertEqual(fresh, 3)
+
+
+    def test_sync_fails_fast_when_the_api_key_is_missing(self) -> None:
+        class RefusingClient:
+            def __init__(self) -> None:
+                raise DocumentApiKeyNotConfiguredError("Gemini API key is not configured.")
+
+        headers = {"Authorization": f"Bearer {TOKEN}"}
+        payload = {
+            "books": [book_payload(i, f"Book {i}") for i in range(1, 101)],
+            "prune": False,
+        }
+        with self.client(sync_embedder=RefusingClient) as client:
+            response = client.post("/index/sync", json=payload, headers=headers)
+            health = client.get("/health")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("API key", response.json()["detail"])
+        self.assertEqual(self.document_calls, [])
+        self.assertEqual(health.json()["indexedBooks"], 2)
+
+    def test_sync_aborts_on_rate_limit_instead_of_listing_every_book(self) -> None:
+        batch = FailingBatchEmbedder(
+            TransientEmbeddingProviderError("Gemini returned HTTP 429.", retry_after=2)
+        )
+        headers = {"Authorization": f"Bearer {TOKEN}"}
+        payload = {
+            "books": [book_payload(i, f"Book {i}") for i in range(1, 101)],
+            "prune": False,
+        }
+        with self.client(sync_embedder=lambda: batch) as client:
+            before = client.get("/index/state", headers=headers).json()["revision"]
+            response = client.post("/index/sync", json=payload, headers=headers)
+            health = client.get("/health")
+            state = client.get("/index/state", headers=headers)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("rate limiting", response.json()["detail"])
+        self.assertEqual(len(batch.calls), 1, "sync must stop at the first provider error")
+        self.assertEqual(batch.entered, 1)
+        self.assertEqual(batch.exited, 1)
+        self.assertEqual(health.json()["indexedBooks"], 2)
+        self.assertEqual(state.json()["revision"], before)
+
+    def test_sync_reuses_one_batch_embedder_and_records_per_book_data_errors(self) -> None:
+        class FlakyBatch:
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+                self.entered = 0
+                self.exited = 0
+
+            def __call__(self, document: str):
+                self.calls.append(document)
+                if "RejectMe" in document:
+                    raise InvalidEmbeddingError("embedding rejected for this document")
+                return stable_embedder(document)
+
+            def __enter__(self) -> "FlakyBatch":
+                self.entered += 1
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback) -> bool:
+                self.exited += 1
+                return False
+
+        batch = FlakyBatch()
+        headers = {"Authorization": f"Bearer {TOKEN}"}
+        payload = {
+            "books": [
+                book_payload(1, "Dune"),
+                book_payload(5, "RejectMe"),
+                book_payload(6, "Fresh"),
+            ],
+            "prune": False,
+        }
+        with self.client(sync_embedder=lambda: batch) as client:
+            response = client.post("/index/sync", json=payload, headers=headers)
+            health = client.get("/health")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["unchanged"], 1)
+        self.assertEqual(body["added"], 1)
+        self.assertEqual([error["bookId"] for error in body["errors"]], [5])
+        self.assertEqual(health.json()["indexedBooks"], 3)
+        self.assertEqual(batch.entered, 1)
+        self.assertEqual(batch.exited, 1)
+        self.assertEqual(len(batch.calls), 2)
 
 
 if __name__ == "__main__":

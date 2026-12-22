@@ -24,7 +24,6 @@ from .index_builder import (
     METRIC,
     NORMALIZATION,
     ArtifactValidationError,
-    IndexBuildError,
     InvalidBookDataError,
     InvalidEmbeddingError,
     _metadata_ids,
@@ -154,12 +153,13 @@ class IndexedBookStore:
 
     def search(self, vector: np.ndarray, top_k: int) -> list[dict[str, float | int]]:
         query = validate_embedding(vector)
-        if self.indexed_books == 0:
-            return []
-        scores, book_ids = self._index.search(
-            np.ascontiguousarray(query.reshape(1, VECTOR_DIMENSION), dtype=np.float32),
-            min(top_k, self.indexed_books),
-        )
+        with self._lock:
+            if self.indexed_books == 0:
+                return []
+            scores, book_ids = self._index.search(
+                np.ascontiguousarray(query.reshape(1, VECTOR_DIMENSION), dtype=np.float32),
+                min(top_k, self.indexed_books),
+            )
         return [
             {"bookId": int(book_id), "score": float(score)}
             for score, book_id in zip(scores[0], book_ids[0])
@@ -246,23 +246,31 @@ class IndexedBookStore:
         with self._lock:
             snapshot = (dict(self._books), dict(self._vectors), dict(self._fingerprints))
 
-            for book in normalized:
-                try:
-                    report[self.upsert(book, embedder, persist=False)] += 1
-                except (InvalidEmbeddingError, InvalidBookDataError, IndexBuildError) as error:
-                    report["errors"].append({"bookId": book["id"], "reason": str(error)})
+            try:
+                for book in normalized:
+                    try:
+                        report[self.upsert(book, embedder, persist=False)] += 1
+                    except (InvalidEmbeddingError, InvalidBookDataError) as error:
+                        report["errors"].append({"bookId": book["id"], "reason": str(error)})
 
-            if prune:
-                wanted = {int(book["id"]) for book in normalized}
-                for book_id in [bid for bid in self.book_ids if bid not in wanted]:
-                    if len(self._books) == 1:
-                        report["errors"].append({
-                            "bookId": book_id,
-                            "reason": "pruning would leave the index empty",
-                        })
-                        break
-                    if self.remove(book_id, persist=False):
-                        report["removed"] += 1
+                if prune:
+                    wanted = {int(book["id"]) for book in normalized}
+                    for book_id in [bid for bid in self.book_ids if bid not in wanted]:
+                        if len(self._books) == 1:
+                            report["errors"].append({
+                                "bookId": book_id,
+                                "reason": "pruning would leave the index empty",
+                            })
+                            break
+                        if self.remove(book_id, persist=False):
+                            report["removed"] += 1
+            except Exception:
+                # Provider-level failures (missing API key, rate limit, unknown
+                # outcome) must abort the batch without leaving half-applied
+                # in-memory mutations behind.
+                self._books, self._vectors, self._fingerprints = snapshot
+                self._index = self._build_index()
+                raise
 
             changed = report["added"] or report["updated"] or report["removed"]
             if changed:

@@ -18,8 +18,35 @@ if (!Number.isSafeInteger(pythonAiIndexSyncTimeoutMs) || pythonAiIndexSyncTimeou
     throw new Error("AI_INDEX_SYNC_TIMEOUT_MS must be a positive integer.");
 }
 
+// Behind Nginx every socket peer is 127.0.0.1, so rate limiters keyed on
+// req.ip would collapse all clients onto one bucket unless Express trusts the
+// X-Forwarded-For header. Trust is opt-in and hop-counted: trusting more hops
+// than there are proxies lets a client spoof its own IP, so off-proxy runs
+// (dev/test) stay false and cannot be forged.
+function parseTrustProxy(value, isProduction) {
+    const raw = value === undefined ? "" : String(value).trim().toLowerCase();
+    if (raw === "") {
+        return isProduction ? 1 : false;
+    }
+    if (raw === "false" || raw === "0") {
+        return false;
+    }
+    if (raw === "true") {
+        return 1;
+    }
+    const hops = Number(raw);
+    if (Number.isInteger(hops) && hops > 0) {
+        return hops;
+    }
+    throw new Error("TRUST_PROXY must be a positive hop count, 'true', or 'false'.");
+}
+
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY, process.env.NODE_ENV === "production");
+
 module.exports = {
     port: Number(process.env.PORT || 3000),
+    trustProxy,
+    parseTrustProxy,
     clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
     pythonAiServiceUrl: process.env.PYTHON_AI_SERVICE_URL || "http://127.0.0.1:8001",
     pythonAiServiceTimeoutMs,

@@ -8,7 +8,9 @@ import numpy as np
 
 from ai_service.config import VECTOR_DIMENSION
 from ai_service.index_builder import (
+    EmbeddingProviderError,
     InvalidBookDataError,
+    InvalidEmbeddingError,
     build_staging_index,
     validate_artifacts,
 )
@@ -153,6 +155,44 @@ class IndexedBookStoreTests(unittest.TestCase):
         self.assertEqual(report["updated"], 1)
         self.assertEqual(report["removed"], 0)
         self.assertEqual(self.store.book_ids, [1, 4])
+
+    def test_sync_propagates_provider_errors_and_restores_memory(self) -> None:
+        class FailingEmbedder(CountingEmbedder):
+            def __call__(self, document: str) -> np.ndarray:
+                vector = super().__call__(document)
+                if "Fresh" in document:
+                    raise EmbeddingProviderError("Gemini rejected the embedding request.")
+                return vector
+
+        embedder = FailingEmbedder()
+        with self.assertRaises(EmbeddingProviderError):
+            self.store.sync(
+                [book_payload(5, "Halfway"), book_payload(6, "Fresh")],
+                embedder,
+                prune=False,
+            )
+
+        self.assertEqual(self.store.book_ids, [1, 4])
+        self.assertEqual(self.revision(), 0)
+        reloaded = IndexedBookStore.load(self.active_dir)
+        self.assertEqual(reloaded.book_ids, [1, 4])
+
+    def test_sync_keeps_processing_after_a_per_book_embedding_error(self) -> None:
+        class RejectingEmbedder(CountingEmbedder):
+            def __call__(self, document: str) -> np.ndarray:
+                if "RejectMe" in document:
+                    raise InvalidEmbeddingError("embedding rejected")
+                return super().__call__(document)
+
+        report = self.store.sync(
+            [book_payload(5, "RejectMe"), book_payload(6, "Fresh")],
+            RejectingEmbedder(),
+            prune=False,
+        )
+
+        self.assertEqual(report["added"], 1)
+        self.assertEqual([error["bookId"] for error in report["errors"]], [5])
+        self.assertEqual(self.store.book_ids, [1, 4, 6])
 
     def test_removing_the_last_book_is_refused(self) -> None:
         self.store.remove(4)

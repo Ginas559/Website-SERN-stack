@@ -86,6 +86,9 @@ function getSemanticSearchErrorMessage(error) {
     return 'Dịch vụ tìm kiếm trả về kết quả không hợp lệ. Vui lòng thử lại.'
   }
   const status = error?.status || error?.response?.status
+  if (status === 429) {
+    return 'Bạn tìm kiếm quá nhanh. Vui lòng chờ một lát rồi thử lại.'
+  }
   if (status === 502 || status === 503) {
     return 'Dịch vụ tìm kiếm ngữ nghĩa hiện không khả dụng. Vui lòng thử lại sau.'
   }
@@ -493,7 +496,7 @@ function App() {
           !Number.isInteger(book.id) ||
           book.id <= 0 ||
           typeof book.title !== 'string' ||
-          typeof book.author !== 'string' ||
+          !(book.author === null || typeof book.author === 'string') ||
           typeof book.price !== 'number' ||
           !Number.isFinite(book.price)
         )

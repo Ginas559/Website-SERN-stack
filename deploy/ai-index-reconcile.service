@@ -7,4 +7,4 @@ User=ubuntu
 Group=ubuntu
 WorkingDirectory=/srv/bookstore/server
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/npm run ai:index:reconcile
+ExecStart=/usr/bin/npm run ai:reconcile

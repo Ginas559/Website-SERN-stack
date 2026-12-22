@@ -2,9 +2,17 @@ const express = require("express");
 const { body, query, param } = require("express-validator");
 const controller = require("../controllers/bookController");
 const validate = require("../middleware/validateMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
 const MAX_INT32 = 2147483647;
+
+// Mỗi truy vấn ngữ nghĩa đốt một lượt gọi Gemini nên chặn spam theo IP.
+const semanticSearchRateLimiter = createRateLimiter({
+    name: "semantic-search",
+    maxRequests: process.env.SEMANTIC_SEARCH_RATE_LIMIT_MAX || 30,
+    windowMs: process.env.SEMANTIC_SEARCH_RATE_LIMIT_WINDOW_MS || 60 * 1000,
+});
 
 router.get(
     "/",
@@ -24,6 +32,7 @@ router.get(
 
 router.post(
     "/semantic-search",
+    semanticSearchRateLimiter,
     [
         body().custom((_, { req }) => {
             const allowedFields = new Set([

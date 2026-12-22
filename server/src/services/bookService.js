@@ -506,7 +506,17 @@ async function getSemanticClientBooks(options = {}) {
         throw new AppError("topK phải là số nguyên từ 1 đến 20.", 400);
     }
 
-    const candidates = await aiSearchClient.searchBooks({ query, topK });
+    // Khi có bộ lọc, FAISS phải trả nhiều ứng viên hơn topK vì SQL sẽ loại bớt;
+    // giới hạn 20 là mức tối đa AI service nhận cho một truy vấn.
+    const semanticFiltersActive = ["categoryId", "minPrice", "maxPrice"].some((field) => {
+        const value = options[field];
+        return value !== undefined && value !== null && value !== "";
+    });
+    const candidateTopK = semanticFiltersActive
+        ? Math.min(20, Math.max(topK * 4, 20))
+        : topK;
+
+    const candidates = await aiSearchClient.searchBooks({ query, topK: candidateTopK });
     const candidateIds = candidates.map((candidate) => candidate.bookId);
     const rankById = new Map(candidates.map((candidate, rank) => [
         candidate.bookId,
@@ -517,7 +527,7 @@ async function getSemanticClientBooks(options = {}) {
         ...options,
         search: "",
         page: 1,
-        limit: topK,
+        limit: candidateIds.length || topK,
         sort: "newest",
         bookIds: candidateIds,
     });
@@ -529,7 +539,16 @@ async function getSemanticClientBooks(options = {}) {
         }))
         .sort((left, right) =>
             rankById.get(Number(left.id)).rank - rankById.get(Number(right.id)).rank
-        );
+        )
+        .slice(0, topK);
+
+    result.total = result.books.length;
+    if (result.limit !== undefined) {
+        result.limit = topK;
+    }
+    if (result.totalPages !== undefined) {
+        result.totalPages = result.books.length > 0 ? 1 : 0;
+    }
 
     return result;
 }

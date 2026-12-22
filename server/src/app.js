@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
-const { clientUrl } = require("./config/config");
+const { clientUrl, trustProxy } = require("./config/config");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const webRoutes = require("./routes/webRoutes");
@@ -29,6 +29,9 @@ const communityRoutes = require("./routes/communityRoutes");
 const errorHandler = require("./middleware/errorMiddleware");
 
 const app = express();
+
+// So req.ip is the real client behind Nginx; rate limiters key on it.
+app.set("trust proxy", trustProxy);
 
 app.use(cors({ origin: clientUrl, credentials: true }));
 app.use(express.json({ limit: "10kb" }));

@@ -131,6 +131,7 @@ describe('App semantic book search', () => {
   })
 
   it.each([
+    [429, 'Bạn tìm kiếm quá nhanh. Vui lòng chờ một lát rồi thử lại.'],
     [502, 'Dịch vụ tìm kiếm ngữ nghĩa hiện không khả dụng. Vui lòng thử lại sau.'],
     [503, 'Dịch vụ tìm kiếm ngữ nghĩa hiện không khả dụng. Vui lòng thử lại sau.'],
     [504, 'Yêu cầu tìm kiếm mất quá nhiều thời gian. Vui lòng thử lại.'],
@@ -238,6 +239,21 @@ describe('App semantic book search', () => {
     expect(await screen.findByText('Kết quả sau khi thử lại')).toBeInTheDocument()
     expect(semanticSearch).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Semantic Search' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('accepts a result book whose author is null', async () => {
+    const user = userEvent.setup()
+    const authorlessBook = { ...makeBook(41, 'Sách giấu tên'), author: null }
+    vi.spyOn(bookService, 'semanticSearch').mockResolvedValue(searchEnvelope([authorlessBook]))
+    renderApp()
+
+    await waitFor(() => expect(bookService.getAll).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: 'Semantic Search' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm kiếm sách theo ý nghĩa' }), 'sách không tác giả')
+    await user.click(screen.getByRole('button', { name: 'Gửi tìm kiếm ngữ nghĩa' }))
+
+    expect(await screen.findByText('Sách giấu tên')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('handles a malformed semantic response without exposing technical details', async () => {

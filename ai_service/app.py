@@ -1,6 +1,6 @@
 import hmac
 import logging
-from contextlib import asynccontextmanager
+from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from pathlib import Path
 from typing import Callable
 
@@ -42,6 +42,7 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 Embedder = Callable[[str], np.ndarray]
+BatchEmbedder = Callable[[], AbstractContextManager[Embedder]]
 
 
 def embed_document(document: str) -> np.ndarray:
@@ -53,9 +54,18 @@ def create_app(
     index_dir: Path = AI_DATA_DIR,
     embedder: Embedder = embed_query,
     document_embedder: Embedder = embed_document,
+    sync_embedder: BatchEmbedder | None = None,
     internal_token: str | None = None,
 ) -> FastAPI:
     token = get_internal_token() if internal_token is None else internal_token
+    # One Gemini client per sync batch instead of one per book. Injected test
+    # embedders stay plain callables wrapped in a no-op context.
+    if sync_embedder is None:
+        sync_embedder = (
+            GeminiDocumentEmbedder
+            if document_embedder is embed_document
+            else lambda: nullcontext(document_embedder)
+        )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -253,7 +263,8 @@ def create_app(
             raise HTTPException(status_code=503, detail="Writable index is unavailable.")
 
         try:
-            report = store.sync(request.books, document_embedder, request.prune)
+            with sync_embedder() as batch_embedder:
+                report = store.sync(request.books, batch_embedder, request.prune)
         except HTTPException:
             raise
         except (
