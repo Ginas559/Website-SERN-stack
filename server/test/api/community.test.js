@@ -52,7 +52,7 @@ function makePost(overrides = {}) {
         bookId: null,
         createdAt: "2026-12-19T00:00:00.000Z",
         updatedAt: "2026-12-19T00:00:00.000Z",
-        author: { id: OWNER_ID, fullName: "Owner", username: "owner", avatar: null, role: "Customer" },
+        author: { id: OWNER_ID, fullName: "Owner", avatar: null, role: "Customer" },
         book: null,
         likeCount: 0,
         commentCount: 0,
@@ -275,7 +275,6 @@ describe("API: Community posts and highlights", () => {
                 ? {
                     id: OWNER_ID,
                     fullName: "Owner",
-                    username: "owner",
                     avatar: null,
                     role: "Customer",
                     createdAt: "2026-01-01T00:00:00.000Z",
@@ -290,7 +289,7 @@ describe("API: Community posts and highlights", () => {
         assert.equal(response.status, 200);
         assert.equal(response.body.status, "success");
         assert.deepEqual(Object.keys(response.body.data).sort(), [
-            "avatar", "createdAt", "fullName", "id", "postCount", "role", "totalComments", "totalLikes", "username",
+            "avatar", "createdAt", "fullName", "id", "postCount", "role", "totalComments", "totalLikes",
         ]);
         assert.equal(response.body.data.email, undefined);
         assert.equal(response.body.data.phone, undefined);

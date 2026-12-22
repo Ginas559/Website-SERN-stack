@@ -91,8 +91,7 @@ function assertSameMessage(existing, content, hasImage = false) {
 function addSenderDetails(message, user) {
     return {
         ...message,
-        senderName: message.senderName || user.fullName || user.username || null,
-        senderUsername: message.senderUsername || user.username || null,
+        senderName: message.senderName || user.fullName || null,
         senderRole: message.senderRole || user.role
     };
 }
@@ -102,7 +101,9 @@ function projectMessageForRole(message, role) {
         return message;
     }
 
-    return { ...message, senderName: null, senderUsername: null };
+    const visibleMessage = { ...message };
+    delete visibleMessage.senderUsername;
+    return { ...visibleMessage, senderName: null };
 }
 
 function normalizeRecipientIds(ids, senderId) {

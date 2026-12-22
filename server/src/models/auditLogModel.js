@@ -73,7 +73,6 @@ async function findAll({ page = 1, limit = 20, actorUserId, action, entityType, 
     const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const result = await request.query(`
         SELECT ${auditColumns.split(", ").map((column) => `l.${column}`).join(", ")},
-               u.username AS actor_username,
                u.full_name AS actor_full_name
         FROM dbo.admin_audit_logs l
         LEFT JOIN dbo.Users u ON u.id = l.actor_user_id

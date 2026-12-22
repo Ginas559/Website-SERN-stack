@@ -227,7 +227,7 @@ describe('Client UI/Component Flow Tests', () => {
       data: [{
         id: 1,
         createdAt: '2026-12-04T08:00:00.000Z',
-        actor_username: 'admin01',
+        actor_full_name: 'Admin One',
         action: 'UPDATE_BOOK',
         entity_type: 'BOOK',
         entity_id: 42,
@@ -240,7 +240,7 @@ describe('Client UI/Component Flow Tests', () => {
     render(<AdminAuditLogTable />)
 
     expect(await screen.findByText('UPDATE_BOOK')).toBeInTheDocument()
-    expect(screen.getByText(/admin01/)).toBeInTheDocument()
+    expect(screen.getByText('Admin One')).toBeInTheDocument()
     expect(screen.getAllByText('title', { exact: true }).length).toBe(2)
     expect(screen.getAllByText('Cu', { exact: true }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Moi', { exact: true }).length).toBeGreaterThan(0)

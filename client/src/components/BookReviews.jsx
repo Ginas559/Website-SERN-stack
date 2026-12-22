@@ -26,7 +26,7 @@ const DEFAULT_PURCHASE_STATUS = {
 }
 
 function getAuthorDisplay(item, fallbackName = 'Khách hàng') {
-  const displayName = item?.user_full_name || item?.full_name || item?.user_username || item?.username || fallbackName
+  const displayName = item?.user_full_name || item?.full_name || fallbackName
   const avatarUrl = item?.user_avatar || item?.avatar || ''
   return { displayName, avatarUrl }
 }
@@ -35,7 +35,6 @@ function resolveReplyTargetAndContent(reply, rootAuthorName, candidateNames = []
   const rawValue = String(reply?.value || '').trim()
   const fallbackTarget =
     reply?.parent_user_full_name ||
-    reply?.parent_user_username ||
     rootAuthorName ||
     ''
 

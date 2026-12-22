@@ -71,7 +71,6 @@ describe("API: Admin staff account creation", () => {
             insertedUsers.push(data);
             return {
                 id: data.id,
-                username: data.username,
                 full_name: data.fullName,
                 email: data.email,
                 role: data.role,

@@ -10,7 +10,6 @@ const messageSelectBody = `msg.id,
                     msg.conversation_id AS conversationId,
                     msg.sender_id AS senderId,
                     sender.full_name AS senderName,
-                    sender.username AS senderUsername,
                     sender.role AS senderRole,
                     msg.content,
                     msg.image_url AS imageUrl,
@@ -119,7 +118,6 @@ async function getUserContext(userId, executor = null, lockMode = "none") {
         .query(`SELECT TOP 1
                     u.id,
                     u.role,
-                    u.username,
                     u.full_name AS fullName,
                     u.branch_id AS branchId,
                     u.isDelete,
@@ -136,7 +134,7 @@ async function listBranchManagers(branchId) {
     const request = await createRequest();
     const result = await request
         .input("branchId", sql.Int, branchId)
-        .query(`SELECT id, username, full_name AS fullName, role
+        .query(`SELECT id, full_name AS fullName, role
                 FROM dbo.Users
                 WHERE role = 'Manager'
                   AND branch_id = @branchId
@@ -155,7 +153,7 @@ async function listBranchManagers(branchId) {
 
 async function listChatAdmins() {
     const request = await createRequest();
-    const result = await request.query(`SELECT id, username, full_name AS fullName, role
+    const result = await request.query(`SELECT id, full_name AS fullName, role
                                         FROM dbo.Users
                                         WHERE role = 'Admin'
                                           AND isDelete = 0
@@ -289,7 +287,6 @@ async function listConversations(user, { page, limit }) {
                     branch.name AS branchName,
                     branch.code AS branchCode,
                     customer.full_name AS customerName,
-                    customer.username AS customerUsername,
                     CASE
                         WHEN @role = 'Employee' AND c.conversation_type = 'CUSTOMER_BRANCH'
                         THEN customer.avatar

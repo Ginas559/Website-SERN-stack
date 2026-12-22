@@ -26,7 +26,7 @@
 | `TC-UNIT-DISC-03` | AC-DISC-04 (KAN-113 Kiểm tra mã) | Positive + Negative | Chặn mã không tồn tại, chưa đến ngày, hết hạn, hết lượt sử dụng | Ném `AppError 400/404`; mã hợp lệ trả về uppercase | Automated (Pass) |
 | `TC-UNIT-DISC-04` | AC-DISC-05 (KAN-114 Áp dụng KM) | Positive + Negative | Chặn đơn chưa đạt giá trị tối thiểu; tính tổng với `BOOK10` và `FREESHIP25` | Tính đúng `discountAmount` và `finalTotal` | Automated (Pass) |
 | `TC-UNIT-AUTH-01` | AC-AUTH-01 (JWT Token) | Positive | Tạo và giải mã Access Token & Refresh Token | Payload khớp `id`, `role`, `tokenId` | Automated (Pass) |
-| `TC-UNIT-AUTH-02` | AC-AUTH-02 (Đăng ký tài khoản) | Positive + Negative | Đăng ký thành công (chuẩn hóa email) và chặn trùng `username`/`email` (`409`) | Trả user role `Customer`; trùng ném `AppError 409` | Automated (Pass) |
+| `TC-UNIT-AUTH-02` | AC-AUTH-02 (Đăng ký tài khoản) | Positive + Negative | Đăng ký thành công (chuẩn hóa email) và chặn trùng email (`409`) | Trả user role `Customer`; trùng ném `AppError 409` | Automated (Pass) |
 | `TC-UNIT-AUTH-03` | AC-AUTH-03 (Đăng nhập) | Positive + Negative | Chặn sai mật khẩu (`401`), tài khoản bị khóa (`403` + lý do), cấp token hợp lệ | Trả `accessToken` & `refreshToken` khi hợp lệ | Automated (Pass) |
 | `TC-UNIT-AUTH-04` | AC-AUTH-04 (Refresh Rotation) | Positive + Negative | Xoay vòng refresh token hợp lệ và chặn token rỗng/sai/đã thu hồi (`401`) | Cấp cặp token mới hoặc ném `401` | Automated (Pass) |
 | `TC-UNIT-CART-01` | AC-CART-01 (KAN-88 Validate input) | Negative + Boundary | Chặn `bookId` (`0`, `-3`, `"abc"`) và `quantity` (`0`, `1.5`, `1001`) | Ném `AppError 400` | Automated (Pass) |

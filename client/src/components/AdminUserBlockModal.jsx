@@ -53,7 +53,7 @@ function AdminUserBlockModal({
         <form onSubmit={handleSubmit} className="admin-modal-form">
           <p className="admin-block-warning-text">
             Bạn đang thực hiện khóa tài khoản của người dùng{' '}
-            <strong>{user.full_name || user.username}</strong> (<code>@{user.username}</code>).
+            <strong>{user.full_name || user.fullName}</strong>.
             Người dùng này sẽ bị hủy toàn bộ phiên đăng nhập hiện tại và không thể truy cập hệ thống.
           </p>
 

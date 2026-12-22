@@ -21,7 +21,7 @@ function makePost(overrides = {}) {
         bookId: null,
         createdAt: new Date("2026-12-19T00:00:00Z"),
         updatedAt: new Date("2026-12-19T00:00:00Z"),
-        author: { id: OWNER_ID, fullName: "Owner", username: "owner", avatar: null, role: "Customer" },
+        author: { id: OWNER_ID, fullName: "Owner", avatar: null, role: "Customer" },
         book: null,
         likeCount: 0,
         commentCount: 0,
@@ -135,7 +135,6 @@ test("getMemberProfile validates the uuid, forwards to the model and 404s on unk
         return {
             id: OWNER_ID,
             fullName: "Owner",
-            username: "owner",
             avatar: null,
             role: "Customer",
             createdAt: new Date("2026-01-01T00:00:00Z"),
@@ -158,7 +157,7 @@ test("getMemberProfile validates the uuid, forwards to the model and 404s on unk
 
     const profile = await communityService.getMemberProfile(` ${OWNER_ID} `);
     assert.deepEqual(Object.keys(profile).sort(), [
-        "avatar", "createdAt", "fullName", "id", "postCount", "role", "totalComments", "totalLikes", "username",
+        "avatar", "createdAt", "fullName", "id", "postCount", "role", "totalComments", "totalLikes",
     ]);
     assert.equal(profile.postCount, 3);
     assert.equal(lookups, 2);

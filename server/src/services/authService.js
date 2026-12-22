@@ -16,7 +16,7 @@ const STAFF_ROLES = new Set(["Shipper", "Manager", "Employee"]);
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 const publicUser = (user) => {
-    return { id: user.id, username: user.username, fullName: user.full_name, email: user.email, role: user.role };
+    return { id: user.id, fullName: user.full_name, email: user.email, role: user.role };
 };
 
 function refreshExpiresAt() {
@@ -121,13 +121,11 @@ async function issueTokens(user) {
     return { accessToken: generateAccessToken(user), refreshToken: generateRefreshToken(user, tokenId) };
 }
 
-async function register({ username, fullName, email, phone, address, password }) {
-    username = username.trim();
+async function register({ fullName, email, phone, address, password }) {
     fullName = fullName.trim();
     email = normalizeEmail(email);
     phone = phone.trim();
     address = address.trim();
-    if (await userModel.findByUsername(username)) throw new AppError("Username đã được sử dụng.", 409);
     const existingUser = await userModel.findByEmail(email);
     if (existingUser) {
         if (Number(existingUser.isVerified) === 1) {
@@ -144,7 +142,6 @@ async function register({ username, fullName, email, phone, address, password })
     try {
         createdUser = await userModel.createPendingUserWithEmailOtp({
             id,
-            username,
             fullName,
             email,
             phone,
@@ -161,7 +158,7 @@ async function register({ username, fullName, email, phone, address, password })
                     code: "EMAIL_ALREADY_REGISTERED"
                 });
             }
-            throw new AppError("Username hoặc email đã được sử dụng.", 409);
+            throw new AppError("Email đã được sử dụng.", 409);
         }
         throw error;
     }
@@ -215,13 +212,11 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
     }
 
     const id = uuidv4();
-    const username = `staff_${id}`;
     const { otp, otpHash, expiresAt } = createEmailOtp(id);
     let createdUser;
     try {
         createdUser = await userModel.createPendingUserWithEmailOtp({
             id,
-            username,
             fullName,
             email,
             phone,
@@ -256,8 +251,8 @@ async function createStaffAccount({ fullName, email, phone, address, cccd, passw
                     code: "CCCD_ALREADY_REGISTERED"
                 });
             }
-            throw new AppError("Không thể tạo username duy nhất. Vui lòng thử lại.", 409, error, {
-                code: "USERNAME_GENERATION_CONFLICT"
+            throw new AppError("Không thể tạo tài khoản. Vui lòng thử lại.", 409, error, {
+                code: "ACCOUNT_CREATION_CONFLICT"
             });
         }
         throw error;

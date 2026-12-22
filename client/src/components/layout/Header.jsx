@@ -43,7 +43,7 @@ export default function Header({
     ? user.fullName.length > 12
       ? 'Tài khoản'
       : user.fullName
-    : user?.username || 'Tài khoản'
+    : user?.email || 'Tài khoản'
 
   return (
     <header className="lumina-header-root">

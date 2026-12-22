@@ -63,7 +63,7 @@ router.get(
             .toInt(),
         query("sortBy")
             .optional()
-            .isIn(["createdAt", "updatedAt", "username", "email", "full_name", "phone_number"])
+            .isIn(["createdAt", "updatedAt", "email", "full_name", "phone_number"])
             .withMessage("Trường sắp xếp không hợp lệ.")
             .bail(),
         query("sortOrder")

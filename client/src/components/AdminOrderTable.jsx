@@ -837,7 +837,7 @@ function AdminOrderTable({
                   <option value="">{shippersLoading ? 'Đang tải danh sách shipper...' : 'Chọn shipper đang hoạt động'}</option>
                   {eligibleShippers.map((shipper) => {
                     const shipperBranch = describeShipperBranch(shipper)
-                    return <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.username} — {shipper.email}{shipperBranch ? ` (${shipperBranch})` : ''}</option>
+                    return <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.email} — {shipper.email}{shipperBranch ? ` (${shipperBranch})` : ''}</option>
                   })}
                 </select>
                 {!shippersLoading && eligibleShippers.length === 0 && <small>Chi nhánh này hiện chưa có shipper nào đang hoạt động.</small>}

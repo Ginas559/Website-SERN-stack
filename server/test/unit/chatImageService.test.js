@@ -75,7 +75,6 @@ function customer() {
     return {
         id: "customer-1",
         role: "Customer",
-        username: "customer.one",
         fullName: "Customer One",
         branchId: null,
         branchIsDeleted: null,
