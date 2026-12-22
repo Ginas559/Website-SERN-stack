@@ -53,7 +53,7 @@ async function findAll(transaction = null) {
     return result.recordset;
 }
 
-async function upsertPolicies(entries = [], updatedBy = null, expectedUpdatedAt = null) {
+async function upsertPolicies(entries = [], updatedBy = null, expectedUpdatedAt = null, concurrencyKeys = null) {
     if (!Array.isArray(entries) || entries.length === 0) {
         return [];
     }
@@ -64,7 +64,7 @@ async function upsertPolicies(entries = [], updatedBy = null, expectedUpdatedAt 
 
     try {
         if (expectedUpdatedAt) {
-            const keys = entries.map((entry) => entry.policyKey);
+            const keys = concurrencyKeys || entries.map((entry) => entry.policyKey);
             const currentRows = await findByKeys(keys, transaction);
             let latestTime = 0;
             for (const row of currentRows) {

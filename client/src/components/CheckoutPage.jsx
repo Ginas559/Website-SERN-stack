@@ -12,10 +12,8 @@ import {
 } from '../utils/addressHelper';
 import { MapPinIcon, TruckIcon, CreditCardIcon, TagIcon, MaterialCommunityIcon } from './common/Icons';
 import {
-    useShippingRule,
     calculateDiscountedUnitPrice,
     calculateSelectedItemsTotals,
-    calculateShippingFee,
     getPaymentMethodLabel
 } from '../utils/pricing';
 import './Checkout.css';
@@ -263,9 +261,10 @@ function CheckoutPage({
         return Math.min(20000, Math.max(300, selectedCount * 350));
     }, [selectedCount]);
 
-    const shippingRule = useShippingRule();
     const quoteAddress = activeAddress.trim();
-    const shippingQuoteKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const parsedSelectedBranchId = Number(selectedBranchId);
+    const hasValidSelectedBranch = Number.isInteger(parsedSelectedBranchId) && parsedSelectedBranchId > 0;
+    const shippingQuoteKey = `${hasValidSelectedBranch ? parsedSelectedBranchId : 'none'}|${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
     const previousShippingQuoteKeyRef = useRef(shippingQuoteKey);
 
     useEffect(() => {
@@ -279,6 +278,19 @@ function CheckoutPage({
 
     useEffect(() => {
         let isCurrent = true;
+        Promise.resolve().then(() => {
+            if (!isCurrent) return;
+            setShippingDetail(null);
+            setIsLoadingFee(false);
+            setShippingError('');
+        });
+
+        if (!hasValidSelectedBranch) {
+            return () => {
+                isCurrent = false;
+            };
+        }
+
         if (!selectedProvinceId || !selectedDistrictId || !selectedWardCode) {
             Promise.resolve().then(() => {
                 if (!isCurrent) return;
@@ -296,7 +308,6 @@ function CheckoutPage({
                 if (!isCurrent) return;
                 setIsLoadingFee(true);
                 setShippingError('');
-                const parsedBranchId = Number(selectedBranchId);
                 return shippingService.calculateFee({
                     provinceId: Number(selectedProvinceId),
                     toDistrictId: Number(selectedDistrictId),
@@ -304,8 +315,7 @@ function CheckoutPage({
                     orderTotal: subtotal,
                     weightInGrams: estimatedWeightGrams,
                     address: quoteAddress,
-                    // KAN-204: noi thanh tinh km tu dung chi nhánh khach hang chon lay hang
-                    ...(Number.isInteger(parsedBranchId) && parsedBranchId > 0 ? { branchId: parsedBranchId } : {})
+                    branchId: parsedSelectedBranchId
                 });
             })
             .then((res) => {
@@ -325,7 +335,7 @@ function CheckoutPage({
         return () => {
             isCurrent = false;
         };
-    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, selectedBranchId]);
+    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, parsedSelectedBranchId, hasValidSelectedBranch]);
 
     const isNonHcmAddress = useMemo(() => {
         if (selectedProvinceId) {
@@ -353,9 +363,12 @@ function CheckoutPage({
         && numericShippingFee >= 0
         ? numericShippingFee
         : null;
-    const currentShippingFee = quotedShippingFee
-        ?? (isNonHcmAddress ? 38000 : calculateShippingFee(subtotal, shippingRule));
-    const customerShippingFee = Math.max(0, currentShippingFee - appliedShippingDiscount);
+    const currentShippingFee = !hasValidSelectedBranch
+        ? null
+        : quotedShippingFee ?? (isNonHcmAddress ? 38000 : null);
+    const customerShippingFee = currentShippingFee === null
+        ? 0
+        : Math.max(0, currentShippingFee - appliedShippingDiscount);
     const finalTotal = Math.max(0, subtotal - appliedDiscount + customerShippingFee);
 
     const internalQuote = currentShippingDetail?.deliveryType === 'INTERNAL' ? currentShippingDetail : null;
@@ -366,11 +379,9 @@ function CheckoutPage({
         if (!Number.isFinite(quotedDistanceKm)) return 'Chưa xác định được quãng đường nên đang áp dụng phí tiêu chuẩn.';
         const perKmFee = Number(internalQuote.perKmFee) || 0;
         const minFee = Number(internalQuote.minFee) || 0;
-        const maxFee = Number(internalQuote.maxFee) || 0;
         const rawFee = Math.round((quotedDistanceKm * perKmFee) / 1000) * 1000;
         const formula = `${quotedDistanceKm.toFixed(1)} km × ${formatCurrency(perKmFee)}/km = ${formatCurrency(rawFee)}`;
         if (rawFee < minFee) return `${formula}, thu mức tối thiểu ${formatCurrency(minFee)}.`;
-        if (rawFee > maxFee) return `${formula}, thu mức tối đa ${formatCurrency(maxFee)}.`;
         return `${formula}.`;
     })();
 
@@ -992,10 +1003,14 @@ function CheckoutPage({
                                         <span className="shipping-subtitle">Thời gian giao dự kiến: {displayEstimatedDelivery}</span>
                                     </div>
                                     <div>
-                                        {shippingError ? (
+                                        {!hasValidSelectedBranch ? (
+                                            <span className="shipping-loading-text">Vui lòng chọn chi nhánh để tính phí vận chuyển.</span>
+                                        ) : shippingError ? (
                                             <span style={{ color: '#b42318' }}>{shippingError}</span>
                                         ) : isLoadingFee ? (
                                             <span className="shipping-loading-text">Đang tính cước...</span>
+                                        ) : currentShippingFee === null ? (
+                                            <span className="shipping-loading-text">Chưa thể tính</span>
                                         ) : currentShippingFee === 0 ? (
                                             <span className="shipping-free-tag">Miễn phí</span>
                                         ) : (
@@ -1165,13 +1180,15 @@ function CheckoutPage({
                                 <div className="checkout-calc-row">
                                     <span>Phí giao hàng:</span>
                                     <span className="checkout-calc-val">
-                                        {shippingError
-                                            ? 'Chưa thể tính'
-                                            : isLoadingFee
-                                                ? 'Đang tính...'
-                                                : currentShippingFee === 0
-                                                    ? 'Miễn phí'
-                                                    : formatCurrency(currentShippingFee)}
+                                        {!hasValidSelectedBranch
+                                            ? 'Vui lòng chọn chi nhánh để tính phí vận chuyển.'
+                                            : shippingError
+                                                ? 'Chưa thể tính'
+                                                : isLoadingFee
+                                                    ? 'Đang tính...'
+                                                    : currentShippingFee === null
+                                                        ? 'Chưa thể tính'
+                                                        : formatCurrency(currentShippingFee)}
                                     </span>
                                 </div>
                                 {distanceFeeNote && (

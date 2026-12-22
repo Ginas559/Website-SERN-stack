@@ -28,8 +28,8 @@ async function adminUpdateShippingPolicy(req, res, next) {
     try {
         const updated = await storePolicyService.updateShippingPolicy(
             {
-                standardFee: req.body.standardFee,
                 freeThreshold: req.body.freeThreshold,
+                perKmFee: req.body.perKmFee,
                 expectedUpdatedAt: req.body.expectedUpdatedAt
             },
             req.user?.id || null

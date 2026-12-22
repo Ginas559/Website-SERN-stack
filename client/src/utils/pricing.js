@@ -3,7 +3,6 @@ import orderService from '../services/orderService'
 
 export const DEFAULT_SHIPPING_RULE = Object.freeze({
   freeThreshold: 250000,
-  standardFee: 25000,
 })
 
 const SHIPPING_RULE_CACHE_TTL_MS = 30000
@@ -16,11 +15,10 @@ const shippingRuleListeners = new Set()
 
 function normalizeShippingRule(rule) {
   const freeThreshold = Number(rule?.freeThreshold)
-  const standardFee = Number(rule?.standardFee)
-  if (!Number.isFinite(freeThreshold) || freeThreshold < 0 || !Number.isFinite(standardFee) || standardFee < 0) {
+  if (!Number.isFinite(freeThreshold) || freeThreshold < 0) {
     return DEFAULT_SHIPPING_RULE
   }
-  return { freeThreshold, standardFee }
+  return { freeThreshold }
 }
 
 function notifyShippingRuleListeners(rule) {
@@ -138,15 +136,6 @@ export function calculateSelectedItemsTotals(items = []) {
   })
 
   return { selectedCount, subtotal }
-}
-
-export function calculateShippingFee(subtotal, shippingRule = DEFAULT_SHIPPING_RULE) {
-  const safeSubtotal = Math.max(0, Number(subtotal) || 0)
-  const normalizedRule = normalizeShippingRule(shippingRule)
-  if (safeSubtotal === 0 || safeSubtotal >= normalizedRule.freeThreshold) {
-    return 0
-  }
-  return normalizedRule.standardFee
 }
 
 export function getPaymentMethodLabel(paymentMethod, variant = 'full') {

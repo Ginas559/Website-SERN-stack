@@ -52,6 +52,12 @@ router.post(
             .notEmpty()
             .isString()
             .trim(),
+        body("branchId")
+            .optional({ nullable: true })
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("Mã chi nhánh không hợp lệ.")
+            .bail()
+            .toInt(),
         body("address")
             .optional({ nullable: true })
             .isString()

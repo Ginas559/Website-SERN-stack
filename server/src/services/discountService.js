@@ -4,7 +4,6 @@ const auditLogService = require("./auditLogService");
 const storePolicyService = require("./storePolicyService");
 const AppError = require("../utils/AppError");
 const {
-    calculateShippingFee,
     getPromotionScope
 } = require("../utils/pricing");
 
@@ -378,7 +377,7 @@ async function validateAndCalculatePromotion({
     } else if (promotionScope === "SHIPPING") {
         throw new AppError("Vui lòng chọn địa chỉ và xác nhận phí vận chuyển trước khi áp dụng voucher ship.", 400);
     } else {
-        numShippingFee = calculateShippingFee(numSubtotal, activeShippingRule);
+        numShippingFee = null;
     }
 
     let discountAmount;
@@ -394,7 +393,7 @@ async function validateAndCalculatePromotion({
         discountAmount = calculateDiscountValue(discount, numSubtotal);
     }
 
-    const finalTotal = Math.max(0, numSubtotal + numShippingFee - discountAmount);
+    const finalTotal = Math.max(0, numSubtotal + (numShippingFee || 0) - discountAmount);
     return {
         isValid: true,
         discount: formatDiscountResponse(discount),

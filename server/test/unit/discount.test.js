@@ -61,7 +61,7 @@ describe("Unit: discountService", () => {
     });
 
     it("TC-UNIT-DISC-04: validateAndCalculatePromotion tinh giam gia don hang va FREESHIP", async () => {
-        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000, standardFee: 25000 }));
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000 }));
         stubs.stub(discountModel, "findByCode", async (code) => {
             if (code === "FREESHIP25") {
                 return { id: 10, code: "FREESHIP25", discount_type: "FIXED", value: 25000, minimumOrderValue: 100000, usedCount: 0, quantity: 50 };
@@ -77,7 +77,8 @@ describe("Unit: discountService", () => {
         const promoRes = await discountService.validateAndCalculatePromotion({ code: "BOOK10", subtotal: 200000 });
         assert.equal(promoRes.isValid, true);
         assert.equal(promoRes.discountAmount, 20000);
-        assert.equal(promoRes.finalTotal, 200000 - 20000 + 25000);
+        assert.equal(promoRes.shippingFee, null);
+        assert.equal(promoRes.finalTotal, 200000 - 20000);
 
         const freeshipRes = await discountService.validateAndCalculatePromotion({ code: "FREESHIP25", subtotal: 200000, shippingFee: 25000 });
         assert.equal(freeshipRes.isValid, true);
@@ -87,6 +88,11 @@ describe("Unit: discountService", () => {
     });
 
     it("TC-UNIT-DISC-05: voucher ship tinh theo phi quote, tran o phi thuc te va can dia chi", async () => {
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({
+            freeThreshold: 250000,
+            perKmFee: 5000,
+            minFee: 15000
+        }));
         stubs.stub(discountModel, "findByCode", async (code) => {
             if (code === "SHIP15") return {
                 id: 20, code, promotion_scope: "SHIPPING", discount_type: "FIXED", value: 15000,

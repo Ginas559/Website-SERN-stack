@@ -7,11 +7,8 @@ function formatVnd(amount) {
   return Number(amount || 0).toLocaleString('vi-VN') + ' đ'
 }
 
-function evaluatePolicyRisks(fee, threshold) {
+function evaluatePolicyRisks(threshold) {
   if (
-    !Number.isInteger(fee) ||
-    fee < 0 ||
-    fee > 10000000 ||
     !Number.isInteger(threshold) ||
     threshold < 0 ||
     threshold > 1000000000
@@ -29,24 +26,9 @@ function evaluatePolicyRisks(fee, threshold) {
     }
   }
 
-  if (fee === 0 || threshold === 0) {
+  if (threshold === 0) {
     markSeverity('danger')
     risks.push('Đang áp dụng Freeship 0 đ cho toàn bộ đơn hàng mới — cửa hàng sẽ tự chịu 100% chi phí vận chuyển.')
-  }
-  if (fee > 0 && fee < 10000) {
-    markSeverity('danger')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) quá thấp (dưới 10.000 đ) — dễ gây bù lỗ phí vận chuyển hoặc do gõ thiếu số 0.`)
-  } else if (fee > 100000) {
-    markSeverity('danger')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) quá cao (trên 100.000 đ) — dễ làm khách hàng hủy đơn hoặc do gõ thừa số 0.`)
-  } else if (fee >= 50000) {
-    markSeverity('warning')
-    risks.push(`Phí giao hàng tiêu chuẩn (${formatVnd(fee)}) cao hơn mặt bằng phổ thông (25.000 đ - 45.000 đ).`)
-  }
-
-  if (fee > 0 && threshold > 0 && fee >= threshold) {
-    markSeverity('danger')
-    risks.push(`Phí giao hàng (${formatVnd(fee)}) đang lớn hơn hoặc bằng ngưỡng miễn phí ship (${formatVnd(threshold)}), gây mâu thuẫn chính sách.`)
   }
 
   if (threshold > 0 && threshold < 100000) {
@@ -64,11 +46,11 @@ function evaluatePolicyRisks(fee, threshold) {
 }
 
 function AdminShippingPolicyCard({ onShowToast }) {
-  const [standardFee, setStandardFee] = useState(String(DEFAULT_SHIPPING_RULE.standardFee))
   const [freeThreshold, setFreeThreshold] = useState(String(DEFAULT_SHIPPING_RULE.freeThreshold))
+  const [perKmFee, setPerKmFee] = useState('')
   const [savedSnapshot, setSavedSnapshot] = useState({
-    standardFee: DEFAULT_SHIPPING_RULE.standardFee,
     freeThreshold: DEFAULT_SHIPPING_RULE.freeThreshold,
+    perKmFee: null,
     updatedAt: null,
   })
   const [loading, setLoading] = useState(true)
@@ -77,15 +59,18 @@ function AdminShippingPolicyCard({ onShowToast }) {
   const [pendingConfirm, setPendingConfirm] = useState(null)
 
   const applyPolicyState = useCallback((policy) => {
-    const nextFee = Number(policy?.standardFee ?? DEFAULT_SHIPPING_RULE.standardFee)
     const nextThreshold = Number(policy?.freeThreshold ?? DEFAULT_SHIPPING_RULE.freeThreshold)
+    const nextPerKmFee = Number(policy?.perKmFee)
+    if (!Number.isSafeInteger(nextPerKmFee) || nextPerKmFee < 1 || nextPerKmFee > 1000000) {
+      throw new Error('Không thể tải đơn giá vận chuyển mỗi km hợp lệ.')
+    }
     const nextUpdatedAt = policy?.updatedAt || null
-    setStandardFee(String(nextFee))
     setFreeThreshold(String(nextThreshold))
+    setPerKmFee(String(nextPerKmFee))
     setPendingConfirm(null)
     setSavedSnapshot({
-      standardFee: nextFee,
       freeThreshold: nextThreshold,
+      perKmFee: nextPerKmFee,
       updatedAt: nextUpdatedAt,
     })
   }, [])
@@ -132,44 +117,32 @@ function AdminShippingPolicyCard({ onShowToast }) {
     }
   }, [applyPolicyState])
 
-  const parsedFee = standardFee === '' ? NaN : Number(standardFee)
   const parsedThreshold = freeThreshold === '' ? NaN : Number(freeThreshold)
-  const isDirty =
-    parsedFee !== savedSnapshot.standardFee ||
-    parsedThreshold !== savedSnapshot.freeThreshold
-  const isDefaultInForm =
-    parsedFee === DEFAULT_SHIPPING_RULE.standardFee &&
-    parsedThreshold === DEFAULT_SHIPPING_RULE.freeThreshold
-  const isFreeshipInForm = parsedFee === 0 && parsedThreshold === 0
-  const liveRisk = evaluatePolicyRisks(parsedFee, parsedThreshold)
+  const parsedPerKmFee = perKmFee === '' ? NaN : Number(perKmFee)
+  const isDirty = parsedThreshold !== savedSnapshot.freeThreshold
+    || perKmFee !== String(savedSnapshot.perKmFee)
+  const isFreeshipInForm = parsedThreshold === 0
+  const liveRisk = evaluatePolicyRisks(parsedThreshold)
 
   const handleResetToSaved = () => {
     setFormError('')
     setPendingConfirm(null)
-    setStandardFee(String(savedSnapshot.standardFee))
     setFreeThreshold(String(savedSnapshot.freeThreshold))
-  }
-
-  const handleApplyDefaultPreset = () => {
-    setFormError('')
-    setPendingConfirm(null)
-    setStandardFee(String(DEFAULT_SHIPPING_RULE.standardFee))
-    setFreeThreshold(String(DEFAULT_SHIPPING_RULE.freeThreshold))
+    setPerKmFee(String(savedSnapshot.perKmFee))
   }
 
   const handleApplyFreeShipPreset = () => {
     setFormError('')
     setPendingConfirm(null)
-    setStandardFee('0')
     setFreeThreshold('0')
   }
 
-  const commitPolicyUpdate = async (targetFee = parsedFee, targetThreshold = parsedThreshold) => {
+  const commitPolicyUpdate = async (targetThreshold = parsedThreshold, targetPerKmFee = parsedPerKmFee) => {
     setSaving(true)
     try {
       const res = await storePolicyService.updateAdminShippingPolicy({
-        standardFee: targetFee,
         freeThreshold: targetThreshold,
+        perKmFee: targetPerKmFee,
         expectedUpdatedAt: savedSnapshot.updatedAt,
       })
       const updated = res?.data || res
@@ -199,20 +172,18 @@ function AdminShippingPolicyCard({ onShowToast }) {
     setFormError('')
     setPendingConfirm(null)
 
-    if (!Number.isInteger(parsedFee) || parsedFee < 0 || parsedFee > 10000000) {
-      setFormError('Phí giao hàng tiêu chuẩn phải là số nguyên từ 0 đến 10.000.000đ.')
-      return
-    }
-
     if (!Number.isInteger(parsedThreshold) || parsedThreshold < 0 || parsedThreshold > 1000000000) {
       setFormError('Ngưỡng miễn phí vận chuyển phải là số nguyên từ 0 đến 1.000.000.000đ.')
       return
     }
+    if (!Number.isInteger(parsedPerKmFee) || parsedPerKmFee < 1 || parsedPerKmFee > 1000000) {
+      setFormError('Đơn giá vận chuyển mỗi km phải là số nguyên từ 1 đến 1.000.000đ.')
+      return
+    }
 
-    const evaluation = evaluatePolicyRisks(parsedFee, parsedThreshold)
+    const evaluation = evaluatePolicyRisks(parsedThreshold)
     if (evaluation.risks.length > 0) {
       setPendingConfirm({
-        standardFee: parsedFee,
         freeThreshold: parsedThreshold,
         severity: evaluation.severity,
         risks: evaluation.risks,
@@ -220,19 +191,10 @@ function AdminShippingPolicyCard({ onShowToast }) {
       return
     }
 
-    await commitPolicyUpdate(parsedFee, parsedThreshold)
+    await commitPolicyUpdate(parsedThreshold)
   }
 
-  const isGlobalFreeShip = savedSnapshot.standardFee === 0 || savedSnapshot.freeThreshold === 0
-  const feePreviewText =
-    Number.isInteger(parsedFee) && parsedFee >= 0
-      ? `Hiển thị: ${formatVnd(parsedFee)}${parsedFee === 0 ? ' (Miễn phí toàn shop)' : ''}`
-      : 'Vui lòng nhập số nguyên không âm'
-  const thresholdPreviewText =
-    Number.isInteger(parsedThreshold) && parsedThreshold >= 0
-      ? `Hiển thị: ${formatVnd(parsedThreshold)}${parsedThreshold === 0 ? ' (Freeship mọi đơn hàng)' : ''}`
-      : 'Vui lòng nhập số nguyên không âm'
-
+  const isGlobalFreeShip = savedSnapshot.freeThreshold === 0
   return (
     <section className="admin-policy-card">
       <div className="admin-policy-header">
@@ -241,24 +203,16 @@ function AdminShippingPolicyCard({ onShowToast }) {
           <p className="admin-policy-subtitle">
             {loading
               ? 'Đang tải cấu hình từ SQL Server...'
-              : isGlobalFreeShip
+              : `${isGlobalFreeShip
                 ? 'Đang áp dụng: Miễn phí vận chuyển cho toàn bộ đơn hàng'
-                : `Đang áp dụng: Phí chuẩn ${formatVnd(savedSnapshot.standardFee)} • Miễn phí ship cho đơn từ ${formatVnd(savedSnapshot.freeThreshold)}`}
+                : `Đang áp dụng: Miễn phí ship cho đơn từ ${formatVnd(savedSnapshot.freeThreshold)}`}${savedSnapshot.perKmFee !== null ? ` • Đơn giá: ${formatVnd(savedSnapshot.perKmFee)}/km` : ''}`}
           </p>
         </div>
         <div className="admin-policy-presets">
           <button
             type="button"
-            className="admin-policy-preset-btn admin-policy-default-btn"
-            disabled={loading || saving || isDefaultInForm}
-            onClick={handleApplyDefaultPreset}
-          >
-             <><MaterialCommunityIcon name="sync" size={15} /> Mặc định ({formatVnd(DEFAULT_SHIPPING_RULE.standardFee)} / {formatVnd(DEFAULT_SHIPPING_RULE.freeThreshold)})</>
-          </button>
-          <button
-            type="button"
             className="admin-policy-preset-btn"
-            disabled={loading || saving || isFreeshipInForm}
+            disabled={loading || saving || !savedSnapshot.updatedAt || isFreeshipInForm}
             onClick={handleApplyFreeShipPreset}
           >
              <><MaterialCommunityIcon name="lightning-bolt" size={15} /> Freeship toàn shop (0đ)</>
@@ -266,26 +220,8 @@ function AdminShippingPolicyCard({ onShowToast }) {
         </div>
       </div>
 
-      <form className="admin-policy-form" onSubmit={handleSubmit}>
+      <form className="admin-policy-form" noValidate onSubmit={handleSubmit}>
         <div className="admin-policy-fields">
-          <label className="admin-policy-field">
-            <span>Phí giao hàng tiêu chuẩn (VNĐ)</span>
-            <input
-              type="number"
-              min="0"
-              max="10000000"
-              step="1000"
-              value={standardFee}
-              disabled={loading || saving}
-              onChange={(e) => {
-                setFormError('')
-                setPendingConfirm(null)
-                setStandardFee(e.target.value)
-              }}
-            />
-            <small className="admin-policy-hint">{feePreviewText}</small>
-          </label>
-
           <label className="admin-policy-field">
             <span>Ngưỡng đơn hàng miễn phí ship (VNĐ)</span>
             <input
@@ -294,14 +230,29 @@ function AdminShippingPolicyCard({ onShowToast }) {
               max="1000000000"
               step="10000"
               value={freeThreshold}
-              disabled={loading || saving}
+              disabled={loading || saving || !savedSnapshot.updatedAt}
               onChange={(e) => {
                 setFormError('')
                 setPendingConfirm(null)
                 setFreeThreshold(e.target.value)
               }}
             />
-            <small className="admin-policy-hint">{thresholdPreviewText}</small>
+          </label>
+          <label className="admin-policy-field">
+            <span>Đơn giá vận chuyển mỗi km (VNĐ)</span>
+            <input
+              type="number"
+              min="1"
+              max="1000000"
+              step="1"
+              value={perKmFee}
+              disabled={loading || saving || !savedSnapshot.updatedAt}
+              onChange={(e) => {
+                setFormError('')
+                setPendingConfirm(null)
+                setPerKmFee(e.target.value)
+              }}
+            />
           </label>
         </div>
 
@@ -319,7 +270,7 @@ function AdminShippingPolicyCard({ onShowToast }) {
           <button
             type="submit"
             className="admin-policy-save-btn"
-            disabled={loading || saving || !isDirty}
+            disabled={loading || saving || !savedSnapshot.updatedAt || !isDirty}
           >
             {saving ? 'Đang lưu...' : 'Lưu chính sách'}
           </button>
@@ -379,12 +330,10 @@ function AdminShippingPolicyCard({ onShowToast }) {
               <div className="admin-policy-modal-compare">
                 <div className="admin-policy-compare-box">
                   <span className="admin-policy-compare-label">Đang áp dụng</span>
-                  <span>Phí chuẩn: <strong>{formatVnd(savedSnapshot.standardFee)}</strong></span>
                   <span>Freeship từ: <strong>{formatVnd(savedSnapshot.freeThreshold)}</strong></span>
                 </div>
                 <div className="admin-policy-compare-box next">
                   <span className="admin-policy-compare-label">Sắp thay đổi thành</span>
-                  <span>Phí chuẩn: <strong>{formatVnd(pendingConfirm.standardFee)}</strong></span>
                   <span>Freeship từ: <strong>{formatVnd(pendingConfirm.freeThreshold)}</strong></span>
                 </div>
               </div>
@@ -415,7 +364,7 @@ function AdminShippingPolicyCard({ onShowToast }) {
                   type="button"
                   className={pendingConfirm.severity === 'danger' ? 'admin-btn-danger' : 'admin-policy-save-btn'}
                   disabled={saving}
-                  onClick={() => commitPolicyUpdate(pendingConfirm.standardFee, pendingConfirm.freeThreshold)}
+                  onClick={() => commitPolicyUpdate(pendingConfirm.freeThreshold, parsedPerKmFee)}
                 >
                   {saving ? 'Đang lưu...' : 'Tôi hiểu rủi ro, Xác nhận lưu'}
                 </button>

@@ -40,7 +40,7 @@ describe("Unit: cartService", () => {
             { book_id: 1, title: "Clean Code", price: 100000, discount: 10, stock_quantity: 5, book_is_deleted: 0, quantity: 3, total: 270000 }
         ]));
         stubs.stub(cartModel, "syncTotals", async () => ({ id: "cart-1", user_id: "u-1", total: 270000, total_quantity: 3 }));
-        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000, standardFee: 25000 }));
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000 }));
 
         await assert.rejects(() => cartService.addItem("u-1", { bookId: 99, quantity: 1 }), /không tồn tại/);
         await assert.rejects(() => cartService.addItem("u-1", { bookId: 2, quantity: 1 }), /hết hàng/);
@@ -48,7 +48,7 @@ describe("Unit: cartService", () => {
 
         const cart = await cartService.addItem("u-1", { bookId: 1, quantity: 1 });
         assert.equal(cart.total, 270000);
-        assert.equal(cart.shippingFee, 0);
+        assert.equal(cart.shippingFee, null);
     });
 
     it("TC-UNIT-CART-03: updateItemQuantity chan sach khong co trong gio va cap nhat thanh cong", async () => {
@@ -60,13 +60,13 @@ describe("Unit: cartService", () => {
             { book_id: 1, title: "Book", price: 80000, discount: 0, stock_quantity: 10, book_is_deleted: 0, quantity: 3, total: 240000 }
         ]));
         stubs.stub(cartModel, "syncTotals", async () => ({ id: "cart-1", user_id: "u-1", total: 240000, total_quantity: 3 }));
-        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000, standardFee: 25000 }));
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000 }));
 
         await assert.rejects(() => cartService.updateItemQuantity("u-1", 5, 2), /không có trong giỏ hàng/);
 
         const updated = await cartService.updateItemQuantity("u-1", 1, 3);
         assert.equal(updated.total, 240000);
-        assert.equal(updated.shippingFee, 25000);
+        assert.equal(updated.shippingFee, null);
     });
 
     it("TC-UNIT-CART-04: removeItem va clearCart xoa dung san pham va chan sach khong co trong gio", async () => {
@@ -76,7 +76,7 @@ describe("Unit: cartService", () => {
         stubs.stub(cartModel, "clearCartAndSync", async () => true);
         stubs.stub(cartModel, "getCartDetails", async () => []);
         stubs.stub(cartModel, "syncTotals", async () => ({ id: "cart-1", user_id: "u-1", total: 0, total_quantity: 0 }));
-        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000, standardFee: 25000 }));
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000 }));
 
         await assert.rejects(() => cartService.removeItem("u-1", 99), /không có trong giỏ hàng/);
 
@@ -92,13 +92,13 @@ describe("Unit: cartService", () => {
         stubs.stub(cartModel, "getCartDetails", async () => [
             { book_id: 1, title: "Book A", price: 100000, discount: 20, quantity: 2, book_is_deleted: 0 }
         ]);
-        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000, standardFee: 25000 }));
+        stubs.stub(storePolicyService, "getShippingPolicy", async () => ({ freeThreshold: 250000 }));
 
         const summary = await cartService.calculateCartSummary("u-1");
         assert.equal(summary.subtotal, 200000);
         assert.equal(summary.discountTotal, 40000);
         assert.equal(summary.finalTotal, 160000);
-        assert.equal(summary.shippingFee, 25000);
+        assert.equal(summary.shippingFee, null);
     });
 
     it("TC-UNIT-CART-06: validateCart phat hien gio trong, sach het hang, ngung kinh doanh va doi gia", async () => {
@@ -132,8 +132,8 @@ describe("Unit: cartService", () => {
         stubs.stub(discountService, "validateAndCalculatePromotion", async ({ code, subtotal }) => ({
             discount: { code: code.trim().toUpperCase(), discount_type: "FIXED", value: 20000 },
             subtotal,
-            shippingFee: 25000,
-            shippingRule: { freeThreshold: 250000, standardFee: 25000 },
+            shippingFee: null,
+            shippingRule: { freeThreshold: 250000 },
             discountAmount: 20000,
             finalTotal: subtotal + 25000 - 20000,
             message: "Áp dụng mã khuyến mãi thành công."
