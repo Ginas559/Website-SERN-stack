@@ -13,10 +13,10 @@ async function publishAfterCommit(publish) {
 async function sendMessage(userId, conversationId, message) {
     const result = await chatService.sendMessage(userId, conversationId, message);
     if (result.created) {
-        await publishAfterCommit(() => chatEventPublisher.publishMessage(result.message));
         const recipientIds = Array.isArray(result.notificationRecipients)
             ? result.notificationRecipients
             : [];
+        await publishAfterCommit(() => chatEventPublisher.publishMessage(result.message, recipientIds));
         if (recipientIds.length > 0) {
             await publishAfterCommit(() => notificationService.notifyChatMessageSafe({
                 recipientIds,
