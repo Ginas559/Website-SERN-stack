@@ -301,6 +301,17 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
     return () => { current = false }
   }, [selectedBranchId, inventoryPage, inventoryQuery, lowStock])
 
+  const openBranchInventory = (branch) => {
+    if (branch.id === selectedBranchId) return
+    setSelectedBranch(branch)
+    setInventoryPage(1)
+    setInventorySearch('')
+    setLowStock(false)
+    setInventory([])
+    setInventoryError('')
+    setInventoryLoading(true)
+  }
+
   const reportError = (error, fallback) => {
     const message = getErrorMessage(error, fallback)
     setBranchActionError(message)
@@ -453,7 +464,7 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
                     </td>
                     <td><div className="branch-row-actions">
                       {canManageBranches && <button type="button" className="admin-btn-action edit" onClick={() => { setEditingBranch(branch); setCreateOpen(false) }}>Sửa</button>}
-                      <button type="button" className="admin-btn-action branch-inventory-action" onClick={() => { setSelectedBranch(branch); setInventoryPage(1); setInventorySearch(''); setLowStock(false); setInventory([]); setInventoryError(''); setInventoryLoading(true) }}>Kho hàng</button>
+                      <button type="button" className="admin-btn-action branch-inventory-action" onClick={() => openBranchInventory(branch)}>Kho hàng</button>
                       {canManageBranches && !isActive && staff && staff.verifiedManagers === 0 && onCreateManager && (
                         <button
                           type="button"
