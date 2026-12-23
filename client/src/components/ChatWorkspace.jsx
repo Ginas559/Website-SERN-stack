@@ -9,7 +9,6 @@ import {
 } from '../services/chatSocket'
 import { mergeReadReceipt } from '../utils/chatReadReceipt'
 import { validateImageFile } from '../utils/imageUpload'
-import userService from '../services/userService'
 import Avatar from './common/avatar/Avatar'
 import { MaterialCommunityIcon } from './common/Icons'
 import './CustomerChatPage.css'
@@ -54,6 +53,9 @@ function getConversationTitle(conversation, role) {
     if (role === 'Customer') return conversation.branchName || `Chi nhánh #${conversation.branchId}`
     return conversation.customerName || 'Khách hàng'
   }
+  if (conversation.conversationType === 'GROUP') {
+    return conversation.groupName || conversation.name || 'Nhóm chat'
+  }
   return conversation.peerName || `${conversation.peerRole || 'Người tham gia'}`
 }
 
@@ -63,10 +65,21 @@ function getConversationSubtitle(conversation, role) {
       ? conversation.branchCode || 'Tư vấn chi nhánh'
       : [conversation.branchName, conversation.branchCode].filter(Boolean).join(' · ')
   }
+  if (conversation.conversationType === 'GROUP') {
+    const count = Number(conversation.memberCount) || 0
+    return count > 0 ? `Nhóm · ${count} thành viên` : 'Hội thoại nhóm'
+  }
   return conversation.peerRole || 'Hội thoại trực tiếp'
 }
 
 function getConversationAvatar(conversation, role) {
+  if (conversation.conversationType === 'GROUP') {
+    return {
+      src: null,
+      name: conversation.groupName || conversation.name || 'Nhóm',
+    }
+  }
+
   const isEmployeeCustomerBranch = (
     role === 'Employee' && conversation.conversationType === 'CUSTOMER_BRANCH'
   )
@@ -120,6 +133,21 @@ export default function ChatWorkspace({ currentUser = null }) {
   const [selectedContactId, setSelectedContactId] = useState('')
   const [openingContact, setOpeningContact] = useState(false)
   const [openContactError, setOpenContactError] = useState('')
+
+  const canManageGroups = isAdmin || isManager
+  const [showCreateGroup, setShowCreateGroup] = useState(false)
+  const [groupName, setGroupName] = useState('')
+  const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState([])
+  const [creatingGroup, setCreatingGroup] = useState(false)
+  const [createGroupError, setCreateGroupError] = useState('')
+
+  const [showGroupMembers, setShowGroupMembers] = useState(false)
+  const [groupMembers, setGroupMembers] = useState([])
+  const [groupMembersLoading, setGroupMembersLoading] = useState(false)
+  const [groupMembersError, setGroupMembersError] = useState('')
+  const [selectedAddMemberIds, setSelectedAddMemberIds] = useState([])
+  const [addingMembers, setAddingMembers] = useState(false)
+  const [addMembersError, setAddMembersError] = useState('')
 
   const [conversations, setConversations] = useState([])
   const [conversationPage, setConversationPage] = useState(1)
@@ -217,43 +245,17 @@ export default function ChatWorkspace({ currentUser = null }) {
     setContactsLoading(true)
     setContactsError('')
     try {
-      let payload
-      if (isEmployee) {
-        payload = unwrapData(await chatService.getBranchManagers())
-      } else if (isManager) {
-        const [staffResponse, adminsResponse] = await Promise.all([
-          userService.getManagerStaff({ page: 1, limit: 100 }),
-          chatService.getChatAdmins(),
-        ])
-        const staffPayload = unwrapData(staffResponse)
-        const adminsPayload = unwrapData(adminsResponse)
-        payload = {
-          items: [
-            ...(Array.isArray(staffPayload?.users) ? staffPayload.users : []),
-            ...(Array.isArray(adminsPayload?.items) ? adminsPayload.items : []),
-          ],
-        }
-      } else {
-        payload = unwrapData(await userService.getAdminUsers({
-          role: 'Manager',
-          isDelete: 0,
-          isVerified: 1,
-          page: 1,
-          limit: 100,
-          sortBy: 'full_name',
-          sortOrder: 'ASC',
-        }))
-      }
-
+      const payload = unwrapData(await chatService.getContacts())
       const users = Array.isArray(payload?.items)
         ? payload.items
         : Array.isArray(payload?.users)
           ? payload.users
           : []
       const eligibleContacts = users.filter((contact) => {
-        if (isEmployee || isAdmin) return contact.role === 'Manager' && Number(contact.isVerified ?? 1) === 1
-        return (contact.role === 'Employee' || contact.role === 'Admin')
-          && Number(contact.isVerified ?? 1) === 1
+        if (Number(contact.isVerified ?? 1) !== 1) return false
+        if (isAdmin) return contact.role === 'Manager' || contact.role === 'Employee'
+        if (isManager) return contact.role === 'Admin' || contact.role === 'Employee'
+        return contact.role === 'Admin' || contact.role === 'Manager'
       })
       setContacts(eligibleContacts)
     } catch (error) {
@@ -310,6 +312,11 @@ export default function ChatWorkspace({ currentUser = null }) {
         result.lastReadAt
       ))
     }
+    setConversations((current) => current.map((conversation) => (
+      String(conversation.id) === String(conversationId)
+        ? { ...conversation, unreadCount: 0 }
+        : conversation
+    )))
     return result
   }, [currentUser?.id])
 
@@ -418,8 +425,46 @@ export default function ChatWorkspace({ currentUser = null }) {
       }
     }
     const handleMessage = (message) => {
+      if (!message?.conversationId) return
+
       const active = activeConversationRef.current
-      if (!message || !active?.id || String(message.conversationId) !== String(active.id)) return
+      const isActiveConversation = Boolean(
+        active?.id && String(message.conversationId) === String(active.id)
+      )
+      const isOwnMessage = (
+        String(message.senderId).toLowerCase() === String(currentUser?.id || '').toLowerCase()
+      )
+
+      let foundInList = false
+      setConversations((current) => {
+        const updated = current.map((conversation) => {
+          if (String(conversation.id) !== String(message.conversationId)) return conversation
+          foundInList = true
+          const nextUnreadCount = isActiveConversation || isOwnMessage
+            ? 0
+            : (Number(conversation.unreadCount) || 0) + 1
+          return {
+            ...conversation,
+            updatedAt: message.createdAt || conversation.updatedAt,
+            lastMessageContent: message.content || '',
+            lastMessageImageUrl: message.imageUrl || null,
+            lastMessageSenderId: message.senderId || conversation.lastMessageSenderId,
+            lastMessageCreatedAt: message.createdAt || conversation.lastMessageCreatedAt,
+            unreadCount: nextUnreadCount,
+          }
+        })
+        if (!foundInList) return current
+        return updated.sort((first, second) => {
+          const timeDifference = new Date(second.updatedAt || 0).getTime() - new Date(first.updatedAt || 0).getTime()
+          return timeDifference || String(second.id).localeCompare(String(first.id))
+        })
+      })
+
+      if (!foundInList && !isActiveConversation) {
+        void loadConversations(1)
+      }
+
+      if (!isActiveConversation) return
 
       setMessageState((current) => {
         if (String(activeConversationRef.current?.id) !== String(message.conversationId)) return current
@@ -431,18 +476,8 @@ export default function ChatWorkspace({ currentUser = null }) {
           items: mergeMessages(existing, [message]),
         }
       })
-      setConversations((current) => current
-        .map((conversation) => (
-          String(conversation.id) === String(message.conversationId)
-            ? { ...conversation, updatedAt: message.createdAt || conversation.updatedAt }
-            : conversation
-        ))
-        .sort((first, second) => {
-          const timeDifference = new Date(second.updatedAt || 0).getTime() - new Date(first.updatedAt || 0).getTime()
-          return timeDifference || String(second.id).localeCompare(String(first.id))
-        }))
 
-      if (String(message.senderId).toLowerCase() !== String(currentUser?.id || '').toLowerCase()) {
+      if (!isOwnMessage) {
         void markConversationRead(message.conversationId).catch((error) => {
           if (mountedRef.current
             && String(activeConversationRef.current?.id) === String(message.conversationId)) {
@@ -485,7 +520,7 @@ export default function ChatWorkspace({ currentUser = null }) {
       socketWasConnectedRef.current = false
       reconnectPendingRef.current = false
     }
-  }, [currentUser?.id, loadMessages, markConversationRead])
+  }, [currentUser?.id, loadConversations, loadMessages, markConversationRead])
 
   useEffect(() => {
     const conversationId = activeConversation?.id
@@ -639,6 +674,107 @@ export default function ChatWorkspace({ currentUser = null }) {
     }
   }
 
+  const loadGroupMembers = useCallback(async (conversationId) => {
+    if (!conversationId) return
+    setGroupMembersLoading(true)
+    setGroupMembersError('')
+    try {
+      const result = unwrapData(await chatService.getGroupMembers(conversationId))
+      setGroupMembers(Array.isArray(result?.members) ? result.members : [])
+    } catch (error) {
+      setGroupMembersError(getErrorMessage(error, 'Không thể tải danh sách thành viên nhóm.'))
+    } finally {
+      setGroupMembersLoading(false)
+    }
+  }, [])
+
+  const toggleGroupMember = (memberId) => {
+    const normalized = String(memberId)
+    setSelectedGroupMemberIds((current) => (
+      current.includes(normalized)
+        ? current.filter((id) => id !== normalized)
+        : [...current, normalized]
+    ))
+  }
+
+  const toggleAddMember = (memberId) => {
+    const normalized = String(memberId)
+    setSelectedAddMemberIds((current) => (
+      current.includes(normalized)
+        ? current.filter((id) => id !== normalized)
+        : [...current, normalized]
+    ))
+  }
+
+  const handleCreateGroup = async (event) => {
+    event.preventDefault()
+    const trimmedName = groupName.trim()
+    if (!trimmedName || selectedGroupMemberIds.length === 0 || creatingGroup) return
+
+    setCreatingGroup(true)
+    setCreateGroupError('')
+    try {
+      const result = unwrapData(await chatService.createGroupConversation({
+        name: trimmedName,
+        memberIds: selectedGroupMemberIds,
+      }))
+      const createdConversation = result?.conversation
+      setShowCreateGroup(false)
+      setGroupName('')
+      setSelectedGroupMemberIds([])
+      if (createdConversation) {
+        selectConversation(createdConversation)
+        setGroupMembers(Array.isArray(result?.members) ? result.members : [])
+      }
+      await loadConversations(1)
+    } catch (error) {
+      setCreateGroupError(getErrorMessage(error, 'Không thể tạo nhóm chat.'))
+    } finally {
+      setCreatingGroup(false)
+    }
+  }
+
+  const handleToggleGroupMembers = async () => {
+    const nextOpen = !showGroupMembers
+    setShowGroupMembers(nextOpen)
+    setAddMembersError('')
+    setSelectedAddMemberIds([])
+    if (nextOpen && activeConversation?.id) {
+      await loadGroupMembers(activeConversation.id)
+    }
+  }
+
+  const handleAddGroupMembers = async (event) => {
+    event.preventDefault()
+    if (!activeConversation?.id || selectedAddMemberIds.length === 0 || addingMembers) return
+
+    setAddingMembers(true)
+    setAddMembersError('')
+    try {
+      const result = unwrapData(await chatService.addGroupMembers(
+        activeConversation.id,
+        selectedAddMemberIds
+      ))
+      const updatedMembers = Array.isArray(result?.members) ? result.members : []
+      setGroupMembers(updatedMembers)
+      setSelectedAddMemberIds([])
+      setActiveConversation((current) => (
+        current && String(current.id) === String(activeConversation.id)
+          ? { ...current, memberCount: updatedMembers.length }
+          : current
+      ))
+      setConversations((current) => current.map((conv) => (
+        String(conv.id) === String(activeConversation.id)
+          ? { ...conv, memberCount: updatedMembers.length }
+          : conv
+      )))
+    } catch (error) {
+      setAddMembersError(getErrorMessage(error, 'Không thể thêm thành viên vào nhóm.'))
+    } finally {
+      setAddingMembers(false)
+    }
+  }
+
   const handleSend = async (event) => {
     event.preventDefault()
     if (!activeConversation || !canSend) return
@@ -758,6 +894,18 @@ export default function ChatWorkspace({ currentUser = null }) {
         <aside className="customer-chat-sidebar" aria-label="Danh sách hội thoại">
           <div className="customer-chat-sidebar-title">
             <h2>Hãy lịch sự khi trò chuyện nhé</h2>
+            {canManageGroups && (
+              <button
+                type="button"
+                className="customer-chat-group-trigger"
+                onClick={() => {
+                  setCreateGroupError('')
+                  setShowCreateGroup(true)
+                }}
+              >
+                + Tạo nhóm
+              </button>
+            )}
           </div>
 
           {conversationsError && (
@@ -775,16 +923,24 @@ export default function ChatWorkspace({ currentUser = null }) {
             <ul className="customer-chat-conversation-list">
               {conversations.map((conversation) => {
                 const avatar = isCustomer ? null : getConversationAvatar(conversation, role)
+                const unreadCount = Number(conversation.unreadCount) || 0
+                const hasUnread = unreadCount > 0
+                const isActive = String(activeConversation?.id) === String(conversation.id)
+                const lastMessagePreview = conversation.lastMessageContent
+                  ? conversation.lastMessageContent
+                  : conversation.lastMessageImageUrl
+                    ? 'Đã gửi một hình ảnh'
+                    : ''
                 return (
                   <li key={conversation.id}>
                     <button
                       type="button"
-                      className={`customer-chat-conversation${String(activeConversation?.id) === String(conversation.id) ? ' is-active' : ''}`}
+                      className={`customer-chat-conversation${isActive ? ' is-active' : ''}${hasUnread ? ' is-unread' : ''}`}
                       onClick={() => {
                         setSendError('')
                         selectConversation(conversation)
                       }}
-                      aria-current={String(activeConversation?.id) === String(conversation.id) ? 'true' : undefined}
+                      aria-current={isActive ? 'true' : undefined}
                     >
                       {avatar && (
                         <Avatar
@@ -798,8 +954,21 @@ export default function ChatWorkspace({ currentUser = null }) {
                       <span className="customer-chat-conversation-copy">
                         <strong>{getConversationTitle(conversation, role)}</strong>
                         <small>{getConversationSubtitle(conversation, role)}</small>
+                        {lastMessagePreview && (
+                          <span className="customer-chat-conversation-preview">{lastMessagePreview}</span>
+                        )}
                       </span>
-                      <span className="customer-chat-conversation-date">{formatMessageTime(conversation.updatedAt)}</span>
+                      <span className="customer-chat-conversation-meta">
+                        <span className="customer-chat-conversation-date">{formatMessageTime(conversation.updatedAt)}</span>
+                        {hasUnread && (
+                          <span
+                            className="customer-chat-conversation-unread-badge"
+                            aria-label={`${unreadCount} tin nhắn chưa đọc`}
+                          >
+                            {unreadCount > 99 ? '99+' : unreadCount}
+                          </span>
+                        )}
+                      </span>
                     </button>
                   </li>
                 )
@@ -916,7 +1085,81 @@ export default function ChatWorkspace({ currentUser = null }) {
                     </p>
                   )}
                 </div>
+                {activeConversation.conversationType === 'GROUP' && (
+                  <div className="customer-chat-thread-actions">
+                    <button
+                      type="button"
+                      className="customer-chat-group-trigger"
+                      onClick={handleToggleGroupMembers}
+                    >
+                      {showGroupMembers ? 'Ẩn thành viên' : 'Thành viên'}
+                    </button>
+                  </div>
+                )}
               </header>
+
+              {activeConversation.conversationType === 'GROUP' && showGroupMembers && (
+                <div className="customer-chat-group-panel">
+                  <h3>Thành viên nhóm ({groupMembers.length})</h3>
+                  {groupMembersLoading ? (
+                    <p className="customer-chat-muted" role="status">Đang tải thành viên...</p>
+                  ) : groupMembersError ? (
+                    <p className="customer-chat-inline-error" role="alert">{groupMembersError}</p>
+                  ) : (
+                    <ul className="customer-chat-group-member-list">
+                      {groupMembers.map((member) => (
+                        <li key={member.id} className="customer-chat-group-member-chip">
+                          <span>{member.fullName || 'Tài khoản'}</span>
+                          <small>({member.role})</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {canManageGroups && (() => {
+                    const existingIds = new Set(groupMembers.map((member) => String(member.id).toLowerCase()))
+                    const addableContacts = contacts.filter((contact) => (
+                      !existingIds.has(String(contact.id).toLowerCase())
+                    ))
+                    return (
+                      <form onSubmit={handleAddGroupMembers}>
+                        <h3>Thêm thành viên</h3>
+                        {addableContacts.length === 0 ? (
+                          <p className="customer-chat-muted">Tất cả người phù hợp đã ở trong nhóm.</p>
+                        ) : (
+                          <>
+                            <div className="customer-chat-checklist">
+                              {addableContacts.map((contact) => (
+                                <label key={contact.id}>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedAddMemberIds.includes(String(contact.id))}
+                                    onChange={() => toggleAddMember(contact.id)}
+                                    disabled={addingMembers}
+                                  />
+                                  <span>{getContactName(contact)}</span>
+                                  <small>{contact.role}</small>
+                                </label>
+                              ))}
+                            </div>
+                            <button
+                              type="submit"
+                              className="customer-chat-primary-button"
+                              style={{ marginTop: 8 }}
+                              disabled={selectedAddMemberIds.length === 0 || addingMembers}
+                            >
+                              {addingMembers ? 'Đang thêm...' : 'Thêm vào nhóm'}
+                            </button>
+                          </>
+                        )}
+                        {addMembersError && (
+                          <p className="customer-chat-inline-error" role="alert">{addMembersError}</p>
+                        )}
+                      </form>
+                    )
+                  })()}
+                </div>
+              )}
 
               {activeBranchIsUnavailable && (
                 <p className="customer-chat-inactive-note" role="status">
@@ -1065,6 +1308,76 @@ export default function ChatWorkspace({ currentUser = null }) {
           )}
         </section>
       </div>
+
+      {canManageGroups && showCreateGroup && (
+        <div
+          className="customer-chat-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-group-modal-title"
+        >
+          <form className="customer-chat-modal" onSubmit={handleCreateGroup}>
+            <h3 id="create-group-modal-title">Tạo nhóm chat mới</h3>
+            <label htmlFor="chat-group-name">Tên nhóm</label>
+            <input
+              id="chat-group-name"
+              type="text"
+              value={groupName}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="Ví dụ: Nhóm điều phối chi nhánh"
+              maxLength={120}
+              disabled={creatingGroup}
+              required
+            />
+            <label>
+              {isAdmin
+                ? 'Chọn thành viên (Manager / Employee)'
+                : 'Chọn thành viên (Admin / Employee)'}
+            </label>
+            {contacts.length === 0 ? (
+              <p className="customer-chat-muted">Không có người dùng phù hợp để thêm vào nhóm.</p>
+            ) : (
+              <div className="customer-chat-checklist">
+                {contacts.map((contact) => (
+                  <label key={contact.id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedGroupMemberIds.includes(String(contact.id))}
+                      onChange={() => toggleGroupMember(contact.id)}
+                      disabled={creatingGroup}
+                    />
+                    <span>{getContactName(contact)}</span>
+                    <small>{contact.role}</small>
+                  </label>
+                ))}
+              </div>
+            )}
+            {createGroupError && (
+              <p className="customer-chat-inline-error" role="alert">{createGroupError}</p>
+            )}
+            <div className="customer-chat-modal-actions">
+              <button
+                type="button"
+                className="customer-chat-secondary-button"
+                disabled={creatingGroup}
+                onClick={() => {
+                  setShowCreateGroup(false)
+                  setCreateGroupError('')
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="customer-chat-primary-button"
+                disabled={!groupName.trim() || selectedGroupMemberIds.length === 0 || creatingGroup}
+              >
+                {creatingGroup ? 'Đang tạo...' : 'Tạo nhóm'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   )
 }

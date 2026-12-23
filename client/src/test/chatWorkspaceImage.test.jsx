@@ -55,6 +55,7 @@ vi.mock('../services/chatService', () => ({
     openDirectConversation: vi.fn(),
     getBranchManagers: vi.fn(),
     getChatAdmins: vi.fn(),
+    getContacts: vi.fn(),
     getConversations: vi.fn(),
     getMessages: vi.fn(),
     markRead: vi.fn(),
@@ -161,6 +162,7 @@ beforeEach(() => {
     nextBeforeId: null,
     hasMore: false,
   })
+  chatService.getContacts.mockResolvedValue({ items: [] })
   chatService.markRead.mockResolvedValue({
     conversationId: conversation.id,
     lastReadAt: '2026-06-10T09:10:00.000Z',
@@ -337,7 +339,9 @@ describe('ChatWorkspace image composer', () => {
       imageUrl: 'https://cdn.example/website/chat/12/staff-photo-2.png',
       createdAt: '2026-06-10T09:31:00.000Z',
     })
-    expect(await screen.findByText('Kèm ảnh minh hoạ nhé')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(document.querySelector('.customer-chat-messages')).toHaveTextContent('Kèm ảnh minh hoạ nhé')
+    })
     expect(screen.getAllByAltText('Ảnh đính kèm trong tin nhắn')).toHaveLength(2)
   })
 

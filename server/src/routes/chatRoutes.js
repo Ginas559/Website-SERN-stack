@@ -71,6 +71,68 @@ router.get(
 );
 
 router.get(
+    "/contacts",
+    restrictTo("Employee", "Manager", "Admin"),
+    controller.listChatContacts
+);
+
+router.post(
+    "/groups",
+    restrictTo("Admin", "Manager"),
+    [
+        body("name")
+            .isString()
+            .withMessage("Tên nhóm không hợp lệ.")
+            .bail()
+            .trim()
+            .isLength({ min: 1, max: 120 })
+            .withMessage("Tên nhóm phải từ 1 đến 120 ký tự."),
+        body("memberIds")
+            .isArray({ min: 1, max: 50 })
+            .withMessage("Vui lòng chọn từ 1 đến 50 thành viên."),
+        body("memberIds.*")
+            .isUUID()
+            .withMessage("Mã thành viên không hợp lệ.")
+    ],
+    validate,
+    controller.createGroupConversation
+);
+
+router.get(
+    "/conversations/:conversationId/members",
+    restrictTo("Employee", "Manager", "Admin"),
+    [
+        param("conversationId")
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("Mã hội thoại không hợp lệ.")
+            .bail()
+            .toInt()
+    ],
+    validate,
+    controller.getGroupMembers
+);
+
+router.post(
+    "/conversations/:conversationId/members",
+    restrictTo("Admin", "Manager"),
+    [
+        param("conversationId")
+            .isInt({ min: 1, max: 2147483647 })
+            .withMessage("Mã hội thoại không hợp lệ.")
+            .bail()
+            .toInt(),
+        body("memberIds")
+            .isArray({ min: 1, max: 50 })
+            .withMessage("Vui lòng chọn từ 1 đến 50 thành viên."),
+        body("memberIds.*")
+            .isUUID()
+            .withMessage("Mã thành viên không hợp lệ.")
+    ],
+    validate,
+    controller.addGroupMembers
+);
+
+router.get(
     "/conversations/:conversationId/messages",
     [
         param("conversationId")
