@@ -9,6 +9,9 @@ const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
+const shippingDistanceModel = require("../models/shippingDistanceModel");
+const { clearOriginPointCache } = require("./shippingDistanceService");
+const { isInsideHcmBounds, parseCoordinatePair } = require("../utils/geoDistance");
 
 const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
 const PHONE_REGEX = /^0[35789]\d{8}$/;
@@ -21,6 +24,8 @@ function branchAuditSnapshot(branch) {
         name: branch.name,
         districtId: branch.district_id ?? branch.districtId ?? null,
         wardCode: branch.ward_code ?? branch.wardCode ?? null,
+        lat: branch.lat ?? null,
+        lng: branch.lng ?? null,
         isActive: branch.is_active ?? branch.isActive ?? null,
         isDefault: branch.is_default ?? branch.isDefault ?? null,
         isDelete: branch.isDelete ?? null,
@@ -62,6 +67,17 @@ function normalizeOptionalPhone(value) {
         throw new AppError("Số điện thoại chi nhánh không hợp lệ (yêu cầu 10 chữ số di động Việt Nam, bắt đầu bằng 03, 05, 07, 08 hoặc 09).", 400);
     }
     return normalized;
+}
+
+function normalizeOptionalHcmCoordinates(latValue, lngValue) {
+    const parsed = parseCoordinatePair(latValue, lngValue);
+    if (!parsed.provided) {
+        return { provided: false, lat: null, lng: null };
+    }
+    if (!parsed.valid || !isInsideHcmBounds(parsed.point)) {
+        throw new AppError("Tọa độ ghim chi nhánh không hợp lệ hoặc nằm ngoài phạm vi TP. Hồ Chí Minh.", 400);
+    }
+    return { provided: true, lat: parsed.point.lat, lng: parsed.point.lng };
 }
 
 function assertHcmProvince(provinceId) {
@@ -142,7 +158,6 @@ async function adminGetBranchById(id) {
 async function adminCreateBranch(payload = {}, auditRequest = null) {
     const code = normalizeBranchCode(payload.code);
     const name = normalizeRequiredString(payload.name, "Tên chi nhánh");
-    const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
     const phone = normalizeOptionalPhone(payload.phone);
     const provinceId = payload.provinceId !== undefined && payload.provinceId !== null
         ? Number(payload.provinceId)
@@ -156,6 +171,13 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
 
     const wardCode = normalizeOptionalString(payload.wardCode) ?? null;
     const resolvedLocation = await resolveHcmLocation({ districtId, wardCode });
+    const provinceName = normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh";
+    const districtName = resolvedLocation.districtName ?? normalizeOptionalString(payload.districtName) ?? null;
+    const wardName = wardCode
+        ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
+        : null;
+    const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
+    const coords = normalizeOptionalHcmCoordinates(payload.lat, payload.lng);
 
     const existing = await branchModel.findByCode(code);
     if (existing) {
@@ -168,14 +190,14 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
         address,
         phone: phone ?? null,
         provinceId,
-        provinceName: normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh",
+        provinceName,
         districtId,
-        districtName: resolvedLocation.districtName ?? normalizeOptionalString(payload.districtName) ?? null,
+        districtName,
         wardCode,
-        wardName: wardCode
-            ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
-            : null,
+        wardName,
         ghnShopId: normalizeOptionalString(payload.ghnShopId) ?? null,
+        lat: coords.lat,
+        lng: coords.lng,
         isActive: false
     });
 
@@ -240,10 +262,6 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
         fields.name = normalizeRequiredString(payload.name, "Tên chi nhánh");
     }
 
-    if (payload.address !== undefined) {
-        fields.address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
-    }
-
     if (payload.phone !== undefined) {
         fields.phone = normalizeOptionalPhone(payload.phone);
     }
@@ -299,8 +317,18 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
         }
     }
 
+    if (payload.address !== undefined) {
+        fields.address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
+    }
+
     if (payload.ghnShopId !== undefined) {
         fields.ghnShopId = normalizeOptionalString(payload.ghnShopId);
+    }
+
+    if (payload.lat !== undefined || payload.lng !== undefined) {
+        const coords = normalizeOptionalHcmCoordinates(payload.lat, payload.lng);
+        fields.lat = coords.lat;
+        fields.lng = coords.lng;
     }
 
     if (payload.isActive !== undefined) {
@@ -355,6 +383,24 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
             }, transaction);
         }
         await transaction.commit();
+        if (
+            fields.address !== undefined
+            || fields.provinceId !== undefined
+            || fields.provinceName !== undefined
+            || fields.districtId !== undefined
+            || fields.districtName !== undefined
+            || fields.wardCode !== undefined
+            || fields.wardName !== undefined
+            || fields.lat !== undefined
+            || fields.lng !== undefined
+        ) {
+            clearOriginPointCache(id);
+            try {
+                await shippingDistanceModel.invalidateByBranchId(id);
+            } catch {
+                // Cache metadata is unavailable until migration 047 is applied.
+            }
+        }
         return updated;
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }

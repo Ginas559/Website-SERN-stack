@@ -266,6 +266,12 @@ describe('ShipperAssignments UI Flow', () => {
     }
     const fetchMock = vi.fn(async (url) => {
       const target = String(url)
+      if (target.includes('nominatim.openstreetmap.org')) {
+        if (target.includes(encodeURIComponent('Củ Chi')) || target.toLowerCase().includes('cu%20chi')) {
+          return { ok: true, json: async () => [{ lat: '11.0067', lon: '106.4932', display_name: 'Thị trấn Củ Chi, TP.HCM' }] }
+        }
+        return { ok: true, json: async () => [{ lat: '10.7769', lon: '106.7009', display_name: '123 Lê Lợi, Quận 1, TP.HCM' }] }
+      }
       if (target.includes('router.project-osrm.org')) {
         return { ok: true, json: async () => ({ routes: [{ distance: 35000, duration: 1800, geometry: { type: 'LineString', coordinates: [] } }] }) }
       }

@@ -71,7 +71,7 @@ describe('Admin branch CRUD and inventory', () => {
     await user.click(screen.getByRole('button', { name: '+ Thêm chi nhánh' }))
     await user.type(screen.getByLabelText('Mã chi nhánh *'), 'hcm-08')
     await user.type(screen.getByLabelText('Tên chi nhánh *'), 'Chi nhánh mới')
-    await user.type(screen.getByLabelText('Địa chỉ *'), '8 Lê Lợi')
+    await user.type(screen.getByLabelText('Số nhà, ngõ/ngách, tên đường cụ thể *'), '8 Lê Lợi')
     await user.selectOptions(screen.getByLabelText('Quận/Huyện *'), '1458')
     await waitFor(() => expect(screen.getByLabelText('Phường/Xã *')).not.toBeDisabled())
     await user.selectOptions(screen.getByLabelText('Phường/Xã *'), 'W1458-01')
@@ -81,7 +81,7 @@ describe('Admin branch CRUD and inventory', () => {
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith({
       code: 'HCM-08',
       name: 'Chi nhánh mới',
-      address: '8 Lê Lợi',
+      address: '8 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       phone: '0900000000',
       provinceId: 202,
       provinceName: 'TP. Hồ Chí Minh',
@@ -110,7 +110,7 @@ describe('Admin branch CRUD and inventory', () => {
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Tên đã sửa' })))
     expect((await screen.findAllByRole('alert')).some((alert) => alert.textContent.includes('Chi nhánh cần đúng một Manager đã xác minh.'))).toBe(true)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Chỉnh sửa chi nhánh/i })).toBeInTheDocument()
   })
 
   it('shows delete guard errors and does not dismiss confirmation on failure', async () => {
@@ -282,7 +282,7 @@ describe('Admin branch CRUD and inventory', () => {
     await user.click(screen.getByRole('button', { name: '+ Thêm chi nhánh' }))
     await user.type(screen.getByLabelText('Mã chi nhánh *'), 'hcm-10')
     await user.type(screen.getByLabelText('Tên chi nhánh *'), 'Chi nhánh 10')
-    await user.type(screen.getByLabelText('Địa chỉ *'), '10 Đồng Khởi')
+    await user.type(screen.getByLabelText('Số nhà, ngõ/ngách, tên đường cụ thể *'), '10 Đồng Khởi')
     await user.selectOptions(screen.getByLabelText('Quận/Huyện *'), '1458')
     await waitFor(() => expect(screen.getByLabelText('Phường/Xã *')).not.toBeDisabled())
     await user.selectOptions(screen.getByLabelText('Phường/Xã *'), 'W1458-01')

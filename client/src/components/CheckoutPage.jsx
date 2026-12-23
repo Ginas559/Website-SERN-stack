@@ -16,6 +16,7 @@ import {
     calculateSelectedItemsTotals,
     getPaymentMethodLabel
 } from '../utils/pricing';
+import LocationPinPicker from './LocationPinPicker';
 import './Checkout.css';
 
 function formatCurrency(amount) {
@@ -264,7 +265,19 @@ function CheckoutPage({
     const quoteAddress = activeAddress.trim();
     const parsedSelectedBranchId = Number(selectedBranchId);
     const hasValidSelectedBranch = Number.isInteger(parsedSelectedBranchId) && parsedSelectedBranchId > 0;
-    const shippingQuoteKey = `${hasValidSelectedBranch ? parsedSelectedBranchId : 'none'}|${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${shippingRefreshKey}`;
+    const [customerPin, setCustomerPin] = useState(null);
+    const addressAreaKey = `${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}`;
+    const addressResetKey = `${addressAreaKey}|${quoteAddress}`;
+    const previousAddressResetKeyRef = useRef(addressResetKey);
+
+    useEffect(() => {
+        if (previousAddressResetKeyRef.current === addressResetKey) return;
+        previousAddressResetKeyRef.current = addressResetKey;
+        setCustomerPin(null);
+    }, [addressResetKey]);
+
+    const customerPinKey = customerPin ? `${customerPin.lat},${customerPin.lng}` : 'auto';
+    const shippingQuoteKey = `${hasValidSelectedBranch ? parsedSelectedBranchId : 'none'}|${selectedProvinceId}|${selectedDistrictId}|${selectedWardCode}|${quoteAddress}|${subtotal}|${estimatedWeightGrams}|${customerPinKey}|${shippingRefreshKey}`;
     const previousShippingQuoteKeyRef = useRef(shippingQuoteKey);
 
     useEffect(() => {
@@ -315,7 +328,8 @@ function CheckoutPage({
                     orderTotal: subtotal,
                     weightInGrams: estimatedWeightGrams,
                     address: quoteAddress,
-                    branchId: parsedSelectedBranchId
+                    branchId: parsedSelectedBranchId,
+                    ...(customerPin ? { customerLat: customerPin.lat, customerLng: customerPin.lng } : {})
                 });
             })
             .then((res) => {
@@ -335,7 +349,7 @@ function CheckoutPage({
         return () => {
             isCurrent = false;
         };
-    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, parsedSelectedBranchId, hasValidSelectedBranch]);
+    }, [selectedProvinceId, selectedDistrictId, selectedWardCode, quoteAddress, subtotal, estimatedWeightGrams, shippingRefreshKey, shippingQuoteKey, parsedSelectedBranchId, hasValidSelectedBranch, customerPin]);
 
     const isNonHcmAddress = useMemo(() => {
         if (selectedProvinceId) {
@@ -372,17 +386,16 @@ function CheckoutPage({
     const finalTotal = Math.max(0, subtotal - appliedDiscount + customerShippingFee);
 
     const internalQuote = currentShippingDetail?.deliveryType === 'INTERNAL' ? currentShippingDetail : null;
-    const quotedDistanceKm = Number(internalQuote?.distanceKm);
+    const quotedDistanceKm = internalQuote?.distanceKm === null || internalQuote?.distanceKm === undefined
+        ? NaN
+        : Number(internalQuote.distanceKm);
     const distanceFeeNote = (() => {
         if (!internalQuote) return '';
         if (internalQuote.isFreeShipping) return `Miễn phí vì đơn đã đạt ${formatCurrency(internalQuote.freeThreshold)}.`;
-        if (!Number.isFinite(quotedDistanceKm)) return 'Chưa xác định được quãng đường nên đang áp dụng phí tiêu chuẩn.';
+        if (!Number.isFinite(quotedDistanceKm)) return 'Chưa xác định được vị trí giao hàng — vui lòng tìm hoặc chấm ghim trên bản đồ để tính phí.';
         const perKmFee = Number(internalQuote.perKmFee) || 0;
-        const minFee = Number(internalQuote.minFee) || 0;
-        const rawFee = Math.round((quotedDistanceKm * perKmFee) / 1000) * 1000;
-        const formula = `${quotedDistanceKm.toFixed(1)} km × ${formatCurrency(perKmFee)}/km = ${formatCurrency(rawFee)}`;
-        if (rawFee < minFee) return `${formula}, thu mức tối thiểu ${formatCurrency(minFee)}.`;
-        return `${formula}.`;
+        const exactFee = Math.round(quotedDistanceKm * perKmFee);
+        return `${quotedDistanceKm.toFixed(1)} km × ${formatCurrency(perKmFee)}/km = ${formatCurrency(exactFee)}.`;
     })();
 
     const handleApplyCoupon = useCallback(async (e, overrideCode, targetScope = 'ORDER') => {
@@ -759,6 +772,7 @@ function CheckoutPage({
             toDistrictId: Number(finalDistrictId),
             toWardCode: String(finalWardCode),
             expectedShippingFee: quotedShippingFee,
+            ...(customerPin ? { customerLat: customerPin.lat, customerLng: customerPin.lng } : {}),
             note: form.note.trim() || undefined,
             paymentMethod,
             productCouponCode: appliedCoupon?.discount?.code || (appliedCoupon ? couponInput.trim().toUpperCase() : undefined),
@@ -1018,6 +1032,26 @@ function CheckoutPage({
                                         )}
                                     </div>
                                 </div>
+                                {displayDeliveryType === 'INTERNAL' && Number(selectedProvinceId) === 202 && hasValidSelectedBranch && (
+                                    <div style={{ marginTop: '14px' }}>
+                                        <p style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 600, color: '#24292f' }}>
+                                            Ghim vị trí giao hàng trên bản đồ (kéo chấm đỏ hoặc bấm lên bản đồ để tính đúng km)
+                                        </p>
+                                        <LocationPinPicker
+                                            value={customerPin || internalQuote?.customerLocation || null}
+                                            origin={internalQuote?.originLocation || null}
+                                            onChange={setCustomerPin}
+                                            editable={!isSubmitting}
+                                            height={420}
+                                            pinLabel="Vị trí giao hàng"
+                                            originLabel="Chi nhánh giao hàng"
+                                            autoSearchQuery={internalQuote && !isLoadingFee && !customerPin && !internalQuote?.customerLocation ? activeAddress : ''}
+                                            helperText={customerPin
+                                                ? ''
+                                                : (distanceFeeNote || 'Bấm hoặc kéo chấm đỏ đến đúng vị trí nhận hàng để cập nhật phí vận chuyển.')}
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             <div className="checkout-section-card" style={{ marginTop: '24px' }}>

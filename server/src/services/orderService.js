@@ -213,7 +213,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             orderTotal: subtotal,
             address,
             // KAN-204: phat sinh tu dung chi nhánh cua don
-            branchId
+            branchId,
+            customerLat: orderPayload.customerLat,
+            customerLng: orderPayload.customerLng
         });
     } else {
         throw new AppError("Vui lòng chọn Tỉnh/Thành, Quận/Huyện và Phường/Xã từ danh sách GHN.", 400);
@@ -413,6 +415,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
             ghnFee: shippingFee,
             ghnCode,
             ghnResponse,
+            deliveryLat: shippingCalculation.customerLocation?.lat ?? null,
+            deliveryLng: shippingCalculation.customerLocation?.lng ?? null,
+            distanceKm: shippingCalculation.distanceKm ?? null,
             discount: appliedProductDiscountId || null,
             shippingDiscount: appliedShippingDiscountId || null,
             ghnInfo: {
@@ -424,7 +429,9 @@ async function createOrderFromCart(userId, orderPayload = {}) {
                     address: lockedBranch.address,
                     phone: lockedBranch.phone,
                     districtName: lockedBranch.district_name,
-                    provinceName: lockedBranch.province_name
+                    provinceName: lockedBranch.province_name,
+                    lat: lockedBranch.lat ?? null,
+                    lng: lockedBranch.lng ?? null
                 }
             }
         }, transaction);

@@ -1,7 +1,7 @@
 const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 
-const branchColumns = "id, code, name, address, phone, province_id, province_name, district_id, district_name, ward_code, ward_name, ghn_shop_id, is_default, is_active, isDelete, createdAt, updatedAt";
+const branchColumns = "id, code, name, address, phone, province_id, province_name, district_id, district_name, ward_code, ward_name, ghn_shop_id, lat, lng, is_default, is_active, isDelete, createdAt, updatedAt";
 
 function isUniqueViolation(error) {
     return error && (error.number === 2601 || error.number === 2627);
@@ -49,6 +49,8 @@ async function create({
     wardCode = null,
     wardName = null,
     ghnShopId = null,
+    lat = null,
+    lng = null,
     isActive = false
 }) {
     const pool = await connectDB();
@@ -67,16 +69,18 @@ async function create({
             .input("ward_code", sql.VarChar(50), wardCode)
             .input("ward_name", sql.NVarChar(100), wardName)
             .input("ghn_shop_id", sql.VarChar(50), ghnShopId)
+            .input("lat", sql.Float, lat === null || lat === undefined ? null : Number(lat))
+            .input("lng", sql.Float, lng === null || lng === undefined ? null : Number(lng))
             .input("is_active", sql.Bit, isActive ? 1 : 0)
             .query(`
                 INSERT INTO dbo.branches (
                     code, name, address, phone, province_id, province_name,
-                    district_id, district_name, ward_code, ward_name, ghn_shop_id, is_active
+                    district_id, district_name, ward_code, ward_name, ghn_shop_id, lat, lng, is_active
                 )
                 OUTPUT INSERTED.*
                 VALUES (
                     @code, @name, @address, @phone, @province_id, @province_name,
-                    @district_id, @district_name, @ward_code, @ward_name, @ghn_shop_id, @is_active
+                    @district_id, @district_name, @ward_code, @ward_name, @ghn_shop_id, @lat, @lng, @is_active
                 )
             `);
         const createdBranch = insertResult.recordset[0];
@@ -160,6 +164,8 @@ async function update(id, fields = {}, transaction = null) {
     const nextWardCode = fields.wardCode !== undefined ? fields.wardCode : existing.ward_code;
     const nextWardName = fields.wardName !== undefined ? fields.wardName : existing.ward_name;
     const nextGhnShopId = fields.ghnShopId !== undefined ? fields.ghnShopId : existing.ghn_shop_id;
+    const nextLat = fields.lat !== undefined ? fields.lat : existing.lat;
+    const nextLng = fields.lng !== undefined ? fields.lng : existing.lng;
     const nextIsActive = fields.isActive !== undefined ? (fields.isActive ? 1 : 0) : existing.is_active;
 
     try {
@@ -176,6 +182,8 @@ async function update(id, fields = {}, transaction = null) {
             .input("ward_code", sql.VarChar(50), nextWardCode)
             .input("ward_name", sql.NVarChar(100), nextWardName)
             .input("ghn_shop_id", sql.VarChar(50), nextGhnShopId)
+            .input("lat", sql.Float, nextLat === null || nextLat === undefined ? null : Number(nextLat))
+            .input("lng", sql.Float, nextLng === null || nextLng === undefined ? null : Number(nextLng))
             .input("is_active", sql.Bit, nextIsActive)
             .query(`
                 UPDATE dbo.branches
@@ -190,6 +198,8 @@ async function update(id, fields = {}, transaction = null) {
                     ward_code = @ward_code,
                     ward_name = @ward_name,
                     ghn_shop_id = @ghn_shop_id,
+                    lat = @lat,
+                    lng = @lng,
                     is_active = @is_active,
                     updatedAt = SYSUTCDATETIME()
                 OUTPUT INSERTED.*
