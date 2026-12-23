@@ -83,41 +83,64 @@ async function getAssignmentsForShipper({ shipperId, status = null, search = nul
             code: branch.code || null,
             name: branch.name || null,
             address: branch.address || null,
-            phone: branch.phone || null
+            phone: branch.phone || null,
+            lat: branch.lat === null || branch.lat === undefined ? null : Number(branch.lat),
+            lng: branch.lng === null || branch.lng === undefined ? null : Number(branch.lng)
         },
-        assignments: result.assignments.map((assignment) => ({
-            id: assignment.id,
-            orderId: assignment.order_id,
-            shipperId: assignment.shipper_id,
-            assignedBy: assignment.assigned_by,
-            status: assignment.status,
-            isActive: Boolean(assignment.isActive),
-            assignedAt: assignment.assignedAt,
-            acceptedAt: assignment.acceptedAt,
-            rejectedAt: assignment.rejectedAt,
-            completedAt: assignment.completedAt,
-            cancelledAt: assignment.cancelledAt,
-            rejectionReason: assignment.rejectionReason,
-            cancellationReason: assignment.cancellationReason,
-            note: assignment.assignment_note || assignment.note,
-            assignmentNote: assignment.assignment_note || assignment.note,
-            completionNote: assignment.completion_note,
-            createdAt: assignment.createdAt,
-            updatedAt: assignment.updatedAt,
-            order: {
-                status: assignment.orderStatus,
-                total: assignment.total,
-                totalQuantity: assignment.total_quantity,
-                paymentMethod: assignment.payment_method,
-                deliveryProofImage: assignment.delivery_proof_image || null,
-                branchId: assignment.orderBranchId,
-                branchCode: assignment.branchCode,
-                branchName: assignment.branchName,
-                branchAddress: assignment.branchAddress,
-                branchPhone: assignment.branchPhone,
-                shippingInfo: buildShippingInfo(assignment.ghn_info)
+        assignments: result.assignments.map((assignment) => {
+            const shippingInfo = buildShippingInfo(assignment.ghn_info);
+            let branchSnap = null;
+            try {
+                const parsedGhn = typeof assignment.ghn_info === "string"
+                    ? JSON.parse(assignment.ghn_info)
+                    : assignment.ghn_info;
+                if (parsedGhn && typeof parsedGhn.branchSnapshot === "object") {
+                    branchSnap = parsedGhn.branchSnapshot;
+                }
+            } catch {
+                branchSnap = null;
             }
-        }))
+            const resolvedBranchLat = branchSnap?.lat ?? assignment.branchLat ?? null;
+            const resolvedBranchLng = branchSnap?.lng ?? assignment.branchLng ?? null;
+            return {
+                id: assignment.id,
+                orderId: assignment.order_id,
+                shipperId: assignment.shipper_id,
+                assignedBy: assignment.assigned_by,
+                status: assignment.status,
+                isActive: Boolean(assignment.isActive),
+                assignedAt: assignment.assignedAt,
+                acceptedAt: assignment.acceptedAt,
+                rejectedAt: assignment.rejectedAt,
+                completedAt: assignment.completedAt,
+                cancelledAt: assignment.cancelledAt,
+                rejectionReason: assignment.rejectionReason,
+                cancellationReason: assignment.cancellationReason,
+                note: assignment.assignment_note || assignment.note,
+                assignmentNote: assignment.assignment_note || assignment.note,
+                completionNote: assignment.completion_note,
+                createdAt: assignment.createdAt,
+                updatedAt: assignment.updatedAt,
+                order: {
+                    status: assignment.orderStatus,
+                    total: assignment.total,
+                    totalQuantity: assignment.total_quantity,
+                    paymentMethod: assignment.payment_method,
+                    deliveryProofImage: assignment.delivery_proof_image || null,
+                    deliveryLat: assignment.delivery_lat === null || assignment.delivery_lat === undefined ? null : Number(assignment.delivery_lat),
+                    deliveryLng: assignment.delivery_lng === null || assignment.delivery_lng === undefined ? null : Number(assignment.delivery_lng),
+                    distanceKm: assignment.distance_km === null || assignment.distance_km === undefined ? null : Number(assignment.distance_km),
+                    branchId: assignment.orderBranchId,
+                    branchCode: assignment.branchCode,
+                    branchName: assignment.branchName,
+                    branchAddress: assignment.branchAddress,
+                    branchPhone: assignment.branchPhone,
+                    branchLat: resolvedBranchLat === null || resolvedBranchLat === undefined ? null : Number(resolvedBranchLat),
+                    branchLng: resolvedBranchLng === null || resolvedBranchLng === undefined ? null : Number(resolvedBranchLng),
+                    shippingInfo
+                }
+            };
+        })
     };
 }
 
@@ -329,9 +352,6 @@ function assertShipperCanUploadDeliveryProof(assignment, shipperId, branchId) {
     if (Number(assignment.orderStatus) !== 2) {
         throw new AppError("Đơn hàng không ở trạng thái đang giao.", 409);
     }
-    if (assignment.delivery_proof_image && String(assignment.delivery_proof_image).trim()) {
-        throw new AppError("Đơn hàng đã có ảnh minh chứng giao hàng, không thể tải lại hoặc thay thế.", 409);
-    }
 }
 
 async function uploadDeliveryProof({ assignmentId, shipperId, imageFile = null } = {}) {
@@ -394,7 +414,7 @@ async function uploadDeliveryProof({ assignmentId, shipperId, imageFile = null }
 
                 const updatedOrder = await orderAssignmentModel.updateOrderDeliveryProofImage(assignment.order_id, imageUrl, transaction);
                 if (!updatedOrder) {
-                    throw new AppError("Đơn hàng đã có ảnh minh chứng hoặc trạng thái đơn đã thay đổi.", 409);
+                    throw new AppError("Trạng thái đơn đã thay đổi, không thể cập nhật ảnh minh chứng.", 409);
                 }
                 await transaction.commit();
                 return {

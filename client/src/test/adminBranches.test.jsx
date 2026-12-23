@@ -110,7 +110,7 @@ describe('Admin branch CRUD and inventory', () => {
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Tên đã sửa' })))
     expect((await screen.findAllByRole('alert')).some((alert) => alert.textContent.includes('Chi nhánh cần đúng một Manager đã xác minh.'))).toBe(true)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Chỉnh sửa chi nhánh/i })).toBeInTheDocument()
   })
 
   it('shows delete guard errors and does not dismiss confirmation on failure', async () => {

@@ -111,7 +111,7 @@ describe("Integration: phi ship noi thanh lay theo quang duong", () => {
         assert.equal(distanceCalls, 0);
     });
 
-    it("TC-INT-SHIPKM-01: giu muc san, phi duoi 40000 va khong gioi han phi tren 40000", async () => {
+    it("TC-INT-SHIPKM-01: khong ep muc san, phi duoi 40000 va khong gioi han phi tren 40000", async () => {
         process.env.GHN_TOKEN = "test-ghn-token";
         stubGhnMasterData();
         stubs.stub(storePolicyService, "getShippingPolicy", async () => FULL_POLICY);
@@ -119,7 +119,7 @@ describe("Integration: phi ship noi thanh lay theo quang duong", () => {
         stubDistance({ distanceKm: 1.7, durationMin: 3, source: "OSRM", isApproximate: false, customerLocation: { lat: 10.84, lng: 106.78 } });
         const near = await ghnService.calculateShippingFee({ ...INTERNAL_PAYLOAD, orderTotal: 120000 });
         assert.equal(near.deliveryType, "INTERNAL");
-        assert.equal(near.shippingFee, 15000);
+        assert.equal(near.shippingFee, 8500);
         assert.equal(near.distanceKm, 1.7);
         assert.equal(near.distanceSource, "OSRM");
         assert.equal(near.isFreeShipping, false);

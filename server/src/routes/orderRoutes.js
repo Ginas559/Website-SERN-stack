@@ -199,6 +199,18 @@ router.post(
             .withMessage("provinceId không hợp lệ.")
             .bail()
             .toInt(),
+        body("customerLat")
+            .optional({ nullable: true })
+            .isFloat({ min: -90, max: 90 })
+            .withMessage("Vĩ độ ghim giao hàng không hợp lệ.")
+            .bail()
+            .toFloat(),
+        body("customerLng")
+            .optional({ nullable: true })
+            .isFloat({ min: -180, max: 180 })
+            .withMessage("Kinh độ ghim giao hàng không hợp lệ.")
+            .bail()
+            .toFloat(),
     ],
     validate,
     controller.createOrder

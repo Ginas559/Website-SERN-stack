@@ -1,6 +1,7 @@
 const crypto = require("crypto");
+const AppError = require("../utils/AppError");
 const shippingDistanceModel = require("../models/shippingDistanceModel");
-const { estimateRoadKm, isValidCoordinate, roundKm } = require("../utils/geoDistance");
+const { estimateRoadKm, isInsideHcmBounds, isValidCoordinate, parseCoordinatePair, roundKm } = require("../utils/geoDistance");
 
 const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 const OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
@@ -205,6 +206,16 @@ async function resolveOriginPoint(origin = null) {
     if (!origin || typeof origin !== "object" || origin.branchId === null || origin.branchId === undefined) {
         return null;
     }
+    const pinnedOrigin = parseCoordinatePair(origin.lat, origin.lng);
+    if (pinnedOrigin.provided && pinnedOrigin.valid && isInsideHcmBounds(pinnedOrigin.point)) {
+        const resolved = Object.freeze({ lat: pinnedOrigin.point.lat, lng: pinnedOrigin.point.lng });
+        debugShippingEvent("GEOCODE_ORIGIN", {
+            branchId: origin.branchId,
+            originPointCacheHit: false,
+            validationResult: "pinned_origin"
+        });
+        return { point: resolved, isDefault: false, isPinned: true };
+    }
     const cleanAddress = buildFullBranchAddress(origin);
     if (!cleanAddress) {
         return null;
@@ -362,7 +373,7 @@ async function fetchRoadRoute(destination, originPoint) {
 }
 
 function emptyResult() {
-    return { distanceKm: null, durationMin: null, source: null, isApproximate: false, customerLocation: null };
+    return { distanceKm: null, durationMin: null, source: null, isApproximate: false, customerLocation: null, originLocation: null };
 }
 
 function fromCacheRow(row) {
@@ -380,14 +391,62 @@ function fromCacheRow(row) {
         durationMin: row.duration_min === null || row.duration_min === undefined ? null : Number(row.duration_min),
         source: row.source || "ESTIMATED",
         isApproximate: Boolean(row.is_approximate),
-        customerLocation: isValidCoordinate({ lat, lng }) ? { lat, lng } : null
+        customerLocation: isValidCoordinate({ lat, lng }) ? { lat, lng } : null,
+        originLocation: null
     };
 }
 
-async function resolveDeliveryDistance({ address, provinceName = null, districtName = null, wardName = null, origin = null } = {}) {
+async function resolveDeliveryDistance({
+    address,
+    provinceName = null,
+    districtName = null,
+    wardName = null,
+    origin = null,
+    customerLat = null,
+    customerLng = null
+} = {}) {
     if (!origin || typeof origin !== "object" || origin.branchId === null || origin.branchId === undefined) {
         return emptyResult();
     }
+
+    const pinnedCustomer = parseCoordinatePair(customerLat, customerLng);
+    if (pinnedCustomer.provided) {
+        if (!pinnedCustomer.valid || !isInsideHcmBounds(pinnedCustomer.point)) {
+            throw new AppError("Vị trí ghim giao hàng không hợp lệ hoặc nằm ngoài phạm vi TP. Hồ Chí Minh.", 400);
+        }
+        const pinPoint = { lat: pinnedCustomer.point.lat, lng: pinnedCustomer.point.lng };
+        const originResolution = await resolveOriginPoint(origin);
+        if (!originResolution) {
+            return { ...emptyResult(), customerLocation: pinPoint };
+        }
+        const { point: originPoint } = originResolution;
+        const route = await fetchRoadRoute(pinPoint, originPoint);
+        if (!route) {
+            debugShippingEvent("OSRM_ROUTE", {
+                validationResult: "rejected",
+                rejectionReason: "no_valid_route",
+                origin: originPoint,
+                destination: pinPoint
+            });
+            return { ...emptyResult(), customerLocation: pinPoint, originLocation: originPoint };
+        }
+        const distanceKm = roundKm(route.distanceMeters / 1000);
+        const durationMin = Math.max(1, Math.round(route.durationSeconds / 60));
+        if (distanceKm === null) {
+            return { ...emptyResult(), customerLocation: pinPoint, originLocation: originPoint };
+        }
+        return {
+            distanceKm,
+            durationMin,
+            source: "USER_PIN_OSRM",
+            isApproximate: false,
+            customerLocation: pinPoint,
+            originLocation: originPoint
+        };
+    }
+
+    const pinnedOrigin = parseCoordinatePair(origin.lat, origin.lng);
+    const hasPinnedOrigin = pinnedOrigin.provided && pinnedOrigin.valid && isInsideHcmBounds(pinnedOrigin.point);
 
     const areaNames = { wardName, districtName, provinceName };
     const destinationAdministrativeAddress = buildAdministrativeGeocodingQuery({
@@ -399,7 +458,9 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
         return emptyResult();
     }
 
-    const originAddress = buildFullBranchAddress(origin);
+    const originAddress = hasPinnedOrigin
+        ? `pin:${pinnedOrigin.point.lat.toFixed(6)},${pinnedOrigin.point.lng.toFixed(6)}`
+        : buildFullBranchAddress(origin);
     const originPrefix = `${CACHE_KEY_VERSION}|branch:${origin.branchId}|origin:${normalizeText(originAddress)}|destination:`;
     const addressKey = crypto.createHash("sha256").update(`${originPrefix}${normalizeText(destinationAdministrativeAddress)}`).digest("hex");
 
@@ -420,7 +481,10 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
         if (cached && cached.updatedAt && Date.now() - new Date(cached.updatedAt).getTime() < CACHE_TTL_MS) {
             const cachedResult = fromCacheRow(cached);
             if (cachedResult) {
-                return cachedResult;
+                return {
+                    ...cachedResult,
+                    originLocation: hasPinnedOrigin ? { lat: pinnedOrigin.point.lat, lng: pinnedOrigin.point.lng } : null
+                };
             }
         }
     } catch {
@@ -434,7 +498,10 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
             rejectionReason: "no_valid_administrative_result",
             query: destinationAdministrativeAddress
         });
-        return emptyResult();
+        return {
+            ...emptyResult(),
+            originLocation: hasPinnedOrigin ? { lat: pinnedOrigin.point.lat, lng: pinnedOrigin.point.lng } : null
+        };
     }
     let isApproximate = true;
 
@@ -445,43 +512,40 @@ async function resolveDeliveryDistance({ address, provinceName = null, districtN
             rejectionReason: "no_valid_administrative_result",
             query: originAddress
         });
-        return emptyResult();
+        return { ...emptyResult(), customerLocation: { lat: location.lat, lng: location.lng } };
     }
     const { point: originPoint } = originResolution;
     const route = await fetchRoadRoute(location, originPoint);
-    if (route) {
-        debugShippingEvent("OSRM_ROUTE", {
-            result: {
-                distanceMeters: route.distanceMeters,
-                durationSeconds: route.durationSeconds
-            },
-            validationResult: "route_found"
-        });
-    } else {
+    if (!route) {
         debugShippingEvent("OSRM_ROUTE", {
             validationResult: "rejected",
-            rejectionReason: "no_valid_route",
-            fallback: "estimated_haversine"
+            rejectionReason: "no_valid_route"
         });
+        return { ...emptyResult(), customerLocation: { lat: location.lat, lng: location.lng }, originLocation: originPoint };
     }
-    let distanceKm;
-    let durationMin = null;
-    let source;
-    if (route) {
-        distanceKm = roundKm(route.distanceMeters / 1000);
-        durationMin = Math.max(1, Math.round(route.durationSeconds / 60));
-        source = "OSRM";
-    } else {
-        distanceKm = roundKm(estimateRoadKm(originPoint, location));
-        source = "ESTIMATED";
-        isApproximate = true;
-    }
+    debugShippingEvent("OSRM_ROUTE", {
+        result: {
+            distanceMeters: route.distanceMeters,
+            durationSeconds: route.durationSeconds
+        },
+        validationResult: "route_found"
+    });
+    const distanceKm = roundKm(route.distanceMeters / 1000);
+    const durationMin = Math.max(1, Math.round(route.durationSeconds / 60));
+    const source = "OSRM";
 
     if (distanceKm === null) {
-        return emptyResult();
+        return { ...emptyResult(), customerLocation: { lat: location.lat, lng: location.lng }, originLocation: originPoint };
     }
 
-    const result = { distanceKm, durationMin, source, isApproximate, customerLocation: { lat: location.lat, lng: location.lng } };
+    const result = {
+        distanceKm,
+        durationMin,
+        source,
+        isApproximate,
+        customerLocation: { lat: location.lat, lng: location.lng },
+        originLocation: originPoint
+    };
 
     try {
         await shippingDistanceModel.saveDistance({

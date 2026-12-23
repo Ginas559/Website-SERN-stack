@@ -183,9 +183,10 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
                        o.status AS orderStatus, o.total, o.total_quantity, o.payment_method,
-                       o.delivery_proof_image,
+                       o.delivery_proof_image, o.delivery_lat, o.delivery_lng, o.distance_km,
                        o.branch_id AS orderBranchId, branch.code AS branchCode, branch.name AS branchName,
-                       branch.address AS branchAddress, branch.phone AS branchPhone, o.ghn_info
+                       branch.address AS branchAddress, branch.phone AS branchPhone,
+                       branch.lat AS branchLat, branch.lng AS branchLng, o.ghn_info
                 FROM dbo.order_assignments oa
                 INNER JOIN dbo.orders o ON o.id = oa.order_id
                 LEFT JOIN dbo.branches branch ON branch.id = o.branch_id
@@ -234,7 +235,7 @@ async function updateOrderDeliveryProofImage(orderId, imageUrl, transaction) {
         .query(`UPDATE dbo.orders
                 SET delivery_proof_image = @imageUrl, updatedAt = GETDATE()
                 OUTPUT INSERTED.id, INSERTED.status, INSERTED.delivery_proof_image
-                WHERE id = @orderId AND status = 2 AND delivery_proof_image IS NULL`);
+                WHERE id = @orderId AND status = 2`);
     return result.recordset[0] || null;
 }
 

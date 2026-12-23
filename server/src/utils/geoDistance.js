@@ -36,10 +36,47 @@ function roundKm(value) {
     return Math.round(km * 10) / 10;
 }
 
+const HCM_BOUNDS = Object.freeze({
+    minLat: 10.35,
+    maxLat: 11.20,
+    minLng: 106.33,
+    maxLng: 107.05
+});
+
+function isInsideHcmBounds(point) {
+    if (!isValidCoordinate(point)) {
+        return false;
+    }
+    const lat = Number(point.lat);
+    const lng = Number(point.lng);
+    return lat >= HCM_BOUNDS.minLat && lat <= HCM_BOUNDS.maxLat
+        && lng >= HCM_BOUNDS.minLng && lng <= HCM_BOUNDS.maxLng;
+}
+
+function parseCoordinatePair(latValue, lngValue) {
+    const hasLat = latValue !== undefined && latValue !== null && latValue !== "";
+    const hasLng = lngValue !== undefined && lngValue !== null && lngValue !== "";
+    if (!hasLat && !hasLng) {
+        return { provided: false, point: null, valid: true };
+    }
+    if (!hasLat || !hasLng) {
+        return { provided: true, point: null, valid: false };
+    }
+    const lat = Number(latValue);
+    const lng = Number(lngValue);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isValidCoordinate({ lat, lng })) {
+        return { provided: true, point: null, valid: false };
+    }
+    return { provided: true, point: { lat, lng }, valid: true };
+}
+
 module.exports = {
     EARTH_RADIUS_KM,
     ROAD_DISTANCE_FACTOR,
+    HCM_BOUNDS,
     isValidCoordinate,
+    isInsideHcmBounds,
+    parseCoordinatePair,
     haversineKm,
     estimateRoadKm,
     roundKm

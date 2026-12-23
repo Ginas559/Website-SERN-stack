@@ -11,6 +11,7 @@ const { sql, connectDB } = require("../config/connectDB");
 const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
 const shippingDistanceModel = require("../models/shippingDistanceModel");
 const { clearOriginPointCache } = require("./shippingDistanceService");
+const { isInsideHcmBounds, parseCoordinatePair } = require("../utils/geoDistance");
 
 const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
 const PHONE_REGEX = /^0[35789]\d{8}$/;
@@ -23,6 +24,8 @@ function branchAuditSnapshot(branch) {
         name: branch.name,
         districtId: branch.district_id ?? branch.districtId ?? null,
         wardCode: branch.ward_code ?? branch.wardCode ?? null,
+        lat: branch.lat ?? null,
+        lng: branch.lng ?? null,
         isActive: branch.is_active ?? branch.isActive ?? null,
         isDefault: branch.is_default ?? branch.isDefault ?? null,
         isDelete: branch.isDelete ?? null,
@@ -66,11 +69,15 @@ function normalizeOptionalPhone(value) {
     return normalized;
 }
 
-function composeBranchAddress({ address }) {
-    if (address && typeof address === "string" && address.trim()) {
-        return normalizeRequiredString(address, "Địa chỉ chi nhánh");
+function normalizeOptionalHcmCoordinates(latValue, lngValue) {
+    const parsed = parseCoordinatePair(latValue, lngValue);
+    if (!parsed.provided) {
+        return { provided: false, lat: null, lng: null };
     }
-    return normalizeRequiredString(address, "Địa chỉ chi nhánh");
+    if (!parsed.valid || !isInsideHcmBounds(parsed.point)) {
+        throw new AppError("Tọa độ ghim chi nhánh không hợp lệ hoặc nằm ngoài phạm vi TP. Hồ Chí Minh.", 400);
+    }
+    return { provided: true, lat: parsed.point.lat, lng: parsed.point.lng };
 }
 
 function assertHcmProvince(provinceId) {
@@ -169,9 +176,8 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
     const wardName = wardCode
         ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
         : null;
-    const address = composeBranchAddress({
-        address: payload.address
-    });
+    const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
+    const coords = normalizeOptionalHcmCoordinates(payload.lat, payload.lng);
 
     const existing = await branchModel.findByCode(code);
     if (existing) {
@@ -190,6 +196,8 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
         wardCode,
         wardName,
         ghnShopId: normalizeOptionalString(payload.ghnShopId) ?? null,
+        lat: coords.lat,
+        lng: coords.lng,
         isActive: false
     });
 
@@ -317,6 +325,12 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
         fields.ghnShopId = normalizeOptionalString(payload.ghnShopId);
     }
 
+    if (payload.lat !== undefined || payload.lng !== undefined) {
+        const coords = normalizeOptionalHcmCoordinates(payload.lat, payload.lng);
+        fields.lat = coords.lat;
+        fields.lng = coords.lng;
+    }
+
     if (payload.isActive !== undefined) {
         const nextActive = Boolean(payload.isActive);
         if (existing.is_default && !nextActive) {
@@ -377,6 +391,8 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
             || fields.districtName !== undefined
             || fields.wardCode !== undefined
             || fields.wardName !== undefined
+            || fields.lat !== undefined
+            || fields.lng !== undefined
         ) {
             clearOriginPointCache(id);
             try {

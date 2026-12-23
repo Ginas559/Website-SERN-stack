@@ -3,6 +3,7 @@ import AdminConfirmModal from './AdminConfirmModal'
 import { MapPinIcon, MaterialCommunityIcon, RefreshIcon } from './common/Icons'
 import branchService from '../services/branchService'
 import shippingService from '../services/shippingService'
+import LocationPinPicker from './LocationPinPicker'
 import './AdminBranchManagement.css'
 
 const HCMC_PROVINCE_ID = 202
@@ -35,6 +36,11 @@ function BranchFormModal({ branch, onClose, onSave }) {
     districtId: String(branch?.district_id ?? branch?.districtId ?? ''),
     wardCode: String(branch?.ward_code ?? branch?.wardCode ?? ''),
   })
+  const initialLat = branch?.lat !== null && branch?.lat !== undefined ? Number(branch.lat) : null
+  const initialLng = branch?.lng !== null && branch?.lng !== undefined ? Number(branch.lng) : null
+  const [pinLocation, setPinLocation] = useState(
+    Number.isFinite(initialLat) && Number.isFinite(initialLng) ? { lat: initialLat, lng: initialLng } : null
+  )
   const [districts, setDistricts] = useState([])
   const [wards, setWards] = useState([])
   const [districtsLoading, setDistrictsLoading] = useState(true)
@@ -106,6 +112,32 @@ function BranchFormModal({ branch, onClose, onSave }) {
     return () => { current = false }
   }, [branch?.district_id, branch?.districtId])
 
+  const [addressDirty, setAddressDirty] = useState(false)
+  const [debouncedAddressQuery, setDebouncedAddressQuery] = useState('')
+
+  useEffect(() => {
+    if (!addressDirty || pinLocation) {
+      setDebouncedAddressQuery('')
+      return undefined
+    }
+    const district = districts.find((item) => String(item.districtId) === form.districtId)
+    const ward = wards.find((item) => String(item.wardCode) === form.wardCode)
+    const query = [
+      form.addressDetail.trim(),
+      ward?.wardName,
+      district?.districtName,
+      'TP. Hồ Chí Minh',
+    ].filter(Boolean).join(', ')
+    if (!form.addressDetail.trim() && !ward?.wardName && !district?.districtName) {
+      setDebouncedAddressQuery('')
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setDebouncedAddressQuery(query)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [addressDirty, pinLocation, form.addressDetail, form.districtId, form.wardCode, districts, wards])
+
   const updateField = (event) => {
     const { name, value } = event.target
     setForm((current) => ({
@@ -113,6 +145,10 @@ function BranchFormModal({ branch, onClose, onSave }) {
       [name]: value,
       ...(name === 'districtId' ? { wardCode: '' } : {}),
     }))
+    if (name === 'districtId' || name === 'wardCode' || name === 'addressDetail') {
+      setAddressDirty(true)
+      setPinLocation(null)
+    }
     if (name === 'districtId') {
       setWardError('')
       setWards([])
@@ -157,6 +193,7 @@ function BranchFormModal({ branch, onClose, onSave }) {
       districtName: district?.districtName || branch?.district_name || null,
       wardCode: form.wardCode,
       wardName: ward?.wardName || branch?.ward_name || null,
+      ...(pinLocation ? { lat: pinLocation.lat, lng: pinLocation.lng } : {}),
     }
     try {
       await onSave(payload, branch?.id)
@@ -170,81 +207,113 @@ function BranchFormModal({ branch, onClose, onSave }) {
   }
 
   return (
-    <div className="admin-modal-backdrop">
-      <div className="admin-modal admin-modal-sm" role="dialog" aria-modal="true" aria-labelledby="admin-branch-modal-title">
-        <div className="admin-modal-header">
-          <h3 id="admin-branch-modal-title">{isEditing ? 'Chỉnh sửa chi nhánh' : 'Thêm chi nhánh'}</h3>
-          <button type="button" className="admin-modal-close" onClick={onClose} disabled={saving} aria-label="Đóng">×</button>
+    <section
+      className="admin-table-container branch-editor-panel"
+      aria-labelledby="admin-branch-modal-title"
+      style={{ marginTop: '20px' }}
+    >
+      <div className="admin-toolbar branch-inventory-toolbar">
+        <div>
+          <h2 id="admin-branch-modal-title" className="branch-section-title">
+            <MaterialCommunityIcon name="store" size={18} /> {isEditing ? `Chỉnh sửa chi nhánh · ${branch.name}` : 'Thêm chi nhánh'}
+          </h2>
+          <p className="branch-scope-note">
+            <MapPinIcon size={15} /> Hệ thống hiện chỉ hỗ trợ chi nhánh tại TP. Hồ Chí Minh. Chi nhánh mới luôn ở trạng thái chưa hoạt động.
+          </p>
         </div>
-        <form className="admin-modal-form" onSubmit={handleSubmit}>
-          <p className="branch-scope-note"><MapPinIcon size={15} /> Hệ thống hiện chỉ hỗ trợ chi nhánh tại TP. Hồ Chí Minh. Chi nhánh mới luôn ở trạng thái chưa hoạt động.</p>
-          {error && <div className="admin-form-error" role="alert">{error}</div>}
-          {districtError && (
-            <div className="admin-form-error" role="alert">
-              {districtError}{' '}
-              <button type="button" className="branch-inline-retry" onClick={loadDistricts} disabled={districtsLoading}>Tải lại quận/huyện</button>
-            </div>
-          )}
-          {wardError && (
-            <div className="admin-form-error" role="alert">
-              {wardError}{' '}
-              <button type="button" className="branch-inline-retry" onClick={() => loadWards(form.districtId)} disabled={wardsLoading}>Tải lại phường/xã</button>
-            </div>
-          )}
-          <div className="admin-form-group">
-            <label htmlFor="branch-code">Mã chi nhánh *</label>
-            <input id="branch-code" name="code" value={form.code} onChange={updateField} maxLength={20} required disabled={saving} placeholder="VD: HCM-01" />
+        <button type="button" className="admin-btn-secondary" onClick={onClose} disabled={saving}>Đóng</button>
+      </div>
+      <form className="admin-modal-form" onSubmit={handleSubmit} style={{ padding: '20px 24px 24px' }}>
+        {error && <div className="admin-form-error" role="alert">{error}</div>}
+        {districtError && (
+          <div className="admin-form-error" role="alert">
+            {districtError}{' '}
+            <button type="button" className="branch-inline-retry" onClick={loadDistricts} disabled={districtsLoading}>Tải lại quận/huyện</button>
           </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-name">Tên chi nhánh *</label>
-            <input id="branch-name" name="name" value={form.name} onChange={updateField} maxLength={255} required disabled={saving} />
+        )}
+        {wardError && (
+          <div className="admin-form-error" role="alert">
+            {wardError}{' '}
+            <button type="button" className="branch-inline-retry" onClick={() => loadWards(form.districtId)} disabled={wardsLoading}>Tải lại phường/xã</button>
           </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-address-detail">Số nhà, ngõ/ngách, tên đường cụ thể *</label>
-            <input
-              id="branch-address-detail"
-              name="addressDetail"
-              value={form.addressDetail}
-              onChange={updateField}
-              maxLength={250}
-              required
-              disabled={saving}
-              placeholder="Ví dụ: 223A đường Hoàng Diệu 2"
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(380px, 1.35fr)', gap: '28px', alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label htmlFor="branch-code">Mã chi nhánh *</label>
+              <input id="branch-code" name="code" value={form.code} onChange={updateField} maxLength={20} required disabled={saving} placeholder="VD: HCM-01" />
+            </div>
+            <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label htmlFor="branch-name">Tên chi nhánh *</label>
+              <input id="branch-name" name="name" value={form.name} onChange={updateField} maxLength={255} required disabled={saving} />
+            </div>
+            <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label htmlFor="branch-address-detail">Số nhà, ngõ/ngách, tên đường cụ thể *</label>
+              <input
+                id="branch-address-detail"
+                name="addressDetail"
+                value={form.addressDetail}
+                onChange={updateField}
+                maxLength={250}
+                required
+                disabled={saving}
+                placeholder="Ví dụ: 223A đường Hoàng Diệu 2"
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="branch-province">Tỉnh / Thành phố *</label>
+                <select id="branch-province" className="admin-form-select" value="202" disabled>
+                  <option value="202">TP. Hồ Chí Minh</option>
+                </select>
+              </div>
+              <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="branch-phone">Số điện thoại</label>
+                <input id="branch-phone" name="phone" value={form.phone} onChange={updateField} maxLength={20} disabled={saving} inputMode="tel" />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="branch-district"><MaterialCommunityIcon name="map-marker" size={14} /> Quận/Huyện *</label>
+                <select id="branch-district" className="admin-form-select" name="districtId" value={form.districtId} onChange={updateField} required disabled={saving || districtsLoading || districts.length === 0}>
+                  <option value="">{districtsLoading ? 'Đang tải quận/huyện...' : 'Chọn quận/huyện'}</option>
+                  {districts.map((district) => <option key={district.districtId} value={district.districtId}>{district.districtName}</option>)}
+                </select>
+              </div>
+              <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="branch-ward"><MaterialCommunityIcon name="map-marker-alt" size={14} /> Phường/Xã *</label>
+                <select id="branch-ward" className="admin-form-select" name="wardCode" value={form.wardCode} onChange={updateField} required disabled={saving || wardsLoading || wards.length === 0 || !form.districtId}>
+                  <option value="">{!form.districtId ? 'Chọn quận/huyện trước' : wardsLoading ? 'Đang tải phường/xã...' : 'Chọn phường/xã'}</option>
+                  {wards.map((ward) => <option key={ward.wardCode} value={ward.wardCode}>{ward.wardName}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+          <div className="admin-form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <label>Vị trí chi nhánh trên bản đồ</label>
+            <LocationPinPicker
+              value={pinLocation}
+              onChange={setPinLocation}
+              editable={!saving}
+              height={400}
+              pinLabel={form.name || 'Chi nhánh'}
+              pinText="S"
+              pinColor="#1a73e8"
+              autoSearchQuery={addressDirty && !pinLocation ? debouncedAddressQuery : ''}
+              helperText={pinLocation
+                ? 'Đã ghim vị trí chi nhánh. Kéo chấm xanh hoặc bấm "Phóng to bản đồ" để chỉnh chính xác hơn.'
+                : 'Bấm lên bản đồ hoặc tìm tên đường để chấm đúng vị trí cửa hàng tại TP. Hồ Chí Minh.'}
             />
           </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-province">Tỉnh / Thành phố *</label>
-            <select id="branch-province" className="admin-form-select" value="202" disabled>
-              <option value="202">TP. Hồ Chí Minh</option>
-            </select>
-          </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-district"><MaterialCommunityIcon name="map-marker" size={14} /> Quận/Huyện *</label>
-            <select id="branch-district" className="admin-form-select" name="districtId" value={form.districtId} onChange={updateField} required disabled={saving || districtsLoading || districts.length === 0}>
-              <option value="">{districtsLoading ? 'Đang tải quận/huyện...' : 'Chọn quận/huyện'}</option>
-              {districts.map((district) => <option key={district.districtId} value={district.districtId}>{district.districtName}</option>)}
-            </select>
-          </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-ward"><MaterialCommunityIcon name="map-marker-alt" size={14} /> Phường/Xã *</label>
-            <select id="branch-ward" className="admin-form-select" name="wardCode" value={form.wardCode} onChange={updateField} required disabled={saving || wardsLoading || wards.length === 0 || !form.districtId}>
-              <option value="">{!form.districtId ? 'Chọn quận/huyện trước' : wardsLoading ? 'Đang tải phường/xã...' : 'Chọn phường/xã'}</option>
-              {wards.map((ward) => <option key={ward.wardCode} value={ward.wardCode}>{ward.wardName}</option>)}
-            </select>
-          </div>
-          <div className="admin-form-group">
-            <label htmlFor="branch-phone">Số điện thoại</label>
-            <input id="branch-phone" name="phone" value={form.phone} onChange={updateField} maxLength={20} disabled={saving} inputMode="tel" />
-          </div>
-          <div className="admin-modal-actions">
-            <button type="button" className="admin-btn-secondary" onClick={onClose} disabled={saving}>Hủy</button>
-            <button type="submit" className="admin-btn-primary" disabled={saving || districtsLoading || districts.length === 0 || wardsLoading || wards.length === 0}>
-              {saving ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo chi nhánh'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+        <div className="admin-modal-actions" style={{ marginTop: '20px' }}>
+          <button type="button" className="admin-btn-secondary" onClick={onClose} disabled={saving}>Hủy</button>
+          <button type="submit" className="admin-btn-primary" disabled={saving || districtsLoading || districts.length === 0 || wardsLoading || wards.length === 0}>
+            {saving ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo chi nhánh'}
+          </button>
+        </div>
+      </form>
+    </section>
   )
 }
 
@@ -438,7 +507,7 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
             <h2 className="branch-section-title"><MaterialCommunityIcon name="store" size={18} /> Chi nhánh</h2>
             <p className="branch-scope-note"><MapPinIcon size={15} /> HCMC only · GHN dùng chung một shop · Không hỗ trợ nhận tại cửa hàng</p>
           </div>
-          {canManageBranches && <button type="button" className="admin-btn-primary" onClick={() => { setEditingBranch(null); setCreateOpen(true) }}>+ Thêm chi nhánh</button>}
+          {canManageBranches && <button type="button" className="admin-btn-primary" onClick={() => { setSelectedBranch(null); setInventory([]); setInventoryError(''); setEditingBranch(null); setCreateOpen(true) }}>+ Thêm chi nhánh</button>}
         </div>
         {loadError && <div className="branch-error-banner" role="alert">{loadError} <button type="button" className="branch-inline-retry" onClick={onRetryLoad} disabled={loading}>Thử tải lại danh sách</button></div>}
         {branchActionError && (
@@ -486,8 +555,8 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
                       )}
                     </td>
                     <td><div className="branch-row-actions">
-                      {canManageBranches && <button type="button" className="admin-btn-action edit" onClick={() => { setEditingBranch(branch); setCreateOpen(false) }}>Sửa</button>}
-                      <button type="button" className="admin-btn-action branch-inventory-action" onClick={() => { setSelectedBranch(branch); setInventoryPage(1); setInventorySearch(''); setLowStock(false); setInventory([]); setInventoryError(''); setInventoryLoading(true) }}>Kho hàng</button>
+                      {canManageBranches && <button type="button" className="admin-btn-action edit" onClick={() => { setSelectedBranch(null); setInventory([]); setInventoryError(''); setEditingBranch(branch); setCreateOpen(false) }}>Sửa</button>}
+                      <button type="button" className="admin-btn-action branch-inventory-action" onClick={() => { setCreateOpen(false); setEditingBranch(null); setSelectedBranch(branch); setInventoryPage(1); setInventorySearch(''); setLowStock(false); setInventory([]); setInventoryError(''); setInventoryLoading(true) }}>Kho hàng</button>
                       {canManageBranches && !isActive && staff && staff.verifiedManagers === 0 && onCreateManager && (
                         <button
                           type="button"
@@ -517,7 +586,9 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
         </div>
       </section>
 
-      {activeSelectedBranch && (
+      {canManageBranches && (createOpen || editingBranch) && <BranchFormModal key={editingBranch ? `edit-${editingBranch.id}` : 'create'} branch={editingBranch} onClose={() => { setCreateOpen(false); setEditingBranch(null) }} onSave={handleSaveBranch} />}
+
+      {activeSelectedBranch && !(canManageBranches && (createOpen || editingBranch)) && (
         <section className="admin-table-container branch-inventory-panel" aria-label={`Tồn kho ${activeSelectedBranch.name}`}>
           <div className="admin-toolbar branch-inventory-toolbar">
             <div><h2 className="branch-section-title"><MaterialCommunityIcon name="warehouse" size={18} /> Tồn kho · {activeSelectedBranch.name}{!selectedBranchActive && ' · chưa hoạt động'}</h2><p className="branch-scope-note">{readOnlyInventory ? 'Bạn chỉ có quyền xem tồn kho chi nhánh, không chỉnh sửa số lượng.' : canManageBranches ? 'Chỉ quản trị viên được phép điều chỉnh số lượng tại chi nhánh.' : 'Bạn được phép điều chỉnh số lượng tại chi nhánh của mình.'}</p></div>
@@ -572,7 +643,6 @@ function AdminBranchManagement({ branches = [], loading = false, loadError = '',
         </section>
       )}
 
-      {(createOpen || editingBranch) && <BranchFormModal branch={editingBranch} onClose={() => { setCreateOpen(false); setEditingBranch(null) }} onSave={handleSaveBranch} />}
       <AdminConfirmModal
         isOpen={Boolean(deleteTarget)}
         title="Xóa chi nhánh"

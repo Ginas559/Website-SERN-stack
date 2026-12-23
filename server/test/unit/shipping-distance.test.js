@@ -24,10 +24,10 @@ const DEFAULT_DISTANCE_RULE = {
 };
 
 describe("Unit: phi ship noi thanh theo km", () => {
-    it("TC-UNIT-SHIPKM-01: ap dung don gia cau hinh va chi giu muc phi toi thieu", () => {
-        assert.equal(calculateDistanceShippingFee(0, DEFAULT_DISTANCE_RULE).fee, SHIPPING_RULE.minFee);
-        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).fee, 15000);
-        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).appliedMinFee, true);
+    it("TC-UNIT-SHIPKM-01: ap dung dung don gia cau hinh, khong lam tron va khong ep phi toi thieu", () => {
+        assert.equal(calculateDistanceShippingFee(0, DEFAULT_DISTANCE_RULE).fee, 0);
+        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).fee, 8500);
+        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).appliedMinFee, false);
         assert.equal(calculateDistanceShippingFee(3, DEFAULT_DISTANCE_RULE).fee, 15000);
         assert.equal(calculateDistanceShippingFee(3, DEFAULT_DISTANCE_RULE).appliedMinFee, false);
         assert.equal(calculateDistanceShippingFee(5, DEFAULT_DISTANCE_RULE).fee, 25000);
@@ -38,24 +38,24 @@ describe("Unit: phi ship noi thanh theo km", () => {
         assert.equal(Object.hasOwn(calculateDistanceShippingFee(14.2, DEFAULT_DISTANCE_RULE), "maxFee"), false);
     });
 
-    it("TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va van thu muc toi thieu, khong ra phi am", () => {
+    it("TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va phi bang 0, khong ra phi am", () => {
         for (const bad of [-5, NaN, "abc", null, undefined]) {
             const result = calculateDistanceShippingFee(bad, DEFAULT_DISTANCE_RULE);
             assert.equal(result.distanceKm, 0);
-            assert.equal(result.fee, SHIPPING_RULE.minFee);
+            assert.equal(result.fee, 0);
         }
     });
 
-    it("TC-UNIT-SHIPKM-03: khong ap dung phi/km mac dinh khi policy thieu, policy custom thi theo custom", () => {
+    it("TC-UNIT-SHIPKM-03: khong ap dung phi/km mac dinh khi policy thieu, policy custom thi tinh dung theo km * perKmFee", () => {
         const legacyPolicy = { freeThreshold: 250000 };
         assert.throws(() => calculateDistanceShippingFee(5, legacyPolicy), /per-kilometer shipping fee policy/);
 
         const custom = { perKmFee: 6000, minFee: 10000 };
         assert.equal(calculateDistanceShippingFee(4, custom).fee, 24000);
-        assert.equal(calculateDistanceShippingFee(0.5, custom).fee, 10000);
+        assert.equal(calculateDistanceShippingFee(0.5, custom).fee, 3000);
         assert.equal(calculateDistanceShippingFee(10, custom).fee, 60000);
 
-        assert.equal(calculateDistanceShippingFee(39.9, { perKmFee: 3000, minFee: 15000 }).fee, 120000);
+        assert.equal(calculateDistanceShippingFee(39.9, { perKmFee: 3000, minFee: 15000 }).fee, 119700);
     });
 
     it("TC-UNIT-SHIPKM-05: haversine + he so duong bo + lam tron km", () => {

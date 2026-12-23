@@ -79,7 +79,7 @@ describe("KAN-204: shipper assignments tra ve chi nh truc thuoc", () => {
         }));
 
         const result = await orderAssignmentService.getAssignmentsForShipper({ shipperId: SHIPPER_ID });
-        assert.deepEqual(result.branch, { id: 9, code: "CN09", name: "Chi nhánh 9", address: "9 Nguyễn Huệ", phone: "0900000009" });
+        assert.deepEqual(result.branch, { id: 9, code: "CN09", name: "Chi nhánh 9", address: "9 Nguyễn Huệ", phone: "0900000009", lat: null, lng: null });
         assert.deepEqual(result.assignments, []);
         assert.equal(result.total, 0);
     });
@@ -280,7 +280,8 @@ describe("KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh", () => {
             durationMin: null,
             source: null,
             isApproximate: false,
-            customerLocation: null
+            customerLocation: null,
+            originLocation: null
         });
         assert.deepEqual(keys, { lookups: [], saved: [] });
         assert.equal(await shippingDistanceService.resolveOriginPoint(null), null);
@@ -401,7 +402,9 @@ describe("KAN-204: calculateShippingFee nhan branchId noi thanh", () => {
             address: CU_CHI_BRANCH.address,
             provinceName: CU_CHI_BRANCH.province_name,
             districtName: CU_CHI_BRANCH.district_name,
-            wardName: CU_CHI_BRANCH.ward_name
+            wardName: CU_CHI_BRANCH.ward_name,
+            lat: null,
+            lng: null
         });
         assert.equal(quote.distanceKm, 35);
         assert.equal(quote.shippingFee, 175000);

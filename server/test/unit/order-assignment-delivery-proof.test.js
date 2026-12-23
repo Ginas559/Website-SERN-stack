@@ -135,7 +135,6 @@ describe("Proof of Delivery upload", () => {
         ["an inactive assignment", { isActive: 0 }, {}],
         ["an order that is not being delivered", { orderStatus: 1 }, {}],
         ["a completed order", { orderStatus: 3, status: "COMPLETED" }, {}],
-        ["an existing proof", { delivery_proof_image: "https://cdn.example/existing.jpg" }, {}],
         ["a non-shipper account", {}, { role: "Employee" }],
     ]) {
         it(`rejects upload for ${name}`, async () => {
@@ -151,6 +150,17 @@ describe("Proof of Delivery upload", () => {
             );
         });
     }
+
+    it("allows replacing proof while order is still being delivered", async () => {
+        stubUploadDependencies(stubs, { delivery_proof_image: "https://cdn.example/existing.jpg" }, {});
+
+        const result = await orderAssignmentService.uploadDeliveryProof({
+            assignmentId: ASSIGNMENT_ID,
+            shipperId: SHIPPER_ID,
+            imageFile: IMAGE_FILE,
+        });
+        assert.equal(result.deliveryProofImage, "https://cdn.example/proof.jpg");
+    });
 
     it("rejects a missing image before opening a database transaction", async () => {
         await assert.rejects(
