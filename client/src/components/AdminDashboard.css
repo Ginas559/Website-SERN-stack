@@ -2814,12 +2814,6 @@ input[type="date"].admin-form-input {
   cursor: not-allowed;
 }
 
-.admin-policy-hint {
-  font-size: 0.78rem;
-  color: #64748b;
-  min-height: 18px;
-}
-
 .admin-policy-alert {
   margin-top: 14px;
   padding: 12px 16px;

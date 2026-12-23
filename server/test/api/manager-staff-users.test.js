@@ -63,7 +63,6 @@ describe("API: Manager branch-scoped staff listing", () => {
             return {
                 users: [{
                     id: "employee-1",
-                    username: "staff_employee-1",
                     full_name: "Employee One",
                     email: "employee@example.com",
                     phone_number: "0900000000",
@@ -91,7 +90,6 @@ describe("API: Manager branch-scoped staff listing", () => {
         assert.deepEqual(response.body, {
             users: [{
                 id: "employee-1",
-                username: "staff_employee-1",
                 full_name: "Employee One",
                 email: "employee@example.com",
                 phone_number: "0900000000",

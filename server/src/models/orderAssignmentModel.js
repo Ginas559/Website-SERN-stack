@@ -183,8 +183,10 @@ async function findForShipper({ shipperId, status = null, search = null, page = 
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
                        o.status AS orderStatus, o.total, o.total_quantity, o.payment_method,
+                       o.delivery_proof_image, o.delivery_lat, o.delivery_lng, o.distance_km,
                        o.branch_id AS orderBranchId, branch.code AS branchCode, branch.name AS branchName,
-                       branch.address AS branchAddress, branch.phone AS branchPhone, o.ghn_info
+                       branch.address AS branchAddress, branch.phone AS branchPhone,
+                       branch.lat AS branchLat, branch.lng AS branchLng, o.ghn_info
                 FROM dbo.order_assignments oa
                 INNER JOIN dbo.orders o ON o.id = oa.order_id
                 LEFT JOIN dbo.branches branch ON branch.id = o.branch_id
@@ -207,7 +209,7 @@ async function findAssignmentWithOrderForUpdate(assignmentId, transaction) {
         .query(`SELECT TOP 1 oa.id, oa.order_id, oa.shipper_id, oa.assigned_by, oa.status, oa.isActive,
                        oa.assignedAt, oa.acceptedAt, oa.rejectedAt, oa.completedAt, oa.cancelledAt,
                        oa.rejectionReason, oa.cancellationReason, oa.note, oa.assignment_note, oa.completion_note, oa.createdAt, oa.updatedAt,
-                       o.status AS orderStatus, o.user_id AS orderUserId, o.payment_method, o.ghn_info, o.branch_id AS orderBranchId,
+                       o.status AS orderStatus, o.user_id AS orderUserId, o.payment_method, o.ghn_info, o.delivery_proof_image, o.branch_id AS orderBranchId,
                        branch.code AS branchCode, branch.name AS branchName, branch.address AS branchAddress, branch.phone AS branchPhone
                 FROM dbo.order_assignments oa WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN dbo.orders o WITH (UPDLOCK, HOLDLOCK) ON o.id = oa.order_id
@@ -226,13 +228,27 @@ async function updateOrderToShipping(orderId, transaction) {
     return result.recordset[0] || null;
 }
 
+async function updateOrderDeliveryProofImage(orderId, imageUrl, transaction) {
+    const result = await new sql.Request(transaction)
+        .input("orderId", sql.Char(36), orderId)
+        .input("imageUrl", sql.NVarChar(255), imageUrl)
+        .query(`UPDATE dbo.orders
+                SET delivery_proof_image = @imageUrl, updatedAt = GETDATE()
+                OUTPUT INSERTED.id, INSERTED.status, INSERTED.delivery_proof_image
+                WHERE id = @orderId AND status = 2`);
+    return result.recordset[0] || null;
+}
+
 async function updateOrderToDelivered(orderId, transaction) {
     const result = await new sql.Request(transaction)
         .input("orderId", sql.Char(36), orderId)
         .query(`UPDATE dbo.orders
                 SET status = 3, completedAt = COALESCE(completedAt, GETDATE()), updatedAt = GETDATE()
-                OUTPUT INSERTED.id, INSERTED.status
-                WHERE id = @orderId AND status = 2`);
+                OUTPUT INSERTED.id, INSERTED.status, INSERTED.delivery_proof_image
+                WHERE id = @orderId
+                  AND status = 2
+                  AND delivery_proof_image IS NOT NULL
+                  AND LEN(LTRIM(RTRIM(delivery_proof_image))) > 0`);
     return result.recordset[0] || null;
 }
 
@@ -362,6 +378,7 @@ module.exports = {
     findForShipper,
     findAssignmentWithOrderForUpdate,
     updateOrderToShipping,
+    updateOrderDeliveryProofImage,
     updateOrderToDelivered,
     updateAccepted,
     updateRejected,

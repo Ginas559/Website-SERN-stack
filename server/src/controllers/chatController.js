@@ -103,12 +103,62 @@ async function sendMessage(req, res, next) {
     }
 }
 
+async function listChatContacts(req, res, next) {
+    try {
+        const result = await chatService.listChatContacts(req.user.id);
+        return res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function createGroupConversation(req, res, next) {
+    try {
+        const result = await chatService.createGroupConversation(req.user.id, {
+            name: req.body.name,
+            memberIds: req.body.memberIds
+        });
+        return res.status(201).json({ status: "success", data: result });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function getGroupMembers(req, res, next) {
+    try {
+        const result = await chatService.getConversationMembers(
+            req.user.id,
+            req.params.conversationId
+        );
+        return res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function addGroupMembers(req, res, next) {
+    try {
+        const result = await chatService.addGroupMembers(
+            req.user.id,
+            req.params.conversationId,
+            req.body.memberIds
+        );
+        return res.status(200).json({ status: "success", data: result });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     openBranchConversation,
     openDirectConversation,
     listConversations,
     listBranchManagers,
     listChatAdmins,
+    listChatContacts,
+    createGroupConversation,
+    getGroupMembers,
+    addGroupMembers,
     listMessages,
     markRead,
     sendMessage

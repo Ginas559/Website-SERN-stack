@@ -1,41 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import shipperService from '../services/shipperService'
+import { validateImageFile } from '../utils/imageUpload'
+import DeliveryProofViewer from './DeliveryProofViewer'
+import { createPinIcon } from '../utils/mapPinIcon'
 import { MaterialCommunityIcon } from './common/Icons'
 import './ShipperAssignments.css'
 import 'leaflet/dist/leaflet.css'
 
 const SHOP_ADDRESS = 'Số 1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức, Hồ Chí Minh'
 const SHOP_COORDINATES = [10.8496, 106.7721]
-// KAN-204: fallback khu vực theo 25 quận/huyện TP.HCM, toạ độ khớp HCM_AREA_POINTS phía server.
-// Thứ tự quan trọng: "quận 10/11/12" phải đứng trước "quận 1" vì khớp theo includes.
-const AREA_FALLBACKS = [
-  { keywords: ['long truong'], point: [10.8028, 106.8298], label: 'Khu vực Phường Long Trường, Thành phố Thủ Đức' },
-  { keywords: ['tang nhon phu'], point: [10.8418, 106.7896], label: 'Khu vực Phường Tăng Nhơn Phú, Thành phố Thủ Đức' },
-  { keywords: ['phuoc long b'], point: [10.8171, 106.7795], label: 'Khu vực Phường Phước Long B, Thành phố Thủ Đức' },
-  { keywords: ['quan 12'], point: [10.8672, 106.6539], label: 'Khu vực Quận 12, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 11'], point: [10.7638, 106.6434], label: 'Khu vực Quận 11, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 10'], point: [10.7746, 106.6669], label: 'Khu vực Quận 10, Thành phố Hồ Chí Minh' },
-  { keywords: ['go vap'], point: [10.8386, 106.6653], label: 'Khu vực Quận Gò Vấp, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh thanh'], point: [10.8106, 106.7092], label: 'Khu vực Quận Bình Thạnh, Thành phố Hồ Chí Minh' },
-  { keywords: ['tan binh'], point: [10.8015, 106.6526], label: 'Khu vực Quận Tân Bình, Thành phố Hồ Chí Minh' },
-  { keywords: ['tan phu'], point: [10.7907, 106.6282], label: 'Khu vực Quận Tân Phú, Thành phố Hồ Chí Minh' },
-  { keywords: ['phu nhuan'], point: [10.7948, 106.6763], label: 'Khu vực Quận Phú Nhuận, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh tan'], point: [10.7655, 106.6039], label: 'Khu vực Quận Bình Tân, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh chanh'], point: [10.6873, 106.5917], label: 'Khu vực Huyện Bình Chánh, Thành phố Hồ Chí Minh' },
-  { keywords: ['hoc mon'], point: [10.8892, 106.5953], label: 'Khu vực Huyện Hóc Môn, Thành phố Hồ Chí Minh' },
-  { keywords: ['cu chi'], point: [11.0067, 106.4932], label: 'Khu vực Huyện Củ Chi, Thành phố Hồ Chí Minh' },
-  { keywords: ['nha be'], point: [10.6953, 106.7049], label: 'Khu vực Huyện Nhà Bè, Thành phố Hồ Chí Minh' },
-  { keywords: ['can gio'], point: [10.4111, 106.9547], label: 'Khu vực Huyện Cần Giờ, Thành phố Hồ Chí Minh' },
-  { keywords: ['thu duc'], point: [10.8698, 106.7527], label: 'Khu vực Thành phố Thủ Đức, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 1'], point: [10.7769, 106.7009], label: 'Khu vực Quận 1, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 3'], point: [10.7843, 106.6844], label: 'Khu vực Quận 3, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 4'], point: [10.7578, 106.7013], label: 'Khu vực Quận 4, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 5'], point: [10.754, 106.6634], label: 'Khu vực Quận 5, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 6'], point: [10.7481, 106.6352], label: 'Khu vực Quận 6, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 7'], point: [10.7327, 106.7217], label: 'Khu vực Quận 7, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 8'], point: [10.7241, 106.6286], label: 'Khu vực Quận 8, Thành phố Hồ Chí Minh' },
-]
 
 function normalizeAddress(value) {
   return String(value || '')
@@ -124,6 +98,8 @@ export default function ShipperAssignments() {
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [codCollected, setCodCollected] = useState(false)
+  const [proofUploading, setProofUploading] = useState(false)
+  const [proofError, setProofError] = useState('')
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const requestSequence = useRef(0)
@@ -143,11 +119,15 @@ export default function ShipperAssignments() {
       assignmentId: assignment.id,
       address: shippingInfo.address,
       name: shippingInfo.receiverName,
-      distanceKm: shippingInfo.distanceKm ?? null,
+      distanceKm: order.distance_km ?? order.distanceKm ?? shippingInfo.distanceKm ?? null,
       distanceApproximate: Boolean(shippingInfo.isDistanceApproximate),
+      deliveryLat: order.delivery_lat ?? order.deliveryLat ?? shippingInfo.lat ?? null,
+      deliveryLng: order.delivery_lng ?? order.deliveryLng ?? shippingInfo.lng ?? null,
       branchName: order.branchName || shipperBranch?.name || null,
       branchCode: order.branchCode || shipperBranch?.code || null,
       branchAddress: order.branchAddress || shipperBranch?.address || SHOP_ADDRESS,
+      branchLat: order.branchLat ?? order.current_branch_lat ?? shipperBranch?.lat ?? null,
+      branchLng: order.branchLng ?? order.current_branch_lng ?? shipperBranch?.lng ?? null,
     })
   }, [shipperBranch])
 
@@ -252,15 +232,6 @@ export default function ShipperAssignments() {
           matchedAddress: SHOP_ADDRESS,
         })
       }
-      const normalizedAddress = cacheKey
-      const areaFallback = AREA_FALLBACKS.find((item) => item.keywords.every((keyword) => normalizedAddress.includes(keyword)))
-      if (areaFallback) {
-        return storeResult({
-          point: areaFallback.point,
-          approximate: true,
-          matchedAddress: areaFallback.label,
-        })
-      }
       const withoutHouseNumber = rawAddress
         .replace(/^số\s+\d+[a-z]?\s*/i, '')
         .replace(/^\d+[a-z]?\s+(?=[^,]+,)/i, '')
@@ -298,7 +269,18 @@ export default function ShipperAssignments() {
     const originAddress = mapTarget.branchAddress || SHOP_ADDRESS
     const originTitle = `${mapTarget.branchName || 'BookStore'}${mapTarget.branchCode ? ` (${mapTarget.branchCode})` : ''}`
 
+    const hasSnapshotCoord = (lat, lng) => {
+      const nLat = Number(lat)
+      const nLng = Number(lng)
+      return lat !== null && lat !== undefined && lng !== null && lng !== undefined
+        && Number.isFinite(nLat) && Number.isFinite(nLng)
+        && nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180
+    }
+
     const resolveOrigin = async () => {
+      if (hasSnapshotCoord(mapTarget.branchLat, mapTarget.branchLng)) {
+        return { point: [Number(mapTarget.branchLat), Number(mapTarget.branchLng)], approximate: false }
+      }
       if (normalizeAddress(originAddress) === normalizeAddress(SHOP_ADDRESS)) {
         return { point: SHOP_COORDINATES, approximate: false }
       }
@@ -313,14 +295,20 @@ export default function ShipperAssignments() {
     const runMapFlow = async () => {
       const origin = await resolveOrigin()
       if (cancelled) return
-      const originMarker = L.marker(origin.point).addTo(map).bindPopup(`${originTitle}<br>${originAddress}`).openPopup()
-      const customerLocation = await geocode(mapTarget.address, 'Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ')
+      const originMarker = L.marker(origin.point, { icon: createPinIcon('#1a73e8', 'S') }).addTo(map).bindPopup(`${originTitle}<br>${originAddress}`).openPopup()
+      const customerLocation = hasSnapshotCoord(mapTarget.deliveryLat, mapTarget.deliveryLng)
+        ? {
+            point: [Number(mapTarget.deliveryLat), Number(mapTarget.deliveryLng)],
+            approximate: false,
+            matchedAddress: mapTarget.address || 'Vị trí khách hàng đã ghim',
+          }
+        : await geocode(mapTarget.address, 'Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ')
       if (cancelled || !customerLocation) return
       const customerPoint = customerLocation.point
       const sameAsOrigin = normalizeAddress(String(mapTarget.address || '')) === normalizeAddress(originAddress)
       const customerMarker = sameAsOrigin
         ? L.circleMarker(customerPoint, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#e11d48', fillOpacity: 1 })
-        : L.marker(customerPoint)
+        : L.marker(customerPoint, { icon: createPinIcon('#d93025', 'G') })
       customerMarker.addTo(map).bindPopup(`Địa chỉ khách: ${customerLocation.matchedAddress}`).openPopup()
       if (sameAsOrigin) {
         map.setView(customerPoint, 16)
@@ -333,7 +321,7 @@ export default function ShipperAssignments() {
       const route = routeData.routes?.[0]
       if (!route) throw new Error('Không tìm thấy tuyến đường phù hợp.')
       if (cancelled) return
-      routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 6, opacity: 0.85 } }).addTo(map)
+      routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 5, opacity: 0.9 } }).addTo(map)
       map.fitBounds(routeLayerRef.current.getBounds(), { padding: [24, 24] })
       setRouteSummary({
         distance: (route.distance / 1000).toFixed(1),
@@ -367,7 +355,43 @@ export default function ShipperAssignments() {
     }
   }, [mapTarget])
 
+  const handleProofFileChange = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !completeTarget) return
+
+    const validationMessage = validateImageFile(file)
+    if (validationMessage) {
+      setProofError(validationMessage)
+      return
+    }
+
+    setProofUploading(true)
+    setProofError('')
+    try {
+      const response = await shipperService.uploadDeliveryProof(completeTarget.id, file)
+      const uploadedUrl = response?.data?.deliveryProofImage
+      if (!uploadedUrl) {
+        throw new Error('Không nhận được đường dẫn ảnh minh chứng từ máy chủ.')
+      }
+      setCompleteTarget((prev) => (prev && prev.id === completeTarget.id
+        ? { ...prev, order: { ...(prev.order || {}), deliveryProofImage: uploadedUrl } }
+        : prev))
+      setAssignments((prev) => prev.map((item) => (item.id === completeTarget.id
+        ? { ...item, order: { ...(item.order || {}), deliveryProofImage: uploadedUrl } }
+        : item)))
+    } catch (uploadError) {
+      setProofError(uploadError.message || 'Tải ảnh minh chứng thất bại. Vui lòng thử lại.')
+    } finally {
+      setProofUploading(false)
+    }
+  }
+
   const runAction = async (assignment, action, value = '') => {
+    if (action === 'complete' && !assignment.order?.deliveryProofImage) {
+      setProofError('Vui lòng tải lên ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.')
+      return
+    }
     setBusyId(assignment.id)
     setActionError('')
     try {
@@ -379,6 +403,7 @@ export default function ShipperAssignments() {
       setReason('')
       setNote('')
       setCodCollected(false)
+      setProofError('')
       await loadAssignments()
     } catch (actionRequestError) {
       setActionError(actionRequestError.message || 'Thao tác không thành công. Vui lòng tải lại danh sách.')
@@ -491,6 +516,13 @@ export default function ShipperAssignments() {
               {assignment.note && <p className="shipper-card-note"><b>Ghi chú:</b> {assignment.note}</p>}
               {assignment.rejectionReason && <p className="shipper-card-note"><b>Lý do từ chối:</b> {assignment.rejectionReason}</p>}
               {assignment.cancellationReason && <p className="shipper-card-note"><b>Lý do hủy:</b> {assignment.cancellationReason}</p>}
+              {order.deliveryProofImage && (
+                <DeliveryProofViewer
+                  imageUrl={order.deliveryProofImage}
+                  title="Ảnh minh chứng giao hàng"
+                  compact
+                />
+              )}
               {assignment.status === 'ASSIGNED' && assignment.isActive && (
                 <div className="shipper-card-actions">
                   <button type="button" className="shipper-action secondary shipper-map-action" disabled={isBusy} onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Xem bản đồ</button>
@@ -501,7 +533,7 @@ export default function ShipperAssignments() {
               {assignment.status === 'ACCEPTED' && assignment.isActive && (
                 <div className="shipper-card-actions">
                   <button type="button" className="shipper-action secondary shipper-map-action" onClick={() => openMapForAssignment(assignment)}><MaterialCommunityIcon name="map-marker" size={17} />Mở bản đồ</button>
-                   <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
+                   <button type="button" className="shipper-action primary" disabled={isBusy} onClick={() => { setMapTarget(null); setCompleteTarget(assignment); setCodCollected(false); setProofError(''); setActionError('') }}><MaterialCommunityIcon name="check-circle-outline" size={17} />Hoàn tất giao hàng</button>
                 </div>
               )}
                {mapTarget?.assignmentId === assignment.id && (
@@ -581,12 +613,61 @@ export default function ShipperAssignments() {
         </div>
       )}
       {completeTarget && (
-        <div className="shipper-modal-backdrop" role="presentation" onClick={() => setCompleteTarget(null)}>
-            <form className="shipper-modal" onSubmit={(event) => { event.preventDefault(); runAction(completeTarget, 'complete', note) }} onClick={(event) => event.stopPropagation()}>
-            <h2>Hoàn tất giao hàng</h2><p>Có thể thêm ghi chú bàn giao nếu cần.</p>
+        <div className="shipper-modal-backdrop" role="presentation" onClick={() => { if (!proofUploading) { setCompleteTarget(null); setProofError('') } }}>
+          <form className="shipper-modal" onSubmit={(event) => { event.preventDefault(); runAction(completeTarget, 'complete', note) }} onClick={(event) => event.stopPropagation()}>
+            <h2>Hoàn tất giao hàng</h2>
+            <p>Vui lòng tải lên 1 ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.</p>
+            <div className="shipper-pod-section">
+              {completeTarget.order?.deliveryProofImage ? (
+                <>
+                  <DeliveryProofViewer
+                    imageUrl={completeTarget.order.deliveryProofImage}
+                    title="Ảnh minh chứng đã tải lên"
+                    compact
+                  />
+                  <label className="shipper-pod-upload-label" style={{ marginTop: '8px' }}>
+                    <span className="shipper-pod-upload-title">
+                      <MaterialCommunityIcon name="image-outline" size={18} />
+                      {proofUploading ? 'Đang tải ảnh mới...' : 'Chọn ảnh khác (thay thế ảnh trên)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={proofUploading || busyId === completeTarget.id}
+                      onChange={handleProofFileChange}
+                      aria-label="Chọn ảnh minh chứng giao hàng khác"
+                    />
+                  </label>
+                </>
+              ) : (
+                <label className="shipper-pod-upload-label">
+                  <span className="shipper-pod-upload-title">
+                    <MaterialCommunityIcon name="image-outline" size={18} />
+                    {proofUploading ? 'Đang tải ảnh lên...' : 'Chọn ảnh minh chứng (JPEG, PNG, WebP · tối đa 5 MB)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={proofUploading || busyId === completeTarget.id}
+                    onChange={handleProofFileChange}
+                    aria-label="Chọn ảnh minh chứng giao hàng"
+                  />
+                </label>
+              )}
+              {proofError && <div className="shipper-alert error" role="alert">{proofError}</div>}
+            </div>
             {completeTarget.order?.paymentMethod === 'COD' && <label className="shipper-cod-confirm"><input type="checkbox" checked={codCollected} onChange={(event) => setCodCollected(event.target.checked)} /> <span>Đã thu đủ {formatCurrency(completeTarget.order.total)} tiền COD từ khách</span></label>}
             <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="Ghi chú hoàn tất (không bắt buộc)" />
-            <div className="shipper-modal-actions"><button type="button" onClick={() => setCompleteTarget(null)}>Hủy</button><button type="submit" className="shipper-action primary" disabled={busyId === completeTarget.id}>Xác nhận hoàn tất</button></div>
+            <div className="shipper-modal-actions">
+              <button type="button" disabled={proofUploading} onClick={() => { setCompleteTarget(null); setProofError('') }}>Hủy</button>
+              <button
+                type="submit"
+                className="shipper-action primary"
+                disabled={busyId === completeTarget.id || proofUploading || !completeTarget.order?.deliveryProofImage}
+              >
+                {proofUploading ? 'Đang tải ảnh...' : 'Đã giao thành công'}
+              </button>
+            </div>
           </form>
         </div>
       )}

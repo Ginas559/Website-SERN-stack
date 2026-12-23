@@ -45,7 +45,7 @@ describe('communityService', () => {
   })
 
   it('fetches member profiles with an encoded user id', async () => {
-    const data = { id: 'u1', fullName: 'A', username: 'a', postCount: 2, totalLikes: 5, totalComments: 1 }
+    const data = { id: 'u1', fullName: 'A', postCount: 2, totalLikes: 5, totalComments: 1 }
     axiosClient.get.mockResolvedValue({ status: 'success', data })
 
     await expect(communityService.getMemberProfile('u/1')).resolves.toEqual(data)

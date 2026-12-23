@@ -288,7 +288,7 @@ function AdminReviewTable({
                     </td>
                     <td className="admin-review-user-cell">
                       <div className="admin-review-primary admin-review-user-name">
-                        {rev.user_name || rev.user_full_name || rev.user_username || 'Khách hàng'}
+                        {rev.user_name || rev.user_full_name || 'Khách hàng'}
                       </div>
                     </td>
                     <td style={{ textAlign: 'center' }}>
@@ -398,10 +398,7 @@ function AdminReviewTable({
                 </div>
                 <div className="admin-review-meta-item">
                   <span>Người gửi</span>
-                  <strong>{selectedReview.user_full_name || selectedReview.user_username || 'Độc giả'}</strong>
-                  {selectedReview.user_username ? (
-                    <small>@{selectedReview.user_username}</small>
-                  ) : null}
+                  <strong>{selectedReview.user_full_name || 'Độc giả'}</strong>
                 </div>
               </div>
 
@@ -414,7 +411,7 @@ function AdminReviewTable({
                     </span>
                   ) : selectedReview.parent_id ? (
                     <span style={{ color: '#7e22ce', fontWeight: 600 }}>
-                       <MaterialCommunityIcon name="arrow-u-turn-left" size={15} /> Trả lời {selectedReview.parent_user_full_name || selectedReview.parent_user_username ? `@${selectedReview.parent_user_full_name || selectedReview.parent_user_username}` : `bình luận #${selectedReview.parent_id}`}
+                       <MaterialCommunityIcon name="arrow-u-turn-left" size={15} /> Trả lời {selectedReview.parent_user_full_name ? `@${selectedReview.parent_user_full_name}` : `bình luận #${selectedReview.parent_id}`}
                     </span>
                   ) : (
                     <span style={{ color: '#60a5fa', fontWeight: 600 }}>

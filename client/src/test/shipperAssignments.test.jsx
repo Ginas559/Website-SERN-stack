@@ -53,6 +53,84 @@ afterEach(() => {
 })
 
 describe('ShipperAssignments UI Flow', () => {
+  function acceptedAssignment(overrides = {}) {
+    return {
+      id: 'asg-pod-1',
+      orderId: 'ORD-POD-01',
+      status: 'ACCEPTED',
+      isActive: true,
+      assignedAt: '2026-12-15T09:00:00.000Z',
+      order: {
+        branchName: 'Chi nhánh Thủ Đức',
+        branchCode: 'CN-TD',
+        branchAddress: '1 Võ Văn Ngân, Thủ Đức',
+        total: 185000,
+        paymentMethod: 'VNPAY',
+        shippingInfo: {
+          receiverName: 'Nguyễn Văn POD',
+          phone: '0901234567',
+          address: '1 Võ Văn Ngân, Thủ Đức, TP.HCM',
+        },
+      },
+      ...overrides,
+    }
+  }
+
+  function mockAcceptedAssignment(assignment = acceptedAssignment()) {
+    return vi.spyOn(shipperService, 'getAssignments').mockResolvedValue({
+      data: { assignments: [assignment], totalPages: 1 },
+    })
+  }
+
+  it('TC-FE-POD-SHIPPER-01: disables completion until a proof image is uploaded', async () => {
+    mockAcceptedAssignment()
+    render(<ShipperAssignments />)
+
+    await screen.findByText(/Nguyễn Văn POD/i)
+    fireEvent.click(screen.getByRole('button', { name: /Hoàn tất giao hàng/i }))
+
+    expect(screen.getByRole('button', { name: 'Đã giao thành công' })).toBeDisabled()
+    expect(screen.getByText(/Chọn ảnh minh chứng \(JPEG, PNG, WebP/i)).toBeInTheDocument()
+  })
+
+  it('TC-FE-POD-SHIPPER-02: keeps completion disabled and reports upload errors', async () => {
+    mockAcceptedAssignment()
+    vi.spyOn(shipperService, 'uploadDeliveryProof').mockRejectedValue(new Error('Ảnh không hợp lệ'))
+    render(<ShipperAssignments />)
+
+    await screen.findByText(/Nguyễn Văn POD/i)
+    fireEvent.click(screen.getByRole('button', { name: /Hoàn tất giao hàng/i }))
+    fireEvent.change(screen.getByLabelText('Chọn ảnh minh chứng giao hàng'), {
+      target: { files: [new File(['image'], 'proof.png', { type: 'image/png' })] },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ảnh không hợp lệ')
+    expect(screen.getByRole('button', { name: 'Đã giao thành công' })).toBeDisabled()
+  })
+
+  it('TC-FE-POD-SHIPPER-03: previews a successful upload and completes the assignment', async () => {
+    mockAcceptedAssignment()
+    vi.spyOn(shipperService, 'uploadDeliveryProof').mockResolvedValue({
+      data: { deliveryProofImage: 'https://cdn.example/proof.jpg' },
+    })
+    const completeSpy = vi.spyOn(shipperService, 'completeAssignment').mockResolvedValue({})
+    render(<ShipperAssignments />)
+
+    await screen.findByText(/Nguyễn Văn POD/i)
+    fireEvent.click(screen.getByRole('button', { name: /Hoàn tất giao hàng/i }))
+    fireEvent.change(screen.getByLabelText('Chọn ảnh minh chứng giao hàng'), {
+      target: { files: [new File(['image'], 'proof.png', { type: 'image/png' })] },
+    })
+
+    expect(await screen.findByRole('img', { name: 'Ảnh minh chứng đã tải lên' })).toHaveAttribute('src', 'https://cdn.example/proof.jpg')
+    expect(screen.getByRole('button', { name: 'Đã giao thành công' })).toBeEnabled()
+    expect(screen.queryByLabelText('Chọn ảnh minh chứng giao hàng')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /xóa|thay thế/i })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã giao thành công' }))
+    await waitFor(() => expect(completeSpy).toHaveBeenCalledWith('asg-pod-1', '', false))
+  })
+
   it('TC-FE-SHIPPER-01: tải danh sách đơn phân công, hiển thị tổng quan và lọc theo trạng thái', async () => {
     const getSpy = vi.spyOn(shipperService, 'getAssignments').mockResolvedValue({
       data: {
@@ -188,6 +266,12 @@ describe('ShipperAssignments UI Flow', () => {
     }
     const fetchMock = vi.fn(async (url) => {
       const target = String(url)
+      if (target.includes('nominatim.openstreetmap.org')) {
+        if (target.includes(encodeURIComponent('Củ Chi')) || target.toLowerCase().includes('cu%20chi')) {
+          return { ok: true, json: async () => [{ lat: '11.0067', lon: '106.4932', display_name: 'Thị trấn Củ Chi, TP.HCM' }] }
+        }
+        return { ok: true, json: async () => [{ lat: '10.7769', lon: '106.7009', display_name: '123 Lê Lợi, Quận 1, TP.HCM' }] }
+      }
       if (target.includes('router.project-osrm.org')) {
         return { ok: true, json: async () => ({ routes: [{ distance: 35000, duration: 1800, geometry: { type: 'LineString', coordinates: [] } }] }) }
       }

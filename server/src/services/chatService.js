@@ -6,8 +6,18 @@ const cloudinaryService = require("./cloudinaryService");
 const { assertChatRole } = require("./chatPolicy");
 const { validateChatMessageContent } = require("../utils/chatMessageContent");
 
-const DIRECT_CONVERSATION_TYPES = new Set(["EMPLOYEE_MANAGER", "ADMIN_MANAGER"]);
+const DIRECT_CONVERSATION_TYPES = new Set(["EMPLOYEE_MANAGER", "ADMIN_MANAGER", "ADMIN_EMPLOYEE"]);
 const STAFF_NOTIFICATION_ROLES = new Set(["Employee", "Manager", "Admin"]);
+const GROUP_ALLOWED_CREATOR_ROLES = new Set(["Admin", "Manager"]);
+const ALLOWED_CONTACT_ROLES_BY_ACTOR = Object.freeze({
+    Admin: ["Manager", "Employee"],
+    Manager: ["Admin", "Employee"],
+    Employee: ["Admin", "Manager"]
+});
+const ALLOWED_GROUP_MEMBER_ROLES_BY_ACTOR = Object.freeze({
+    Admin: new Set(["Manager", "Employee"]),
+    Manager: new Set(["Admin", "Employee"])
+});
 
 function assertActiveUser(user) {
     if (!user || Number(user.isDelete) !== 0 || Number(user.isVerified) !== 1) {
@@ -76,7 +86,11 @@ function resolveDirectType(first, second) {
         return "ADMIN_MANAGER";
     }
 
-    throw new AppError("Chỉ cho phép Employee–Manager hoặc Admin–Manager chat trực tiếp.", 403);
+    if (roles.has("Admin") && roles.has("Employee")) {
+        return "ADMIN_EMPLOYEE";
+    }
+
+    throw new AppError("Chỉ cho phép Employee–Manager, Admin–Manager hoặc Admin–Employee chat trực tiếp.", 403);
 }
 
 function assertSameMessage(existing, content, hasImage = false) {
@@ -91,8 +105,7 @@ function assertSameMessage(existing, content, hasImage = false) {
 function addSenderDetails(message, user) {
     return {
         ...message,
-        senderName: message.senderName || user.fullName || user.username || null,
-        senderUsername: message.senderUsername || user.username || null,
+        senderName: message.senderName || user.fullName || null,
         senderRole: message.senderRole || user.role
     };
 }
@@ -102,7 +115,9 @@ function projectMessageForRole(message, role) {
         return message;
     }
 
-    return { ...message, senderName: null, senderUsername: null };
+    const visibleMessage = { ...message };
+    delete visibleMessage.senderUsername;
+    return { ...visibleMessage, senderName: null };
 }
 
 function normalizeRecipientIds(ids, senderId) {
@@ -148,6 +163,13 @@ async function getNotificationRecipientsForMessage(user, conversation) {
     if (DIRECT_CONVERSATION_TYPES.has(conversation.conversationType)) {
         return normalizeRecipientIds(
             [conversation.directUserOneId, conversation.directUserTwoId],
+            user.id
+        );
+    }
+
+    if (conversation.conversationType === "GROUP") {
+        return normalizeRecipientIds(
+            await chatModel.findConversationMemberIds(conversation.id),
             user.id
         );
     }
@@ -532,12 +554,191 @@ async function sendMessage(userId, conversationId, {
     return result;
 }
 
+async function listChatContacts(userId) {
+    const user = await loadUser(userId);
+    const allowedRoles = ALLOWED_CONTACT_ROLES_BY_ACTOR[user.role];
+    if (!allowedRoles) {
+        throw new AppError("Bạn không có quyền xem danh sách liên hệ nội bộ.", 403);
+    }
+
+    return {
+        items: await chatModel.listChatContacts(user.id, allowedRoles)
+    };
+}
+
+function normalizeMemberIds(memberIds, excludeUserId) {
+    const excluded = String(excludeUserId || "").trim().toLowerCase();
+    const seen = new Set();
+    const normalized = [];
+    for (const rawId of Array.isArray(memberIds) ? memberIds : []) {
+        if (typeof rawId !== "string") continue;
+        const trimmed = rawId.trim().toLowerCase();
+        if (!trimmed || trimmed === excluded || seen.has(trimmed)) continue;
+        seen.add(trimmed);
+        normalized.push(trimmed);
+    }
+    return normalized;
+}
+
+function assertAllowedGroupMembers(actorRole, targets) {
+    const allowedRoles = ALLOWED_GROUP_MEMBER_ROLES_BY_ACTOR[actorRole];
+    if (!allowedRoles) {
+        throw new AppError("Chỉ Admin hoặc Manager được phép quản lý thành viên nhóm chat.", 403);
+    }
+
+    for (const target of targets) {
+        assertActiveUser(target);
+        assertChatRole(target.role);
+        assertStaffBranch(target);
+        if (!allowedRoles.has(target.role)) {
+            throw new AppError(
+                actorRole === "Admin"
+                    ? "Admin chỉ được thêm Manager hoặc Employee vào nhóm."
+                    : "Manager chỉ được thêm Admin hoặc Employee vào nhóm.",
+                403
+            );
+        }
+    }
+}
+
+async function createGroupConversation(creatorId, { name, memberIds } = {}) {
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    if (!trimmedName || trimmedName.length > 120) {
+        throw new AppError("Tên nhóm phải từ 1 đến 120 ký tự.", 400);
+    }
+
+    const uniqueMemberIds = normalizeMemberIds(memberIds, creatorId);
+    if (uniqueMemberIds.length === 0) {
+        throw new AppError("Vui lòng chọn ít nhất 1 thành viên hợp lệ khác ngoài bạn.", 400);
+    }
+
+    return withTransaction(async (transaction) => {
+        const creator = await loadUser(creatorId, transaction, "update");
+        if (!GROUP_ALLOWED_CREATOR_ROLES.has(creator.role)) {
+            throw new AppError("Chỉ Admin hoặc Manager được phép tạo nhóm chat.", 403);
+        }
+
+        const targets = [];
+        for (const targetId of uniqueMemberIds) {
+            const target = await chatModel.getUserContext(targetId, transaction, "shared");
+            if (!target) {
+                throw new AppError("Không tìm thấy người dùng được chọn vào nhóm.", 404);
+            }
+            targets.push(target);
+        }
+        assertAllowedGroupMembers(creator.role, targets);
+
+        const conversation = await chatModel.createConversation({
+            conversationType: "GROUP",
+            name: trimmedName,
+            createdBy: creator.id
+        }, transaction);
+
+        await chatModel.addMember(conversation.id, creator.id, transaction);
+        for (const target of targets) {
+            await chatModel.addMember(conversation.id, target.id, transaction);
+        }
+
+        const members = await chatModel.listConversationMembers(conversation.id, transaction);
+        return {
+            conversation: {
+                ...conversation,
+                memberCount: members.length
+            },
+            members,
+            created: true
+        };
+    });
+}
+
+async function getConversationMembers(userId, conversationId) {
+    return withTransaction(async (transaction) => {
+        const user = await loadUser(userId, transaction, "shared");
+        const conversation = await chatModel.findAccessibleConversation(
+            user,
+            conversationId,
+            transaction,
+            "shared"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+
+        const members = await chatModel.listConversationMembers(conversationId, transaction);
+        return { conversationId, members };
+    });
+}
+
+async function addGroupMembers(actorId, conversationId, memberIds) {
+    const uniqueMemberIds = normalizeMemberIds(memberIds, actorId);
+    if (uniqueMemberIds.length === 0) {
+        throw new AppError("Vui lòng chọn ít nhất 1 thành viên hợp lệ để thêm vào nhóm.", 400);
+    }
+
+    return withTransaction(async (transaction) => {
+        const actor = await loadUser(actorId, transaction, "update");
+        if (!GROUP_ALLOWED_CREATOR_ROLES.has(actor.role)) {
+            throw new AppError("Chỉ Admin hoặc Manager được phép thêm thành viên vào nhóm.", 403);
+        }
+
+        const conversation = await chatModel.findAccessibleConversation(
+            actor,
+            conversationId,
+            transaction,
+            "update"
+        );
+        if (!conversation) {
+            throw new AppError("Không tìm thấy hội thoại.", 404);
+        }
+        if (conversation.conversationType !== "GROUP") {
+            throw new AppError("Chỉ có thể thêm thành viên vào hội thoại nhóm.", 400);
+        }
+
+        const targets = [];
+        for (const targetId of uniqueMemberIds) {
+            const target = await chatModel.getUserContext(targetId, transaction, "shared");
+            if (!target) {
+                throw new AppError("Không tìm thấy người dùng được chọn.", 404);
+            }
+            targets.push(target);
+        }
+        assertAllowedGroupMembers(actor.role, targets);
+
+        const addedMembers = [];
+        for (const target of targets) {
+            const added = await chatModel.addMemberIfNotExists(conversationId, target.id, transaction);
+            if (added) {
+                addedMembers.push({
+                    id: target.id,
+                    fullName: target.fullName,
+                    role: target.role,
+                    branchId: target.branchId
+                });
+            }
+        }
+        if (addedMembers.length > 0) {
+            await chatModel.touchConversation(conversationId, transaction);
+        }
+
+        const members = await chatModel.listConversationMembers(conversationId, transaction);
+        return {
+            conversationId,
+            addedMembers,
+            members
+        };
+    });
+}
+
 module.exports = {
     openBranchConversation,
     openDirectConversation,
     listConversations,
     listBranchManagers,
     listChatAdmins,
+    listChatContacts,
+    createGroupConversation,
+    getConversationMembers,
+    addGroupMembers,
     authorizeConversationAccess,
     projectMessageForRole,
     listMessages,

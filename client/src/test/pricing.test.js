@@ -15,13 +15,13 @@ describe('Client Unit: pricing utils', () => {
   it('TC-FE-UNIT-01: loadShippingRule tra ve gia tri tu API va cache lai', async () => {
     const spy = vi
       .spyOn(orderService, 'getShippingRule')
-      .mockResolvedValue({ data: { freeThreshold: 300000, standardFee: 20000 } })
+      .mockResolvedValue({ data: { freeThreshold: 300000 } })
 
     const first = await loadShippingRule()
     const second = await loadShippingRule()
 
-    expect(first).toEqual({ freeThreshold: 300000, standardFee: 20000 })
-    expect(second).toEqual({ freeThreshold: 300000, standardFee: 20000 })
+    expect(first).toEqual({ freeThreshold: 300000 })
+    expect(second).toEqual({ freeThreshold: 300000 })
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
@@ -39,7 +39,7 @@ describe('Client Unit: pricing utils', () => {
     const ruleOnError = await loadShippingRule()
     expect(ruleOnError).toEqual(DEFAULT_SHIPPING_RULE)
 
-    const invalidRule = invalidateShippingRuleCache({ freeThreshold: -10, standardFee: 10000 })
+    const invalidRule = invalidateShippingRuleCache({ freeThreshold: -10 })
     expect(invalidRule).toEqual(DEFAULT_SHIPPING_RULE)
   })
 })

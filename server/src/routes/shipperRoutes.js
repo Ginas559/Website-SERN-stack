@@ -3,6 +3,7 @@ const { body, param, query } = require("express-validator");
 const controller = require("../controllers/shipperController");
 const validate = require("../middleware/validateMiddleware");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
+const { imageUploadMiddleware } = require("../middleware/imageUploadMiddleware");
 
 const router = express.Router();
 
@@ -73,6 +74,19 @@ router.patch(
     ],
     validate,
     controller.rejectAssignment
+);
+
+router.post(
+    "/assignments/:id/delivery-proof",
+    [
+        param("id")
+            .isUUID()
+            .withMessage("Mã phân công không hợp lệ (phải là UUID).")
+            .bail()
+    ],
+    validate,
+    imageUploadMiddleware,
+    controller.uploadDeliveryProof
 );
 
 router.patch(

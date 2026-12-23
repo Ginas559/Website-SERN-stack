@@ -4,9 +4,9 @@ const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 const { statsCache } = require("../utils/statsCache");
 
-const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
-const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone";
-const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
+const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.delivery_proof_image, dbo.orders.delivery_lat, dbo.orders.delivery_lng, dbo.orders.distance_km, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
+const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone, orderBranch.lat AS current_branch_lat, orderBranch.lng AS current_branch_lng";
+const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.delivery_proof_image, INSERTED.delivery_lat, INSERTED.delivery_lng, INSERTED.distance_km, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
 const ordersPageSelect = `SELECT ${qualifiedOrderColumns},
             ${currentBranchColumns},
             currentAssignment.id AS assignment_id,
@@ -92,9 +92,12 @@ async function create(orderData, transaction = null) {
             .input("ghn_response", sql.NVarChar(sql.MAX), typeof orderData.ghnResponse === "object" ? JSON.stringify(orderData.ghnResponse) : (orderData.ghnResponse || null))
             .input("ghn_code", sql.VarChar(255), orderData.ghnCode || null)
             .input("ghn_fee", sql.Int, Math.max(0, Number(orderData.ghnFee) || 0))
-            .query(`INSERT INTO dbo.orders (id, user_id, branch_id, inventory_branch_id, total, total_quantity, status, pay_url, discount, shipping_discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, createdAt, updatedAt)
+            .input("delivery_lat", sql.Float, orderData.deliveryLat === null || orderData.deliveryLat === undefined ? null : Number(orderData.deliveryLat))
+            .input("delivery_lng", sql.Float, orderData.deliveryLng === null || orderData.deliveryLng === undefined ? null : Number(orderData.deliveryLng))
+            .input("distance_km", sql.Decimal(6, 2), orderData.distanceKm === null || orderData.distanceKm === undefined ? null : Number(orderData.distanceKm))
+            .query(`INSERT INTO dbo.orders (id, user_id, branch_id, inventory_branch_id, total, total_quantity, status, pay_url, discount, shipping_discount, payment_method, ghn_info, ghn_response, ghn_code, ghn_fee, delivery_lat, delivery_lng, distance_km, createdAt, updatedAt)
                     OUTPUT ${insertedOrderColumns}
-                    VALUES (@id, @user_id, @branch_id, @inventory_branch_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, SYSUTCDATETIME(), SYSUTCDATETIME())`);
+                    VALUES (@id, @user_id, @branch_id, @inventory_branch_id, @total, @total_quantity, @status, @pay_url, @discount, @shipping_discount, @payment_method, @ghn_info, @ghn_response, @ghn_code, @ghn_fee, @delivery_lat, @delivery_lng, @distance_km, SYSUTCDATETIME(), SYSUTCDATETIME())`);
 
         statsCache.invalidateAll();
         return result.recordset[0];
@@ -458,6 +461,8 @@ async function findAllForAdmin({
             orderBranch.code AS current_branch_code,
             orderBranch.address AS current_branch_address,
             orderBranch.phone AS current_branch_phone,
+            orderBranch.lat AS current_branch_lat,
+            orderBranch.lng AS current_branch_lng,
             o.total,
             o.total_quantity,
             o.status,
@@ -469,6 +474,10 @@ async function findAllForAdmin({
             o.ghn_response,
             o.ghn_code,
             o.ghn_fee,
+            o.delivery_lat,
+            o.delivery_lng,
+            o.distance_km,
+            o.delivery_proof_image,
             o.createdAt,
             o.updatedAt,
             u.full_name AS customer_name,

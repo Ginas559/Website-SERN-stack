@@ -23,6 +23,50 @@ function createTestStore() {
 }
 
 describe('OrderHistoryPage Flash Sale & VNPAY Display', () => {
+  it('shows delivery proof when the customer order includes one', async () => {
+    vi.spyOn(orderService, 'getUserOrders').mockResolvedValue({
+      data: {
+        orders: [{
+          id: 'ORD-POD-CUSTOMER',
+          status: 3,
+          total: 100000,
+          total_quantity: 1,
+          createdAt: '2026-12-15T10:00:00.000Z',
+          delivery_proof_image: 'https://cdn.example/proof.jpg',
+          ghn_info: JSON.stringify({ receiverName: 'Khách POD', phone: '0901234567', address: '1 Võ Văn Ngân' }),
+          items: [],
+        }],
+        totalPages: 1,
+        total: 1,
+      },
+    })
+    vi.spyOn(reviewServiceModule, 'getMyReviewedBookIds').mockResolvedValue([])
+
+    render(
+      <Provider store={createTestStore()}>
+        <OrderHistoryPage onNavigateToBooks={vi.fn()} onNavigateToCart={vi.fn()} />
+      </Provider>
+    )
+
+    expect(await screen.findByRole('img', { name: 'Ảnh minh chứng giao hàng' })).toHaveAttribute('src', 'https://cdn.example/proof.jpg')
+  })
+
+  it('does not show delivery proof when the customer order has none', async () => {
+    vi.spyOn(orderService, 'getUserOrders').mockResolvedValue({
+      data: { orders: [{ id: 'ORD-NO-POD', status: 2, total: 100000, total_quantity: 1, createdAt: '2026-12-15T10:00:00.000Z', delivery_proof_image: null, ghn_info: '{}', items: [] }], totalPages: 1, total: 1 },
+    })
+    vi.spyOn(reviewServiceModule, 'getMyReviewedBookIds').mockResolvedValue([])
+
+    render(
+      <Provider store={createTestStore()}>
+        <OrderHistoryPage onNavigateToBooks={vi.fn()} onNavigateToCart={vi.fn()} />
+      </Provider>
+    )
+
+    await screen.findByText(/Mã đơn:/i)
+    expect(screen.queryByRole('img', { name: 'Ảnh minh chứng giao hàng' })).not.toBeInTheDocument()
+  })
+
   it('TC-FE-ORDHIST-01: hiển thị đơn VNPAY đã thanh toán cùng snapshot Flash Sale và tách 2 voucher', async () => {
     vi.spyOn(orderService, 'getUserOrders').mockResolvedValue({
       data: {

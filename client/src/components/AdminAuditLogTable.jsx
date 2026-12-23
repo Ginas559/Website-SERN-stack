@@ -99,7 +99,7 @@ function AdminAuditLogTable() {
             {!loading && rows.length === 0 && <tr><td colSpan="6" className="admin-table-empty">Chưa có bản ghi audit.</td></tr>}
             {!loading && rows.map((row) => <tr key={row.id}>
               <td>{formatDate(row.createdAt)}</td>
-              <td>{row.actor_full_name || row.actor_username || row.actor_user_id || 'Hệ thống'}</td>
+              <td>{row.actor_full_name || row.actor_user_id || 'Hệ thống'}</td>
               <td><span className="admin-badge success">{row.action}</span></td>
               <td>{row.entity_type} #{row.entity_id || '—'}</td>
               <td><SnapshotPanel value={row.before_data} compareWith={row.after_data} side="before" /></td>

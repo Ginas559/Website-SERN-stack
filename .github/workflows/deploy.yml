@@ -205,6 +205,9 @@ jobs:
           echo "Stage: Run database migrations"
           npm run migration:run
 
+          echo "Stage: Import prepared snapshot values"
+          npm run snapshot:import
+
           echo "Stage: Validate PM2 installation"
           if ! command -v pm2 >/dev/null 2>&1; then
             echo "Deployment failed: PM2 is not installed or is not on PATH." >&2

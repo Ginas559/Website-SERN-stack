@@ -4,6 +4,7 @@ const AppError = require("../utils/AppError");
 const orderAssignmentModel = require("../models/orderAssignmentModel");
 const auditLogService = require("./auditLogService");
 const notificationService = require("./notificationService");
+const cloudinaryService = require("./cloudinaryService");
 const { ASSIGNMENT_STATUSES } = require("../constants/orderAssignmentStatuses");
 
 function parseGhnInfo(value) {
@@ -82,40 +83,64 @@ async function getAssignmentsForShipper({ shipperId, status = null, search = nul
             code: branch.code || null,
             name: branch.name || null,
             address: branch.address || null,
-            phone: branch.phone || null
+            phone: branch.phone || null,
+            lat: branch.lat === null || branch.lat === undefined ? null : Number(branch.lat),
+            lng: branch.lng === null || branch.lng === undefined ? null : Number(branch.lng)
         },
-        assignments: result.assignments.map((assignment) => ({
-            id: assignment.id,
-            orderId: assignment.order_id,
-            shipperId: assignment.shipper_id,
-            assignedBy: assignment.assigned_by,
-            status: assignment.status,
-            isActive: Boolean(assignment.isActive),
-            assignedAt: assignment.assignedAt,
-            acceptedAt: assignment.acceptedAt,
-            rejectedAt: assignment.rejectedAt,
-            completedAt: assignment.completedAt,
-            cancelledAt: assignment.cancelledAt,
-            rejectionReason: assignment.rejectionReason,
-            cancellationReason: assignment.cancellationReason,
-            note: assignment.assignment_note || assignment.note,
-            assignmentNote: assignment.assignment_note || assignment.note,
-            completionNote: assignment.completion_note,
-            createdAt: assignment.createdAt,
-            updatedAt: assignment.updatedAt,
-            order: {
-                status: assignment.orderStatus,
-                total: assignment.total,
-                totalQuantity: assignment.total_quantity,
-                paymentMethod: assignment.payment_method,
-                branchId: assignment.orderBranchId,
-                branchCode: assignment.branchCode,
-                branchName: assignment.branchName,
-                branchAddress: assignment.branchAddress,
-                branchPhone: assignment.branchPhone,
-                shippingInfo: buildShippingInfo(assignment.ghn_info)
+        assignments: result.assignments.map((assignment) => {
+            const shippingInfo = buildShippingInfo(assignment.ghn_info);
+            let branchSnap = null;
+            try {
+                const parsedGhn = typeof assignment.ghn_info === "string"
+                    ? JSON.parse(assignment.ghn_info)
+                    : assignment.ghn_info;
+                if (parsedGhn && typeof parsedGhn.branchSnapshot === "object") {
+                    branchSnap = parsedGhn.branchSnapshot;
+                }
+            } catch {
+                branchSnap = null;
             }
-        }))
+            const resolvedBranchLat = branchSnap?.lat ?? assignment.branchLat ?? null;
+            const resolvedBranchLng = branchSnap?.lng ?? assignment.branchLng ?? null;
+            return {
+                id: assignment.id,
+                orderId: assignment.order_id,
+                shipperId: assignment.shipper_id,
+                assignedBy: assignment.assigned_by,
+                status: assignment.status,
+                isActive: Boolean(assignment.isActive),
+                assignedAt: assignment.assignedAt,
+                acceptedAt: assignment.acceptedAt,
+                rejectedAt: assignment.rejectedAt,
+                completedAt: assignment.completedAt,
+                cancelledAt: assignment.cancelledAt,
+                rejectionReason: assignment.rejectionReason,
+                cancellationReason: assignment.cancellationReason,
+                note: assignment.assignment_note || assignment.note,
+                assignmentNote: assignment.assignment_note || assignment.note,
+                completionNote: assignment.completion_note,
+                createdAt: assignment.createdAt,
+                updatedAt: assignment.updatedAt,
+                order: {
+                    status: assignment.orderStatus,
+                    total: assignment.total,
+                    totalQuantity: assignment.total_quantity,
+                    paymentMethod: assignment.payment_method,
+                    deliveryProofImage: assignment.delivery_proof_image || null,
+                    deliveryLat: assignment.delivery_lat === null || assignment.delivery_lat === undefined ? null : Number(assignment.delivery_lat),
+                    deliveryLng: assignment.delivery_lng === null || assignment.delivery_lng === undefined ? null : Number(assignment.delivery_lng),
+                    distanceKm: assignment.distance_km === null || assignment.distance_km === undefined ? null : Number(assignment.distance_km),
+                    branchId: assignment.orderBranchId,
+                    branchCode: assignment.branchCode,
+                    branchName: assignment.branchName,
+                    branchAddress: assignment.branchAddress,
+                    branchPhone: assignment.branchPhone,
+                    branchLat: resolvedBranchLat === null || resolvedBranchLat === undefined ? null : Number(resolvedBranchLat),
+                    branchLng: resolvedBranchLng === null || resolvedBranchLng === undefined ? null : Number(resolvedBranchLng),
+                    shippingInfo
+                }
+            };
+        })
     };
 }
 
@@ -308,6 +333,107 @@ async function updateAssignmentByShipper({ assignmentId, shipperId, action, reje
     }
 }
 
+function assertShipperCanUploadDeliveryProof(assignment, shipperId, branchId) {
+    if (!assignment) {
+        throw new AppError("Không tìm thấy phân công.", 404);
+    }
+    if (assignment.shipper_id !== shipperId) {
+        throw new AppError("Bạn không có quyền tải ảnh minh chứng cho phân công này.", 403);
+    }
+    if (Number(assignment.orderBranchId) !== Number(branchId)) {
+        throw new AppError("Phân công không thuộc chi nhánh Shipper.", 403);
+    }
+    if (Number(assignment.orderStatus) === 3 || assignment.status === "COMPLETED") {
+        throw new AppError("Đơn hàng đã hoàn thành, không thể tải hoặc thay đổi ảnh minh chứng.", 409);
+    }
+    if (assignment.status !== "ACCEPTED" || !assignment.isActive) {
+        throw new AppError("Chỉ phân công đang giao mới được tải ảnh minh chứng giao hàng.", 409);
+    }
+    if (Number(assignment.orderStatus) !== 2) {
+        throw new AppError("Đơn hàng không ở trạng thái đang giao.", 409);
+    }
+}
+
+async function uploadDeliveryProof({ assignmentId, shipperId, imageFile = null } = {}) {
+    const normalizedAssignmentId = validateId(assignmentId, "Mã phân công");
+    const normalizedShipperId = validateId(shipperId, "ID shipper");
+    if (!imageFile || !Buffer.isBuffer(imageFile.buffer) || imageFile.buffer.length === 0) {
+        throw new AppError("Vui lòng chọn một ảnh minh chứng giao hàng hợp lệ.", 400);
+    }
+
+    const pool = await orderAssignmentModel.connectDB();
+    const precheckTx = new sql.Transaction(pool);
+    await precheckTx.begin();
+    let precheckedOrderId;
+    try {
+        const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, precheckTx);
+        if (!shipper || Number(shipper.isDelete) === 1 || shipper.role !== "Shipper"
+            || Number(shipper.isVerified) !== 1 || !shipper.branch_id) {
+            throw new AppError("Tài khoản Shipper không tồn tại, chưa xác minh hoặc chưa được gán chi nhánh.", 403);
+        }
+        const branch = await orderAssignmentModel.findBranchForUpdate(shipper.branch_id, precheckTx);
+        if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+            throw new AppError("Chi nhánh Shipper không hoạt động.", 403);
+        }
+        const assignment = await orderAssignmentModel.findAssignmentWithOrderForUpdate(normalizedAssignmentId, precheckTx);
+        assertShipperCanUploadDeliveryProof(assignment, normalizedShipperId, shipper.branch_id);
+        precheckedOrderId = assignment.order_id;
+        await precheckTx.commit();
+    } catch (error) {
+        try {
+            await precheckTx.rollback();
+        } catch {
+            void error;
+        }
+        orderAssignmentModel.handleAssignmentWriteError(error);
+    }
+
+    return cloudinaryService.persistUploadedImage(
+        imageFile.buffer,
+        `website/delivery-proofs/${precheckedOrderId}`,
+        async (imageUrl) => {
+            const transaction = new sql.Transaction(pool);
+            await transaction.begin();
+            try {
+                const shipperSnapshot = await orderAssignmentModel.findUserSnapshot(normalizedShipperId, transaction);
+                if (!shipperSnapshot?.branch_id) {
+                    throw new AppError("Shipper chưa được gán chi nhánh.", 403);
+                }
+                const branch = await orderAssignmentModel.findBranchForUpdate(shipperSnapshot.branch_id, transaction);
+                if (!branch || Number(branch.isDelete) === 1 || Number(branch.is_active) !== 1) {
+                    throw new AppError("Chi nhánh Shipper không hoạt động.", 403);
+                }
+                const shipper = await orderAssignmentModel.findUserForAssignment(normalizedShipperId, transaction);
+                if (!shipper || Number(shipper.isDelete) === 1 || shipper.role !== "Shipper"
+                    || Number(shipper.isVerified) !== 1
+                    || Number(shipper.branch_id) !== Number(shipperSnapshot.branch_id)) {
+                    throw new AppError("Tài khoản Shipper không tồn tại, chưa xác minh hoặc đã thay đổi chi nhánh.", 403);
+                }
+                const assignment = await orderAssignmentModel.findAssignmentWithOrderForUpdate(normalizedAssignmentId, transaction);
+                assertShipperCanUploadDeliveryProof(assignment, normalizedShipperId, shipper.branch_id);
+
+                const updatedOrder = await orderAssignmentModel.updateOrderDeliveryProofImage(assignment.order_id, imageUrl, transaction);
+                if (!updatedOrder) {
+                    throw new AppError("Trạng thái đơn đã thay đổi, không thể cập nhật ảnh minh chứng.", 409);
+                }
+                await transaction.commit();
+                return {
+                    assignmentId: assignment.id,
+                    orderId: assignment.order_id,
+                    deliveryProofImage: updatedOrder.delivery_proof_image
+                };
+            } catch (error) {
+                try {
+                    await transaction.rollback();
+                } catch {
+                    void error;
+                }
+                orderAssignmentModel.handleAssignmentWriteError(error);
+            }
+        }
+    );
+}
+
 async function completeAssignment({ assignmentId, shipperId, note = null, codCollected = false, auditRequest = null } = {}) {
     const normalizedAssignmentId = validateId(assignmentId, "Mã phân công");
     const normalizedShipperId = validateId(shipperId, "ID shipper");
@@ -350,6 +476,9 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
         if (Number(assignment.orderStatus) !== 2) {
             throw new AppError("Đơn hàng không còn ở trạng thái đang giao.", 409);
         }
+        if (!assignment.delivery_proof_image || !String(assignment.delivery_proof_image).trim()) {
+            throw new AppError("Vui lòng tải lên ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.", 400);
+        }
         if (String(assignment.payment_method || "").toUpperCase() === "COD" && codCollected !== true) {
             throw new AppError("Vui lòng xác nhận đã thu đủ tiền COD trước khi hoàn tất đơn.", 400);
         }
@@ -381,7 +510,10 @@ async function completeAssignment({ assignmentId, shipperId, note = null, codCol
             status: updatedOrder.status ?? 3
         });
 
-        return updated;
+        return {
+            ...updated,
+            deliveryProofImage: updatedOrder.delivery_proof_image || assignment.delivery_proof_image || null
+        };
     } catch (error) {
         try {
             await transaction.rollback();
@@ -396,5 +528,6 @@ module.exports = {
     assignInternalOrderToShipper,
     getAssignmentsForShipper,
     updateAssignmentByShipper,
+    uploadDeliveryProof,
     completeAssignment
 };

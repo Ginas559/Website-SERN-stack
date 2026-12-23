@@ -40,7 +40,6 @@ const hasInitialPaymentReturn = typeof window !== 'undefined' && isPaymentReturn
 
 function createEmptyAuthForm(token = '') {
   return {
-    username: '',
     fullName: '',
     email: '',
     phone: '',
@@ -52,6 +51,29 @@ function createEmptyAuthForm(token = '') {
     token,
     otp: '',
   }
+}
+
+/* 400 trả về từ validateMiddleware có errors[{field, message}]; gộp theo field
+ * vì một trường có thể trượt nhiều luật (mật khẩu thiếu chữ hoa lẫn chữ số). */
+function extractFieldErrors(requestError) {
+  const list = requestError?.data?.errors
+  if (!Array.isArray(list)) return {}
+  return list.reduce((acc, { field, message } = {}) => {
+    if (!field || !message) return acc
+    acc[field] = [...(acc[field] || []), message]
+    return acc
+  }, {})
+}
+
+/* Message ngoài <label> để không lẫn vào tên của ô nhập khi đọc bằng screen reader. */
+function AuthField({ label, errors, hint, children }) {
+  return (
+    <div className={errors ? 'auth-field invalid' : 'auth-field'}>
+      <label>{label}{children}</label>
+      {(errors || []).map((msg) => <p key={msg} className="field-error" role="alert">{msg}</p>)}
+      {!errors && hint ? <p className="field-hint">{hint}</p> : null}
+    </div>
+  )
 }
 
 function formatCountdown(seconds) {
@@ -167,6 +189,7 @@ function App() {
   const [form, setForm] = useState(() => createEmptyAuthForm(resetToken))
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [resendingOtp, setResendingOtp] = useState(false)
   const [verificationEmail, setVerificationEmail] = useState('')
@@ -288,11 +311,18 @@ function App() {
       ? event.target.value.replace(/\D/g, '').slice(0, 6)
       : event.target.value
     setForm((current) => ({ ...current, [name]: value }))
+    setFieldErrors((current) => {
+      if (!current[name]) return current
+      const next = { ...current }
+      delete next[name]
+      return next
+    })
   }
   const changeMode = (nextMode) => {
     setMode(nextMode)
     setMessage('')
     setError('')
+    setFieldErrors({})
     if (nextMode !== 'verify') {
       setForm((current) => ({ ...current, otp: '' }))
     }
@@ -577,6 +607,7 @@ function App() {
     event.preventDefault()
     setError('')
     setMessage('')
+    setFieldErrors({})
     setLoading(true)
     try {
       const path = mode === 'register' ? '/auth/register'
@@ -585,7 +616,7 @@ function App() {
             : mode === 'change' ? '/auth/change-password'
               : mode === 'verify' ? '/auth/verify-email' : '/auth/login'
       const payload = mode === 'register'
-        ? { username: form.username, fullName: form.fullName, email: form.email, phone: form.phone, address: form.address, password: form.password, confirmPassword: form.confirmPassword }
+        ? { fullName: form.fullName, email: form.email, phone: form.phone, address: form.address, password: form.password, confirmPassword: form.confirmPassword }
         : mode === 'verify'
           ? { email: verificationEmail || form.email, otp: form.otp }
         : mode === 'forgot'
@@ -662,7 +693,9 @@ function App() {
         setMessage(submitError.message)
       } else {
         if (mode === 'verify') applyOtpErrorState(submitError)
-        setError(submitError.message)
+        const fields = extractFieldErrors(submitError)
+        setFieldErrors(fields)
+        if (!Object.keys(fields).length) setError(submitError.message)
       }
     } finally {
       setLoading(false)
@@ -907,8 +940,7 @@ function App() {
             <form onSubmit={submit}>
               {mode === 'verify' ? (
                 <>
-                  <label>
-                    Mã OTP
+                  <AuthField label="Mã OTP" errors={fieldErrors.otp}>
                     <input
                       name="otp"
                       type="text"
@@ -921,7 +953,7 @@ function App() {
                       maxLength="6"
                       disabled={otpLockSecondsRemaining > 0}
                     />
-                  </label>
+                  </AuthField>
                   {verificationExpiresAt && (
                     <p className="muted">
                       {otpSecondsRemaining > 0
@@ -937,14 +969,47 @@ function App() {
                 </>
               ) : (
                 <>
-                  {mode === 'register' && <label>Họ và tên<input name="fullName" value={form.fullName} onChange={update} required minLength="2" /></label>}
-                  {mode === 'register' && <label>Username<input name="username" value={form.username} onChange={update} required minLength="3" /></label>}
-                  {mode === 'register' && <label>Số điện thoại<input name="phone" value={form.phone} onChange={update} required /></label>}
-                  {mode === 'register' && <label>Địa chỉ<input name="address" value={form.address} onChange={update} required minLength="2" /></label>}
-                  {mode === 'reset' && !resetToken && <label>Mã đặt lại mật khẩu<input name="token" value={form.token} onChange={update} required autoComplete="off" /></label>}
-                  {mode !== 'reset' && <label>Email<input type="email" name="email" value={form.email} onChange={update} required /></label>}
-                  {mode !== 'forgot' && <label>Mật khẩu<input type="password" name="password" value={form.password} onChange={update} required minLength="8" /></label>}
-                  {(mode === 'register' || mode === 'reset') && <label>Xác nhận mật khẩu<input type="password" name="confirmPassword" value={form.confirmPassword} onChange={update} required minLength="8" /></label>}
+                  {mode === 'register' && (
+                    <AuthField label="Họ và tên" errors={fieldErrors.fullName}>
+                      <input name="fullName" value={form.fullName} onChange={update} required minLength="2" />
+                    </AuthField>
+                  )}
+                  {mode === 'register' && (
+                    <AuthField label="Số điện thoại" errors={fieldErrors.phone}>
+                      <input name="phone" value={form.phone} onChange={update} required />
+                    </AuthField>
+                  )}
+                  {mode === 'register' && (
+                    <AuthField label="Địa chỉ" errors={fieldErrors.address}>
+                      <input name="address" value={form.address} onChange={update} required minLength="2" />
+                    </AuthField>
+                  )}
+                  {mode === 'reset' && !resetToken && (
+                    <AuthField label="Mã đặt lại mật khẩu" errors={fieldErrors.token}>
+                      <input name="token" value={form.token} onChange={update} required autoComplete="off" />
+                    </AuthField>
+                  )}
+                  {mode !== 'reset' && (
+                    <AuthField label="Email" errors={fieldErrors.email}>
+                      <input type="email" name="email" value={form.email} onChange={update} required />
+                    </AuthField>
+                  )}
+                  {mode !== 'forgot' && (
+                    <AuthField
+                      label="Mật khẩu"
+                      errors={fieldErrors.password}
+                      hint={(mode === 'register' || mode === 'reset')
+                        ? 'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và chữ số.'
+                        : null}
+                    >
+                      <input type="password" name="password" value={form.password} onChange={update} required minLength="8" />
+                    </AuthField>
+                  )}
+                  {(mode === 'register' || mode === 'reset') && (
+                    <AuthField label="Xác nhận mật khẩu" errors={fieldErrors.confirmPassword}>
+                      <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={update} required minLength="8" />
+                    </AuthField>
+                  )}
                 </>
               )}
               <button

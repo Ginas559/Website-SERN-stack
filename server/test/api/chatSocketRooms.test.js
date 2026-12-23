@@ -90,7 +90,6 @@ function addAccount(id, role, branchId = null) {
         branchIsActive: branchId === null ? null : 1,
         isDelete: 0,
         isVerified: 1,
-        username: `user-${id}`,
         fullName: `User ${id}`
     });
 }
@@ -144,7 +143,6 @@ function stubMessagePersistence({ failTouch = false, failRead = false } = {}) {
             conversationId,
             senderId,
             senderName: sender.fullName,
-            senderUsername: sender.username,
             senderRole: sender.role,
             content,
             clientMessageId,
@@ -919,7 +917,7 @@ describe("Socket.IO conversation rooms", () => {
             assert.equal(result.data.message.senderName, `User ${employeeId}`);
             assert.equal(employeeEvent.senderName, result.data.message.senderName);
             assert.equal(customerEvent.senderName, null);
-            assert.equal(customerEvent.senderUsername, null);
+            assert.equal(Object.prototype.hasOwnProperty.call(customerEvent, "senderUsername"), false);
             assert.equal(customerEvent.senderRole, "Employee");
             assert.equal(customerEvent.content, "Branch support response");
         } finally {

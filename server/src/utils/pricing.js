@@ -1,12 +1,8 @@
 const SHIPPING_RULE = Object.freeze({
     freeThreshold: 250000,
-    standardFee: 25000,
-    perKmFee: 5000,
-    minFee: 15000,
-    maxFee: 40000
+    minFee: 15000
 });
 
-const FEE_ROUNDING_STEP = 1000;
 
 const SUPPORTED_PAYMENT_METHODS = Object.freeze(["COD", "VNPAY"]);
 
@@ -54,38 +50,27 @@ function applyEffectivePricing(book, now = new Date()) {
     };
 }
 
-function pickRuleAmount(rule, key) {
-    const raw = rule?.[key];
-    if (raw === undefined || raw === null || raw === "") {
-        return SHIPPING_RULE[key];
-    }
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : SHIPPING_RULE[key];
-}
-
 function resolveDistanceFeeRule(rule = SHIPPING_RULE) {
-    const perKmFee = pickRuleAmount(rule, "perKmFee");
-    const minFee = pickRuleAmount(rule, "minFee");
-    const maxFee = Math.max(minFee, pickRuleAmount(rule, "maxFee"));
-    return { perKmFee, minFee, maxFee };
+    const perKmFee = Number(rule?.perKmFee);
+    if (!Number.isSafeInteger(perKmFee) || perKmFee <= 0) {
+        throw new Error("A valid per-kilometer shipping fee policy is required.");
+    }
+    return { perKmFee, minFee: 0 };
 }
 
-function calculateDistanceShippingFee(distanceKm, rule = SHIPPING_RULE) {
+function calculateDistanceShippingFee(distanceKm, rule) {
     const km = Math.max(0, Number(distanceKm) || 0);
-    const { perKmFee, minFee, maxFee } = resolveDistanceFeeRule(rule);
+    const { perKmFee } = resolveDistanceFeeRule(rule);
 
-    const roundedFee = Math.round((km * perKmFee) / FEE_ROUNDING_STEP) * FEE_ROUNDING_STEP;
-    const fee = Math.min(maxFee, Math.max(minFee, roundedFee));
+    const exactFee = Math.round(km * perKmFee);
 
     return {
         distanceKm: km,
         perKmFee,
-        minFee,
-        maxFee,
-        roundedFee,
-        fee,
-        appliedMinFee: roundedFee < minFee,
-        appliedMaxFee: roundedFee > maxFee
+        minFee: 0,
+        roundedFee: exactFee,
+        fee: exactFee,
+        appliedMinFee: false
     };
 }
 
@@ -112,14 +97,6 @@ function calculateSelectedItemsTotals(items = [], now = new Date()) {
     return { subtotal, totalQuantity, lineItems };
 }
 
-
-function calculateShippingFee(subtotal, rule = SHIPPING_RULE) {
-    const safeSubtotal = Math.max(0, Number(subtotal) || 0);
-    if (safeSubtotal === 0 || safeSubtotal >= rule.freeThreshold) {
-        return 0;
-    }
-    return rule.standardFee;
-}
 
 function getPromotionScope(discount) {
     const explicitScope = String(discount?.promotion_scope || discount?.promotionScope || "")
@@ -162,7 +139,6 @@ module.exports = {
     getEffectiveDiscount,
     isFlashSaleActive,
     applyEffectivePricing,
-    calculateShippingFee,
     calculateDistanceShippingFee,
     resolveDistanceFeeRule,
     calculateSelectedItemsTotals,

@@ -10,7 +10,6 @@ const messageSelectBody = `msg.id,
                     msg.conversation_id AS conversationId,
                     msg.sender_id AS senderId,
                     sender.full_name AS senderName,
-                    sender.username AS senderUsername,
                     sender.role AS senderRole,
                     msg.content,
                     msg.image_url AS imageUrl,
@@ -84,6 +83,17 @@ function accessPredicate(role, lockMode = "none") {
             )
         )`;
 
+    const groupMember = `
+        (
+            c.conversation_type = 'GROUP'
+            AND EXISTS (
+                SELECT 1
+                FROM dbo.ConversationMembers AS my_group_member
+                WHERE my_group_member.conversation_id = c.id
+                  AND my_group_member.user_id = @userId
+            )
+        )`;
+
     let conversationScope;
     if (role === "Customer") {
         conversationScope = "(c.conversation_type = 'CUSTOMER_BRANCH' AND c.customer_id = @userId)";
@@ -96,14 +106,21 @@ function accessPredicate(role, lockMode = "none") {
                     WHERE current_branch.id = @branchId AND current_branch.isDelete = 0
                 ))
             OR ${directPair("EMPLOYEE_MANAGER", "Manager", true)}
+            OR ${directPair("ADMIN_EMPLOYEE", "Admin", false)}
+            OR ${groupMember}
         )`;
     } else if (role === "Manager") {
         conversationScope = `(
             ${directPair("EMPLOYEE_MANAGER", "Employee", true)}
             OR ${directPair("ADMIN_MANAGER", "Admin", false)}
+            OR ${groupMember}
         )`;
     } else if (role === "Admin") {
-        conversationScope = directPair("ADMIN_MANAGER", "Manager", false);
+        conversationScope = `(
+            ${directPair("ADMIN_MANAGER", "Manager", false)}
+            OR ${directPair("ADMIN_EMPLOYEE", "Employee", false)}
+            OR ${groupMember}
+        )`;
     } else {
         conversationScope = "1 = 0";
     }
@@ -119,7 +136,6 @@ async function getUserContext(userId, executor = null, lockMode = "none") {
         .query(`SELECT TOP 1
                     u.id,
                     u.role,
-                    u.username,
                     u.full_name AS fullName,
                     u.branch_id AS branchId,
                     u.isDelete,
@@ -136,7 +152,7 @@ async function listBranchManagers(branchId) {
     const request = await createRequest();
     const result = await request
         .input("branchId", sql.Int, branchId)
-        .query(`SELECT id, username, full_name AS fullName, role
+        .query(`SELECT id, full_name AS fullName, role
                 FROM dbo.Users
                 WHERE role = 'Manager'
                   AND branch_id = @branchId
@@ -155,9 +171,28 @@ async function listBranchManagers(branchId) {
 
 async function listChatAdmins() {
     const request = await createRequest();
-    const result = await request.query(`SELECT id, username, full_name AS fullName, role
+    const result = await request.query(`SELECT id, full_name AS fullName, role
                                         FROM dbo.Users
                                         WHERE role = 'Admin'
+                                          AND isDelete = 0
+                                          AND isVerified = 1
+                                        ORDER BY full_name ASC, id ASC`);
+    return result.recordset;
+}
+
+async function listChatContacts(excludeUserId, roles = []) {
+    if (!Array.isArray(roles) || roles.length === 0) return [];
+    const request = await createRequest();
+    request.input("excludeUserId", sql.Char(36), excludeUserId);
+    const roleParams = roles.map((role, index) => {
+        const paramName = `contactRole${index}`;
+        request.input(paramName, sql.VarChar(20), role);
+        return `@${paramName}`;
+    });
+    const result = await request.query(`SELECT id, full_name AS fullName, role, branch_id AS branchId, avatar
+                                        FROM dbo.Users
+                                        WHERE role IN (${roleParams.join(", ")})
+                                          AND id <> @excludeUserId
                                           AND isDelete = 0
                                           AND isVerified = 1
                                         ORDER BY full_name ASC, id ASC`);
@@ -225,7 +260,9 @@ async function createConversation({
     branchId = null,
     customerId = null,
     directUserOneId = null,
-    directUserTwoId = null
+    directUserTwoId = null,
+    name = null,
+    createdBy = null
 }, executor) {
     const request = await createRequest(executor);
     const result = await request
@@ -234,18 +271,24 @@ async function createConversation({
         .input("customerId", sql.Char(36), customerId)
         .input("directUserOneId", sql.Char(36), directUserOneId)
         .input("directUserTwoId", sql.Char(36), directUserTwoId)
+        .input("name", sql.NVarChar(120), name)
+        .input("createdBy", sql.Char(36), createdBy)
         .query(`INSERT INTO dbo.Conversations (
                     conversation_type,
                     branch_id,
                     customer_id,
                     direct_user_one_id,
-                    direct_user_two_id
+                    direct_user_two_id,
+                    name,
+                    created_by
                 )
                 OUTPUT
                     INSERTED.id,
                     INSERTED.conversation_type AS conversationType,
                     INSERTED.branch_id AS branchId,
                     INSERTED.customer_id AS customerId,
+                    INSERTED.name AS groupName,
+                    INSERTED.created_by AS createdBy,
                     INSERTED.created_at AS createdAt,
                     INSERTED.updated_at AS updatedAt,
                     INSERTED.direct_user_one_id AS directUserOneId,
@@ -255,7 +298,9 @@ async function createConversation({
                     @branchId,
                     @customerId,
                     @directUserOneId,
-                    @directUserTwoId
+                    @directUserTwoId,
+                    @name,
+                    @createdBy
                 )`);
     return result.recordset[0];
 }
@@ -267,6 +312,64 @@ async function addMember(conversationId, userId, executor) {
         .input("userId", sql.Char(36), userId)
         .query(`INSERT INTO dbo.ConversationMembers (conversation_id, user_id)
                 VALUES (@conversationId, @userId)`);
+}
+
+async function addMemberIfNotExists(conversationId, userId, executor) {
+    const request = await createRequest(executor);
+    const result = await request
+        .input("conversationId", sql.Int, conversationId)
+        .input("userId", sql.Char(36), userId)
+        .query(`IF NOT EXISTS (
+                    SELECT 1
+                    FROM dbo.ConversationMembers WITH (UPDLOCK, HOLDLOCK)
+                    WHERE conversation_id = @conversationId AND user_id = @userId
+                )
+                BEGIN
+                    INSERT INTO dbo.ConversationMembers (conversation_id, user_id)
+                    VALUES (@conversationId, @userId);
+                    SELECT 1 AS added;
+                END
+                ELSE
+                BEGIN
+                    SELECT 0 AS added;
+                END`);
+    return Number(result.recordset[0]?.added) === 1;
+}
+
+async function findConversationMemberIds(conversationId, executor = null) {
+    const request = await createRequest(executor);
+    const result = await request
+        .input("conversationId", sql.Int, conversationId)
+        .query(`SELECT user_id AS userId
+                FROM dbo.ConversationMembers
+                WHERE conversation_id = @conversationId`);
+    return result.recordset.map((row) => row.userId);
+}
+
+async function listConversationMembers(conversationId, executor = null) {
+    const request = await createRequest(executor);
+    const result = await request
+        .input("conversationId", sql.Int, conversationId)
+        .query(`SELECT
+                    u.id,
+                    u.full_name AS fullName,
+                    u.role,
+                    u.branch_id AS branchId,
+                    u.avatar
+                FROM dbo.ConversationMembers AS cm
+                INNER JOIN dbo.Users AS u ON u.id = cm.user_id
+                WHERE cm.conversation_id = @conversationId
+                  AND u.isDelete = 0
+                ORDER BY
+                    CASE u.role
+                        WHEN 'Admin' THEN 1
+                        WHEN 'Manager' THEN 2
+                        WHEN 'Employee' THEN 3
+                        ELSE 4
+                    END,
+                    u.full_name ASC,
+                    u.id ASC`);
+    return result.recordset;
 }
 
 async function listConversations(user, { page, limit }) {
@@ -282,6 +385,8 @@ async function listConversations(user, { page, limit }) {
                     c.conversation_type AS conversationType,
                     c.branch_id AS branchId,
                     c.customer_id AS customerId,
+                    c.name AS groupName,
+                    c.created_by AS createdBy,
                     c.created_at AS createdAt,
                     c.updated_at AS updatedAt,
                     c.direct_user_one_id AS directUserOneId,
@@ -289,7 +394,6 @@ async function listConversations(user, { page, limit }) {
                     branch.name AS branchName,
                     branch.code AS branchCode,
                     customer.full_name AS customerName,
-                    customer.username AS customerUsername,
                     CASE
                         WHEN @role = 'Employee' AND c.conversation_type = 'CUSTOMER_BRANCH'
                         THEN customer.avatar
@@ -300,21 +404,46 @@ async function listConversations(user, { page, limit }) {
                     peer.role AS peerRole,
                     CASE
                         WHEN @role IN ('Employee', 'Manager', 'Admin')
-                             AND c.conversation_type IN ('EMPLOYEE_MANAGER', 'ADMIN_MANAGER')
+                             AND c.conversation_type IN ('EMPLOYEE_MANAGER', 'ADMIN_MANAGER', 'ADMIN_EMPLOYEE')
                         THEN peer.avatar
                         ELSE NULL
                     END AS peerAvatar,
+                    ISNULL(CAST(member_stats.memberCount AS INT), 0) AS memberCount,
                     last_msg.lastMessageContent,
-                    last_msg.lastMessageImageUrl
+                    last_msg.lastMessageImageUrl,
+                    last_msg.lastMessageSenderId,
+                    last_msg.lastMessageCreatedAt,
+                    ISNULL(CAST(unread_stats.unreadCount AS INT), 0) AS unreadCount
                 FROM dbo.Conversations AS c
+                LEFT JOIN dbo.ConversationMembers AS my_member
+                    ON my_member.conversation_id = c.id
+                   AND my_member.user_id = @userId
+                OUTER APPLY (
+                    SELECT COUNT_BIG(1) AS memberCount
+                    FROM dbo.ConversationMembers AS cm_count
+                    WHERE cm_count.conversation_id = c.id
+                      AND c.conversation_type = 'GROUP'
+                ) AS member_stats
                 OUTER APPLY (
                     SELECT TOP 1
                         lm.content AS lastMessageContent,
-                        lm.image_url AS lastMessageImageUrl
+                        lm.image_url AS lastMessageImageUrl,
+                        lm.sender_id AS lastMessageSenderId,
+                        lm.created_at AS lastMessageCreatedAt
                     FROM dbo.Messages AS lm
                     WHERE lm.conversation_id = c.id
                     ORDER BY lm.id DESC
                 ) AS last_msg
+                OUTER APPLY (
+                    SELECT COUNT_BIG(1) AS unreadCount
+                    FROM dbo.Messages AS um
+                    WHERE um.conversation_id = c.id
+                      AND um.sender_id <> @userId
+                      AND (
+                          my_member.last_read_at IS NULL
+                          OR um.created_at > my_member.last_read_at
+                      )
+                ) AS unread_stats
                 LEFT JOIN dbo.branches AS branch ON branch.id = c.branch_id
                 LEFT JOIN dbo.Users AS customer ON customer.id = c.customer_id
                 LEFT JOIN dbo.Users AS peer
@@ -342,6 +471,8 @@ async function findAccessibleConversation(user, conversationId, executor, lockMo
                     c.conversation_type AS conversationType,
                     c.branch_id AS branchId,
                     c.customer_id AS customerId,
+                    c.name AS groupName,
+                    c.created_by AS createdBy,
                     c.direct_user_one_id AS directUserOneId,
                     c.direct_user_two_id AS directUserTwoId,
                     c.created_at AS createdAt,
@@ -450,11 +581,15 @@ module.exports = {
     getUserContext,
     listBranchManagers,
     listChatAdmins,
+    listChatContacts,
     getBranch,
     findCustomerBranchConversation,
     findDirectConversation,
     createConversation,
     addMember,
+    addMemberIfNotExists,
+    findConversationMemberIds,
+    listConversationMembers,
     listConversations,
     findAccessibleConversation,
     listMessages,

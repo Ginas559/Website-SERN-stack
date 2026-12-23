@@ -22,7 +22,6 @@ const POST_SELECT = `
         p.updated_at,
         u.id AS author_id,
         u.full_name AS author_full_name,
-        u.username AS author_username,
         u.avatar AS author_avatar,
         u.role AS author_role,
         ${BOOK_FIELDS},
@@ -46,7 +45,6 @@ const COMMENT_SELECT = `
         c.created_at,
         u.id AS author_id,
         u.full_name AS author_full_name,
-        u.username AS author_username,
         u.avatar AS author_avatar,
         u.role AS author_role
     FROM dbo.CommunityPostComments c
@@ -68,7 +66,6 @@ function mapAuthor(row) {
     return {
         id: row.author_id,
         fullName: row.author_full_name,
-        username: row.author_username,
         avatar: row.author_avatar,
         role: row.author_role,
     };
@@ -373,7 +370,6 @@ async function findMemberProfile(userId) {
         .query(`SELECT
                     u.id,
                     u.full_name,
-                    u.username,
                     u.avatar,
                     u.role,
                     u.createdAt,
@@ -404,7 +400,6 @@ async function findMemberProfile(userId) {
     return {
         id: row.id,
         fullName: row.full_name,
-        username: row.username,
         avatar: row.avatar,
         role: row.role,
         createdAt: row.createdAt,
@@ -431,7 +426,6 @@ async function getHighlights(viewerUserId = null) {
         .query(`SELECT TOP 3
                     u.id AS author_id,
                     u.full_name AS author_full_name,
-                    u.username AS author_username,
                     u.avatar AS author_avatar,
                     u.role AS author_role,
                     COUNT(DISTINCT p.id) AS post_count,
@@ -440,7 +434,7 @@ async function getHighlights(viewerUserId = null) {
                 INNER JOIN dbo.Users u ON u.id = p.user_id
                 LEFT JOIN dbo.CommunityPostLikes l ON l.post_id = p.id
                 WHERE p.is_deleted = 0 AND u.isDelete = 0
-                GROUP BY u.id, u.full_name, u.username, u.avatar, u.role
+                GROUP BY u.id, u.full_name, u.avatar, u.role
                 ORDER BY post_count DESC, total_likes DESC, u.id ASC`);
     const topMembers = membersResult.recordset.map((row) => ({
         ...mapAuthor(row),

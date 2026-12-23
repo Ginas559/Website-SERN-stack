@@ -3,12 +3,12 @@ const { sql, connectDB } = require("../config/connectDB");
 const AppError = require("../utils/AppError");
 const { authRateLimits } = require("../config/config");
 
-const safeProfileColumns = "id, username, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
-const insertedSafeColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
-const adminUserColumns = "dbo.Users.id, dbo.Users.username, dbo.Users.email, dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address], dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id, dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete, dbo.Users.blockReason, dbo.Users.isVerified, dbo.Users.isVip";
-const insertedAdminColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
-const publicColumns = "id, username, email, phone_number, full_name, address, avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
-const insertedPublicColumns = "INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
+const safeProfileColumns = "id, email, phone_number, full_name, address, avatar, role, isVip, isVerified, createdAt, updatedAt";
+const insertedSafeColumns = "INSERTED.id, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.isVip, INSERTED.isVerified, INSERTED.createdAt, INSERTED.updatedAt";
+const adminUserColumns = "dbo.Users.id, dbo.Users.email, dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address], dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id, dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete, dbo.Users.blockReason, dbo.Users.isVerified, dbo.Users.isVip";
+const insertedAdminColumns = "INSERTED.id, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.[address], INSERTED.avatar, INSERTED.role, INSERTED.branch_id, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.isVip";
+const publicColumns = "id, email, phone_number, full_name, address, avatar, role, createdAt, updatedAt, isDelete, blockReason, isVerified, verificationToken, isVip";
+const insertedPublicColumns = "INSERTED.id, INSERTED.email, INSERTED.phone_number, INSERTED.full_name, INSERTED.address, INSERTED.avatar, INSERTED.role, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.isDelete, INSERTED.blockReason, INSERTED.isVerified, INSERTED.verificationToken, INSERTED.isVip";
 
 async function findByEmail(email, { includeDeleted = false } = {}) {
     const pool = await connectDB();
@@ -24,15 +24,6 @@ async function findByCccd(cccd) {
     const result = await pool.request()
         .input("cccd", sql.NVarChar(12), cccd)
         .query("SELECT TOP 1 id FROM dbo.Users WHERE cccd = @cccd");
-    return result.recordset[0] || null;
-}
-
-async function findByUsername(username, { includeDeleted = false } = {}) {
-    const pool = await connectDB();
-    const result = await pool.request().input("username", sql.NVarChar(255), username)
-        .query(`SELECT TOP 1 ${publicColumns} FROM dbo.Users
-                WHERE username = @username ${includeDeleted ? "" : "AND isDelete = 0"}
-                ORDER BY isDelete ASC, createdAt DESC`);
     return result.recordset[0] || null;
 }
 
@@ -52,7 +43,6 @@ async function findPasswordById(id) {
 
 async function createPendingUserWithEmailOtp({
     id,
-    username,
     fullName,
     email,
     phone,
@@ -98,23 +88,22 @@ async function createPendingUserWithEmailOtp({
 
         const userRequest = new sql.Request(transaction)
             .input("id", sql.Char(36), id)
-            .input("username", sql.NVarChar(255), username)
             .input("fullName", sql.NVarChar(255), fullName)
             .input("email", sql.NVarChar(255), email)
             .input("phone", sql.NVarChar(255), phone)
             .input("address", sql.NVarChar(255), address)
             .input("password", sql.VarChar(255), passwordHash);
         const userResult = role === "Customer" && cccd === null
-            ? await userRequest.query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password])
+            ? await userRequest.query(`INSERT INTO dbo.Users (id, full_name, email, phone_number, [address], [password])
                     OUTPUT ${insertedPublicColumns}
-                    VALUES (@id, @username, @fullName, @email, @phone, @address, @password)`)
+                    VALUES (@id, @fullName, @email, @phone, @address, @password)`)
             : await userRequest
                 .input("role", sql.VarChar(20), role)
                 .input("cccd", sql.NVarChar(12), cccd)
                 .input("branchId", sql.Int, branchId)
-                .query(`INSERT INTO dbo.Users (id, username, full_name, email, phone_number, [address], [password], role, cccd, branch_id, isVerified)
+                .query(`INSERT INTO dbo.Users (id, full_name, email, phone_number, [address], [password], role, cccd, branch_id, isVerified)
                         OUTPUT ${insertedPublicColumns}
-                        VALUES (@id, @username, @fullName, @email, @phone, @address, @password, @role, @cccd, @branchId, 0)`);
+                        VALUES (@id, @fullName, @email, @phone, @address, @password, @role, @cccd, @branchId, 0)`);
 
         await new sql.Request(transaction)
             .input("userId", sql.Char(36), id)
@@ -589,7 +578,7 @@ function handleUserWriteError(error) {
                 code: "BRANCH_MANAGER_EXISTS"
             });
         }
-        throw new AppError("Username hoặc email đã tồn tại trong hệ thống.", 409, error);
+        throw new AppError("Email đã tồn tại trong hệ thống.", 409, error);
     }
     throw error;
 }
@@ -705,7 +694,7 @@ async function findAllForAdmin({
 
     if (search && typeof search === "string" && search.trim()) {
         const cleanSearch = `%${search.trim()}%`;
-        whereClauses.push("(username LIKE @search OR email LIKE @search OR full_name LIKE @search OR phone_number LIKE @search)");
+        whereClauses.push("(email LIKE @search OR full_name LIKE @search OR phone_number LIKE @search)");
         countReq.input("search", sql.NVarChar(255), cleanSearch);
         listReq.input("search", sql.NVarChar(255), cleanSearch);
     }
@@ -718,7 +707,6 @@ async function findAllForAdmin({
     const allowedSortColumns = {
         createdAt: "createdAt",
         updatedAt: "updatedAt",
-        username: "username",
         email: "email",
         full_name: "full_name",
         phone_number: "phone_number"
@@ -779,7 +767,7 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                       AND manager.isVerified = 1
                 ),
                 FilteredStaff AS (
-                    SELECT staff.id, staff.username, staff.full_name, staff.email,
+                    SELECT staff.id, staff.full_name, staff.email,
                            staff.phone_number, staff.role, staff.isVerified,
                            staff.createdAt, staff.updatedAt
                     FROM dbo.Users AS staff
@@ -789,14 +777,13 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                       AND staff.isDelete = 0
                       AND (
                           @search IS NULL
-                          OR staff.username LIKE @search
                           OR staff.email LIKE @search
                           OR staff.full_name LIKE @search
                           OR staff.phone_number LIKE @search
                       )
                 ),
                 PagedStaff AS (
-                    SELECT id, username, full_name, email, phone_number, role,
+                    SELECT id, full_name, email, phone_number, role,
                            isVerified, createdAt, updatedAt
                     FROM FilteredStaff
                     ORDER BY createdAt DESC, id DESC
@@ -806,7 +793,7 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
                        scope.branchName AS managerBranchName,
                        scope.branchCode AS managerBranchCode,
                        total.total,
-                       staff.id, staff.username, staff.full_name, staff.email,
+                       staff.id, staff.full_name, staff.email,
                        staff.phone_number, staff.role, staff.isVerified,
                        staff.createdAt, staff.updatedAt
                 FROM ManagerScope AS scope
@@ -836,7 +823,6 @@ async function findAllForManager(managerId, { page = 1, limit = 10, search } = {
             .filter((user) => user.id !== null)
             .map((user) => ({
                 id: user.id,
-                username: user.username,
                 full_name: user.full_name,
                 email: user.email,
                 phone_number: user.phone_number,
@@ -856,7 +842,7 @@ async function findByIdAdmin(id) {
     const pool = await connectDB();
     const result = await pool.request()
         .input("id", sql.Char(36), id)
-        .query(`SELECT TOP 1 dbo.Users.id, dbo.Users.username, dbo.Users.email,
+        .query(`SELECT TOP 1 dbo.Users.id, dbo.Users.email,
                        dbo.Users.phone_number, dbo.Users.full_name, dbo.Users.[address],
                        dbo.Users.avatar, dbo.Users.role, dbo.Users.branch_id,
                        dbo.Users.createdAt, dbo.Users.updatedAt, dbo.Users.isDelete,
@@ -978,7 +964,6 @@ async function restore(id, transaction = null) {
 module.exports = {
     findByEmail,
     findByCccd,
-    findByUsername,
     findById,
     findPasswordById,
     createPendingUserWithEmailOtp,

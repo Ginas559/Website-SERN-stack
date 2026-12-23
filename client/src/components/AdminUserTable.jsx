@@ -500,7 +500,7 @@ function AdminUserTable({
       <AdminConfirmModal
         isOpen={Boolean(pendingRestoreUser)}
         title="Xác nhận mở khóa tài khoản"
-        message={`Bạn có muốn mở khóa tài khoản của “${pendingRestoreUser?.fullName || pendingRestoreUser?.username || 'người dùng này'}” không?`}
+        message={`Bạn có muốn mở khóa tài khoản của “${pendingRestoreUser?.fullName || pendingRestoreUser?.full_name || 'người dùng này'}” không?`}
         confirmLabel="Xác nhận mở khóa"
         onCancel={() => setPendingRestoreUser(null)}
         onConfirm={() => {

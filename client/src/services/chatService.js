@@ -25,6 +25,18 @@ const chatService = {
   getChatAdmins: async () => unwrapResponse(
     await axiosClient.get('/chat/admins')
   ),
+  getContacts: async () => unwrapResponse(
+    await axiosClient.get('/chat/contacts')
+  ),
+  createGroupConversation: async ({ name, memberIds }) => unwrapResponse(
+    await axiosClient.post('/chat/groups', { name, memberIds })
+  ),
+  getGroupMembers: async (conversationId) => unwrapResponse(
+    await axiosClient.get(`/chat/conversations/${encodeURIComponent(conversationId)}/members`)
+  ),
+  addGroupMembers: async (conversationId, memberIds) => unwrapResponse(
+    await axiosClient.post(`/chat/conversations/${encodeURIComponent(conversationId)}/members`, { memberIds })
+  ),
   getConversations: async ({ page = 1, limit = 30 } = {}) => unwrapResponse(
     await axiosClient.get('/chat/conversations', { params: { page, limit } })
   ),

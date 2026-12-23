@@ -26,7 +26,9 @@ function CartSummary({
             <div className="cart-summary-row">
                 <span className="cart-summary-label">Phí vận chuyển:</span>
                 <span className="cart-summary-value">
-                    {shippingFee === 0 ? (
+                    {shippingFee === null ? (
+                        <span>Chưa xác định</span>
+                    ) : shippingFee === 0 ? (
                         <span className="cart-free-shipping-badge">Miễn phí</span>
                     ) : (
                         formatPrice(shippingFee)

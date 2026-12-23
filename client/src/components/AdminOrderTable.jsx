@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
 import { getPaymentMethodLabel } from '../utils/pricing'
+import DeliveryProofViewer from './DeliveryProofViewer'
+import LocationPinPicker from './LocationPinPicker'
 
 const orderStatusLabels = {
   0: { label: 'Chờ xác nhận', color: '#b45309', bg: '#fef3c7' },
@@ -641,6 +643,45 @@ function AdminOrderTable({
                         <span className="value">{detailModalOrder.assignment_completion_note || detailModalOrder.assignment_note}</span>
                       </div>
                     )}
+                    {(detailModalOrder.delivery_proof_image || detailModalOrder.deliveryProofImage) && (
+                      <div className="admin-user-detail-field" style={{ gridColumn: 'span 2' }}>
+                        <DeliveryProofViewer
+                          imageUrl={detailModalOrder.delivery_proof_image || detailModalOrder.deliveryProofImage}
+                          title="Ảnh minh chứng giao hàng"
+                        />
+                      </div>
+                    )}
+                    {(() => {
+                      const rawDLat = detailModalOrder.delivery_lat ?? detailModalOrder.deliveryLat
+                      const rawDLng = detailModalOrder.delivery_lng ?? detailModalOrder.deliveryLng
+                      const dLat = rawDLat === null || rawDLat === undefined || rawDLat === '' ? NaN : Number(rawDLat)
+                      const dLng = rawDLng === null || rawDLng === undefined || rawDLng === '' ? NaN : Number(rawDLng)
+                      if (!Number.isFinite(dLat) || !Number.isFinite(dLng)) return null
+                      const bSnap = ghnInfo?.branchSnapshot
+                      const rawBLat = bSnap?.lat ?? detailModalOrder.current_branch_lat
+                      const rawBLng = bSnap?.lng ?? detailModalOrder.current_branch_lng
+                      const bLat = rawBLat === null || rawBLat === undefined || rawBLat === '' ? NaN : Number(rawBLat)
+                      const bLng = rawBLng === null || rawBLng === undefined || rawBLng === '' ? NaN : Number(rawBLng)
+                      const originPoint = Number.isFinite(bLat) && Number.isFinite(bLng) ? { lat: bLat, lng: bLng } : null
+                      const savedKm = detailModalOrder.distance_km ?? detailModalOrder.distanceKm ?? ghnInfo?.distanceKm
+                      const savedKmNum = savedKm === null || savedKm === undefined ? NaN : Number(savedKm)
+                      return (
+                        <div className="admin-user-detail-field" style={{ gridColumn: '1 / -1', marginTop: '8px' }}>
+                          <span className="label" style={{ marginBottom: '6px', display: 'block' }}>
+                            Bản đồ lộ trình giao hàng (snapshot lúc đặt đơn){Number.isFinite(savedKmNum) ? ` · ${savedKmNum.toFixed(1)} km` : ''}
+                          </span>
+                          <LocationPinPicker
+                            value={{ lat: dLat, lng: dLng }}
+                            origin={originPoint}
+                            editable={false}
+                            height={280}
+                            pinLabel={ghnInfo?.address || 'Địa chỉ giao hàng'}
+                            originLabel={bSnap?.name || detailModalOrder.current_branch_name || 'Chi nhánh'}
+                            helperText="Vị trí và lộ trình theo tọa độ đã lưu cố định lúc đặt đơn (chỉ xem)."
+                          />
+                        </div>
+                      )
+                    })()}
                   </div>
                 </section>
 
@@ -837,7 +878,7 @@ function AdminOrderTable({
                   <option value="">{shippersLoading ? 'Đang tải danh sách shipper...' : 'Chọn shipper đang hoạt động'}</option>
                   {eligibleShippers.map((shipper) => {
                     const shipperBranch = describeShipperBranch(shipper)
-                    return <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.username} — {shipper.email}{shipperBranch ? ` (${shipperBranch})` : ''}</option>
+                    return <option key={shipper.id} value={shipper.id}>{shipper.full_name || shipper.fullName || shipper.email} — {shipper.email}{shipperBranch ? ` (${shipperBranch})` : ''}</option>
                   })}
                 </select>
                 {!shippersLoading && eligibleShippers.length === 0 && <small>Chi nhánh này hiện chưa có shipper nào đang hoạt động.</small>}

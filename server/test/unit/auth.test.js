@@ -31,27 +31,13 @@ describe("Unit: authService & jwt", () => {
         assert.equal(decodedRefresh.tokenId, "tok-1");
     });
 
-    it("TC-UNIT-AUTH-02: register thanh cong va chan trung username/email", async () => {
+    it("TC-UNIT-AUTH-02: register thanh cong va chan trung email", async () => {
         stubs.stub(emailService, "sendEmailVerificationOtp", async () => true);
-        stubs.stub(userModel, "findByUsername", async (u) => (u === "taken" ? { id: "1" } : null));
         stubs.stub(userModel, "findByEmail", async (e) => (e === "taken@example.com" ? { id: "2" } : null));
         stubs.stub(userModel, "createPendingUserWithEmailOtp", async (data) => ({ ...data, full_name: data.fullName, role: "Customer", isVerified: 0 }));
 
         await assert.rejects(
             () => authService.register({
-                username: "taken",
-                fullName: "Test User",
-                email: "ok@example.com",
-                phone: "0901234567",
-                address: "HCM",
-                password: "Password123"
-            }),
-            /Username đã được sử dụng/
-        );
-
-        await assert.rejects(
-            () => authService.register({
-                username: "fresh",
                 fullName: "Test User",
                 email: "taken@example.com",
                 phone: "0901234567",
@@ -62,7 +48,6 @@ describe("Unit: authService & jwt", () => {
         );
 
         const created = await authService.register({
-            username: "fresh",
             fullName: "Nguyen Van A",
             email: " Fresh@Example.com ",
             phone: "0901234567",
@@ -71,6 +56,8 @@ describe("Unit: authService & jwt", () => {
         });
         assert.equal(created.user.email, "fresh@example.com");
         assert.equal(created.user.role, "Customer");
+        assert.equal(created.user.fullName, "Nguyen Van A");
+        assert.equal(Object.prototype.hasOwnProperty.call(created.user, "username"), false);
     });
 
     it("TC-UNIT-AUTH-03: login chan sai mat khau, tai khoan bi khoa va cap token khi hop le", async () => {
@@ -80,7 +67,7 @@ describe("Unit: authService & jwt", () => {
                 return { id: "u-b", email, password: hash, isDelete: 1, blockReason: "Vi pham", role: "Customer" };
             }
             if (email === "active@example.com") {
-                return { id: "u-a", username: "active", full_name: "Active", email, password: hash, isDelete: 0, isVerified: 1, role: "Customer" };
+                return { id: "u-a", full_name: "Active", email, password: hash, isDelete: 0, isVerified: 1, role: "Customer" };
             }
             return null;
         });
@@ -100,7 +87,7 @@ describe("Unit: authService & jwt", () => {
     it("TC-UNIT-AUTH-04: refresh token rotation va chan token bi thu hoi", async () => {
         const validRefresh = jwtUtils.generateRefreshToken({ id: "u-a" }, "tid-1");
         stubs.stub(userModel, "rotateRefreshToken", async (oldId) => (oldId === "tid-1" ? "u-a" : null));
-        stubs.stub(userModel, "findById", async () => ({ id: "u-a", username: "active", full_name: "Active", email: "a@b.com", role: "Customer", isDelete: 0 }));
+        stubs.stub(userModel, "findById", async () => ({ id: "u-a", full_name: "Active", email: "a@b.com", role: "Customer", isDelete: 0 }));
 
         await assert.rejects(() => authService.refresh(""), /không tồn tại/);
         await assert.rejects(() => authService.refresh("invalid.jwt.token"), /không hợp lệ/);
@@ -124,7 +111,6 @@ describe("Unit: authService & jwt", () => {
             insertedUsers.push(data);
             return {
                 id: data.id,
-                username: data.username,
                 full_name: data.fullName,
                 email: data.email,
                 role: data.role,
@@ -149,8 +135,7 @@ describe("Unit: authService & jwt", () => {
 
         assert.deepEqual(insertedUsers.map((user) => user.role), roles);
         assert.deepEqual(insertedUsers.map((user) => user.branchId), [5, 5, 5]);
-        assert.equal(new Set(insertedUsers.map((user) => user.username)).size, roles.length);
-        assert.ok(insertedUsers.every((user) => user.username === `staff_${user.id}`));
+        assert.ok(insertedUsers.every((user) => !Object.prototype.hasOwnProperty.call(user, "username")));
         assert.equal(insertedUsers[0].cccd, "012345678900");
         assert.ok(insertedUsers.every((user) => Buffer.isBuffer(user.otpHash) && user.otpHash.length === 32));
         assert.ok(insertedUsers.every((user) => user.expiresAt instanceof Date));
@@ -259,7 +244,6 @@ describe("Unit: authService & jwt", () => {
         const passwordHash = await bcrypt.hash("Password123", 4);
         const staff = {
             id: "staff-1",
-            username: "staff_staff-1",
             full_name: "Staff User",
             email: "staff@example.com",
             password: passwordHash,

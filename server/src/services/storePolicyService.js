@@ -3,17 +3,15 @@ const AppError = require("../utils/AppError");
 const { SHIPPING_RULE } = require("../utils/pricing");
 
 const POLICY_KEYS = Object.freeze({
-    STANDARD_FEE: "shipping_standard_fee",
     FREE_THRESHOLD: "free_shipping_threshold",
     PER_KM_FEE: "shipping_per_km_fee",
-    MIN_FEE: "shipping_min_fee",
-    MAX_FEE: "shipping_max_fee"
+    MIN_FEE: "shipping_min_fee"
 });
 
 const ALL_POLICY_KEYS = Object.freeze(Object.values(POLICY_KEYS));
 
-const MAX_STANDARD_FEE = 10000000;
 const MAX_FREE_THRESHOLD = 1000000000;
+const MAX_PER_KM_FEE = 1000000;
 const CACHE_TTL_MS = 30000;
 
 let cachedShippingPolicy = null;
@@ -32,34 +30,25 @@ function parsePolicyNonNegativeInt(rawValue, fallbackValue) {
 
 function buildShippingPolicyObject(rows = []) {
     const byKey = new Map(rows.map((row) => [row.policy_key, row]));
-    const feeRow = byKey.get(POLICY_KEYS.STANDARD_FEE);
     const thresholdRow = byKey.get(POLICY_KEYS.FREE_THRESHOLD);
     const perKmRow = byKey.get(POLICY_KEYS.PER_KM_FEE);
     const minFeeRow = byKey.get(POLICY_KEYS.MIN_FEE);
-    const maxFeeRow = byKey.get(POLICY_KEYS.MAX_FEE);
 
-    const standardFee = parsePolicyNonNegativeInt(feeRow?.policy_value, SHIPPING_RULE.standardFee);
     const freeThreshold = parsePolicyNonNegativeInt(thresholdRow?.policy_value, SHIPPING_RULE.freeThreshold);
-    const perKmFee = parsePolicyNonNegativeInt(perKmRow?.policy_value, SHIPPING_RULE.perKmFee);
-    const minFee = parsePolicyNonNegativeInt(minFeeRow?.policy_value, SHIPPING_RULE.minFee);
-    const maxFee = Math.max(minFee, parsePolicyNonNegativeInt(maxFeeRow?.policy_value, SHIPPING_RULE.maxFee));
-
-    let latestUpdatedAt = null;
-    for (const row of [feeRow, thresholdRow, perKmRow, minFeeRow, maxFeeRow]) {
-        if (row?.updatedAt) {
-            if (!latestUpdatedAt || new Date(row.updatedAt) > new Date(latestUpdatedAt)) {
-                latestUpdatedAt = row.updatedAt;
-            }
-        }
+    const perKmFee = Number(perKmRow?.policy_value);
+    if (!Number.isSafeInteger(perKmFee) || perKmFee <= 0 || perKmFee > MAX_PER_KM_FEE) {
+        throw new AppError("Cấu hình đơn giá vận chuyển mỗi km chưa hợp lệ.", 503);
     }
+    const minFee = parsePolicyNonNegativeInt(minFeeRow?.policy_value, SHIPPING_RULE.minFee);
+    const policyUpdatedAt = [thresholdRow?.updatedAt, perKmRow?.updatedAt]
+        .filter(Boolean)
+        .sort((first, second) => new Date(second).getTime() - new Date(first).getTime())[0] || null;
 
     return {
         freeThreshold,
-        standardFee,
         perKmFee,
         minFee,
-        maxFee,
-        updatedAt: latestUpdatedAt
+        updatedAt: policyUpdatedAt
     };
 }
 
@@ -74,14 +63,10 @@ async function getShippingPolicy({ bypassCache = false } = {}) {
         return cachedShippingPolicy;
     }
 
-    try {
-        const rows = await storePolicyModel.findByKeys(ALL_POLICY_KEYS);
-        cachedShippingPolicy = buildShippingPolicyObject(rows);
-        cacheLoadedAt = now;
-        return cachedShippingPolicy;
-    } catch {
-        return buildShippingPolicyObject([]);
-    }
+    const rows = await storePolicyModel.findByKeys(ALL_POLICY_KEYS);
+    cachedShippingPolicy = buildShippingPolicyObject(rows);
+    cacheLoadedAt = now;
+    return cachedShippingPolicy;
 }
 
 function validatePolicyInteger(value, label, maxLimit) {
@@ -102,27 +87,39 @@ function validatePolicyInteger(value, label, maxLimit) {
     return num;
 }
 
-async function updateShippingPolicy({ standardFee, freeThreshold, expectedUpdatedAt = null } = {}, adminUserId = null) {
-    const validStandardFee = validatePolicyInteger(standardFee, "Phí giao hàng tiêu chuẩn", MAX_STANDARD_FEE);
-    const validFreeThreshold = validatePolicyInteger(freeThreshold, "Ngưỡng miễn phí vận chuyển", MAX_FREE_THRESHOLD);
+async function updateShippingPolicy({ freeThreshold, perKmFee, expectedUpdatedAt = null } = {}, adminUserId = null) {
+    if (freeThreshold === undefined && perKmFee === undefined) {
+        throw new AppError("Vui lòng nhập ngưỡng miễn phí vận chuyển hoặc đơn giá vận chuyển mỗi km.", 400);
+    }
+
+    const entries = [];
+    if (freeThreshold !== undefined) {
+        const validFreeThreshold = validatePolicyInteger(freeThreshold, "Ngưỡng miễn phí vận chuyển", MAX_FREE_THRESHOLD);
+        entries.push({
+            policyKey: POLICY_KEYS.FREE_THRESHOLD,
+            policyValue: String(validFreeThreshold),
+            valueType: "INT",
+            description: "Ngưỡng giá trị đơn hàng tối thiểu để miễn phí vận chuyển toàn shop (VNĐ)"
+        });
+    }
+    if (perKmFee !== undefined) {
+        const validPerKmFee = validatePolicyInteger(perKmFee, "Đơn giá vận chuyển mỗi km", MAX_PER_KM_FEE);
+        if (validPerKmFee === 0) {
+            throw new AppError("Đơn giá vận chuyển mỗi km phải lớn hơn 0.", 400);
+        }
+        entries.push({
+            policyKey: POLICY_KEYS.PER_KM_FEE,
+            policyValue: String(validPerKmFee),
+            valueType: "INT",
+            description: "Phí giao nội thành trên mỗi km quãng đường (VNĐ/km)"
+        });
+    }
 
     await storePolicyModel.upsertPolicies(
-        [
-            {
-                policyKey: POLICY_KEYS.STANDARD_FEE,
-                policyValue: String(validStandardFee),
-                valueType: "INT",
-                description: "Phí giao hàng tiêu chuẩn mặc định toàn shop (VNĐ)"
-            },
-            {
-                policyKey: POLICY_KEYS.FREE_THRESHOLD,
-                policyValue: String(validFreeThreshold),
-                valueType: "INT",
-                description: "Ngưỡng giá trị đơn hàng tối thiểu để miễn phí vận chuyển toàn shop (VNĐ)"
-            }
-        ],
+        entries,
         adminUserId,
-        expectedUpdatedAt
+        expectedUpdatedAt,
+        [POLICY_KEYS.FREE_THRESHOLD, POLICY_KEYS.PER_KM_FEE]
     );
 
     invalidateShippingPolicyCache();

@@ -135,7 +135,6 @@ export default function CommunityPage({ user = null, navigateTo }) {
         ? {
             id: preview.id,
             fullName: preview.fullName,
-            username: preview.username,
             avatar: preview.avatar,
             postCount: preview.postCount || 0,
             totalLikes: preview.totalLikes || 0,
@@ -353,17 +352,16 @@ export default function CommunityPage({ user = null, navigateTo }) {
               <div className="community-member-identity">
                 <Avatar
                   src={memberProfile.data.avatar}
-                  name={memberProfile.data.fullName || memberProfile.data.username}
+                  name={memberProfile.data.fullName}
                   size={64}
                 />
                 <div className="community-member-info">
                   <h2 className="community-member-name">
-                    {memberProfile.data.fullName || memberProfile.data.username}
+                    {memberProfile.data.fullName}
                     {memberProfile.data.role && (
                       <span className="community-role-badge">{memberProfile.data.role}</span>
                     )}
                   </h2>
-                  <span className="community-member-username">@{memberProfile.data.username}</span>
                   <div className="community-member-stats">
                     <span>
                       <MaterialCommunityIcon name="book-open-variant" size={13} /> {memberProfile.data.postCount || 0} bài viết
@@ -447,7 +445,7 @@ export default function CommunityPage({ user = null, navigateTo }) {
         {!selectedMemberId && (
         <section className="community-composer">
           {user ? (
-            <Avatar src={user.avatar} name={user.fullName || user.username} size={40} />
+            <Avatar src={user.avatar} name={user.fullName} size={40} />
           ) : (
             <span className="community-composer-guest-avatar">
               <MaterialCommunityIcon name="account-group-outline" size={20} />
@@ -567,9 +565,9 @@ export default function CommunityPage({ user = null, navigateTo }) {
                     className="community-top-member-btn"
                     onClick={() => handleSelectMember(member.id)}
                   >
-                    <Avatar src={member.avatar} name={member.fullName || member.username} size={36} />
+                    <Avatar src={member.avatar} name={member.fullName} size={36} />
                     <div className="community-top-member-info">
-                      <strong>{member.fullName || member.username}</strong>
+                      <strong>{member.fullName}</strong>
                       <small>{member.postCount} bài · {member.totalLikes} tim</small>
                     </div>
                   </button>

@@ -71,7 +71,7 @@ describe('Admin branch CRUD and inventory', () => {
     await user.click(screen.getByRole('button', { name: '+ Thêm chi nhánh' }))
     await user.type(screen.getByLabelText('Mã chi nhánh *'), 'hcm-08')
     await user.type(screen.getByLabelText('Tên chi nhánh *'), 'Chi nhánh mới')
-    await user.type(screen.getByLabelText('Địa chỉ *'), '8 Lê Lợi')
+    await user.type(screen.getByLabelText('Số nhà, ngõ/ngách, tên đường cụ thể *'), '8 Lê Lợi')
     await user.selectOptions(screen.getByLabelText('Quận/Huyện *'), '1458')
     await waitFor(() => expect(screen.getByLabelText('Phường/Xã *')).not.toBeDisabled())
     await user.selectOptions(screen.getByLabelText('Phường/Xã *'), 'W1458-01')
@@ -81,7 +81,7 @@ describe('Admin branch CRUD and inventory', () => {
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith({
       code: 'HCM-08',
       name: 'Chi nhánh mới',
-      address: '8 Lê Lợi',
+      address: '8 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       phone: '0900000000',
       provinceId: 202,
       provinceName: 'TP. Hồ Chí Minh',
@@ -110,7 +110,7 @@ describe('Admin branch CRUD and inventory', () => {
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Tên đã sửa' })))
     expect((await screen.findAllByRole('alert')).some((alert) => alert.textContent.includes('Chi nhánh cần đúng một Manager đã xác minh.'))).toBe(true)
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Chỉnh sửa chi nhánh/i })).toBeInTheDocument()
   })
 
   it('shows delete guard errors and does not dismiss confirmation on failure', async () => {
@@ -282,7 +282,7 @@ describe('Admin branch CRUD and inventory', () => {
     await user.click(screen.getByRole('button', { name: '+ Thêm chi nhánh' }))
     await user.type(screen.getByLabelText('Mã chi nhánh *'), 'hcm-10')
     await user.type(screen.getByLabelText('Tên chi nhánh *'), 'Chi nhánh 10')
-    await user.type(screen.getByLabelText('Địa chỉ *'), '10 Đồng Khởi')
+    await user.type(screen.getByLabelText('Số nhà, ngõ/ngách, tên đường cụ thể *'), '10 Đồng Khởi')
     await user.selectOptions(screen.getByLabelText('Quận/Huyện *'), '1458')
     await waitFor(() => expect(screen.getByLabelText('Phường/Xã *')).not.toBeDisabled())
     await user.selectOptions(screen.getByLabelText('Phường/Xã *'), 'W1458-01')
@@ -646,5 +646,165 @@ describe('Admin branch staff roster column', () => {
       'title',
       expect.stringContaining('Cần đúng 1 Manager đã xác minh OTP'),
     )
+  })
+})
+
+describe('Kho hàng button regression tests', () => {
+  const twoBranches = [
+    { ...branches[0], is_active: 1 },
+    {
+      id: 8,
+      code: 'HCM-08',
+      name: 'Chi nhánh Quận 3',
+      address: '2 Võ Văn Tần',
+      district_id: 1458,
+      district_name: 'Quận 3',
+      is_active: 1,
+      is_default: 0,
+    },
+  ]
+
+  const branchEightInventory = {
+    data: {
+      items: [
+        { book_id: 21, title: 'Sách C', author: 'Tác giả C', isbn: 'ISBN-C', quantity: 5, total_quantity: 15 },
+      ],
+      total: 1,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    },
+  }
+
+  it('loads on first Admin click and keeps inventory without loading or extra GET on second click', async () => {
+    const user = userEvent.setup()
+    renderBranches({ branches: [{ ...branches[0], is_active: 1 }], userRole: 'Admin' })
+
+    expect(branchService.getBranchInventory).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: /Tồn kho/ })).not.toBeInTheDocument()
+
+    const inventoryButton = screen.getByRole('button', { name: 'Kho hàng' })
+    await user.click(inventoryButton)
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(branchService.getBranchInventory).toHaveBeenCalledWith(7, { page: 1, limit: 20 })
+
+    await user.click(inventoryButton)
+    expect(screen.getByText('Sách A')).toBeInTheDocument()
+    expect(screen.getByText('Sách B')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Đóng kho hàng' })).toBeInTheDocument()
+  })
+
+  it('keeps inventory visible and preserves read-only access when Employee clicks Kho hàng on the open branch', async () => {
+    const user = userEvent.setup()
+    renderBranches({
+      branches: [{ ...branches[0], is_active: 1 }],
+      userRole: 'Employee',
+      readOnlyInventory: true,
+    })
+
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Đóng kho hàng' })).not.toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Tồn kho Sách A' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Lưu tồn kho' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Kho hàng' }))
+    expect(screen.getByText('Sách A')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('spinbutton', { name: 'Tồn kho Sách A' })).toBeDisabled()
+  })
+
+  it('keeps inventory visible and preserves edit access when Manager clicks Kho hàng on the open branch', async () => {
+    const user = userEvent.setup()
+    renderBranches({
+      branches: [{ ...branches[0], is_active: 1 }],
+      userRole: 'Manager',
+      readOnlyInventory: false,
+    })
+
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Đóng kho hàng' })).not.toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Tồn kho Sách A' })).not.toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Kho hàng' }))
+    expect(screen.getByText('Sách A')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('spinbutton', { name: 'Tồn kho Sách A' })).not.toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Lưu tồn kho' })[0]).not.toBeDisabled()
+  })
+
+  it('still sends a new request when clicking Làm mới', async () => {
+    const user = userEvent.setup()
+    renderBranches({ branches: [{ ...branches[0], is_active: 1 }], userRole: 'Admin' })
+
+    await user.click(screen.getByRole('button', { name: 'Kho hàng' }))
+    await screen.findByText('Sách A')
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await waitFor(() => expect(branchService.getBranchInventory).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Sách A')).toBeInTheDocument()
+  })
+
+  it('loads new branch inventory without displaying stale data when switching branches', async () => {
+    const user = userEvent.setup()
+    let finishSecondBranch
+    branchService.getBranchInventory
+      .mockResolvedValueOnce(inventoryPageOne)
+      .mockReturnValueOnce(new Promise((resolve) => { finishSecondBranch = resolve }))
+    renderBranches({ branches: twoBranches, userRole: 'Admin' })
+
+    const buttons = screen.getAllByRole('button', { name: 'Kho hàng' })
+    await user.click(buttons[0])
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+
+    await user.click(buttons[1])
+    expect(screen.queryByText('Sách A')).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải tồn kho...')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenLastCalledWith(8, { page: 1, limit: 20 })
+
+    await act(async () => finishSecondBranch(branchEightInventory))
+    expect(await screen.findByText('Sách C')).toBeInTheDocument()
+    expect(screen.queryByText('Sách A')).not.toBeInTheDocument()
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends loading on API error and allows retrying with a new request', async () => {
+    const user = userEvent.setup()
+    branchService.getBranchInventory
+      .mockRejectedValueOnce(new Error('Không thể kết nối kho'))
+      .mockResolvedValueOnce(inventoryPageOne)
+    renderBranches({ branches: [{ ...branches[0], is_active: 1 }], userRole: 'Admin' })
+
+    await user.click(screen.getByRole('button', { name: 'Kho hàng' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể kết nối kho')
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(screen.getByText('Không thể hiển thị tồn kho.')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not get stuck loading when clicking Kho hàng repeatedly', async () => {
+    const user = userEvent.setup()
+    renderBranches({ branches: [{ ...branches[0], is_active: 1 }], userRole: 'Admin' })
+
+    const inventoryButton = screen.getByRole('button', { name: 'Kho hàng' })
+    await user.click(inventoryButton)
+    await user.click(inventoryButton)
+    await user.click(inventoryButton)
+
+    expect(await screen.findByText('Sách A')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải tồn kho...')).not.toBeInTheDocument()
+    expect(branchService.getBranchInventory).toHaveBeenCalledTimes(1)
   })
 })

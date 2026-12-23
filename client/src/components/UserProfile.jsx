@@ -687,11 +687,11 @@ const UserProfile = memo(function UserProfile({
 
                         <form onSubmit={handleSaveProfile} className="user-form-grid">
                             <div className="user-form-group">
-                                <label className="user-label">Tên đăng nhập</label>
+                                <label className="user-label">Họ và tên</label>
                                 <input
                                     type="text"
                                     className="user-input"
-                                    value={user?.username || ''}
+                                    value={user?.fullName || ''}
                                     disabled
                                 />
                             </div>

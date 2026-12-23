@@ -76,12 +76,10 @@ async function findById(id, { includeDeleted = false } = {}) {
     let query = `
         SELECT ${commentColumns}, 
                u.full_name AS user_full_name, 
-               u.username AS user_username, 
                u.avatar AS user_avatar,
                 u.role AS user_role,
                b.title AS book_title,
-               parent_u.full_name AS parent_user_full_name,
-               parent_u.username AS parent_user_username
+               parent_u.full_name AS parent_user_full_name
         FROM dbo.comments c
         LEFT JOIN dbo.Users u ON c.user_id = u.id
         LEFT JOIN dbo.books b ON c.book_id = b.id
@@ -108,7 +106,6 @@ async function findUserReview(userId, bookId) {
         .query(`
             SELECT TOP 1 ${commentColumns},
                    u.full_name AS user_full_name,
-                   u.username AS user_username,
                    u.avatar AS user_avatar,
                      u.role AS user_role
             FROM dbo.comments c
@@ -143,11 +140,9 @@ async function findRepliesByParentIds(parentIds = []) {
     const query = `
         SELECT ${commentColumns},
                u.full_name AS user_full_name,
-               u.username AS user_username,
                u.avatar AS user_avatar,
                 u.role AS user_role,
-               parent_u.full_name AS parent_user_full_name,
-               parent_u.username AS parent_user_username
+                parent_u.full_name AS parent_user_full_name
         FROM dbo.comments c
         LEFT JOIN dbo.Users u ON c.user_id = u.id
         LEFT JOIN dbo.comments parent_c ON c.parent_id = parent_c.id
@@ -174,7 +169,6 @@ async function executeBookReviewsList(pool, whereClause, { bookId, hasRateFilter
     const listQuery = `
         SELECT ${commentColumns}, 
                u.full_name AS user_full_name, 
-               u.username AS user_username, 
                u.avatar AS user_avatar,
                 u.role AS user_role
         FROM dbo.comments c
@@ -414,7 +408,7 @@ async function findAllAdmin({ page = 1, limit = 10, bookId = null, rate = null, 
     }
 
     if (search && search.trim()) {
-        whereClauses.push("(c.value LIKE @search OR u.full_name LIKE @search OR u.username LIKE @search OR b.title LIKE @search)");
+        whereClauses.push("(c.value LIKE @search OR u.full_name LIKE @search OR b.title LIKE @search)");
         const searchPattern = `%${search.trim()}%`;
         countReq.input("search", sql.NVarChar(255), searchPattern);
         listReq.input("search", sql.NVarChar(255), searchPattern);
@@ -433,11 +427,9 @@ async function findAllAdmin({ page = 1, limit = 10, bookId = null, rate = null, 
     const listQuery = `
         SELECT ${commentColumns}, 
                u.full_name AS user_full_name, 
-               u.username AS user_username, 
                u.avatar AS user_avatar,
                b.title AS book_title,
-               parent_u.full_name AS parent_user_full_name,
-               parent_u.username AS parent_user_username
+               parent_u.full_name AS parent_user_full_name
         FROM dbo.comments c
         LEFT JOIN dbo.Users u ON c.user_id = u.id
         LEFT JOIN dbo.books b ON c.book_id = b.id

@@ -15,7 +15,6 @@ const passwordRule = (field = "password") => body(field).isLength({ min: 8 }).wi
     .matches(/[0-9]/).withMessage("Mật khẩu phải có ít nhất một chữ số.");
 
 router.post("/register", [
-    body("username").trim().isLength({ min: 3, max: 255 }).withMessage("Username không hợp lệ."),
     body("fullName").trim().isLength({ min: 2, max: 255 }).withMessage("Họ tên không hợp lệ."),
     body("email").trim().isEmail().withMessage("Email không hợp lệ."),
     body("phone").trim().matches(/^\+?[0-9\s().-]{8,20}$/).withMessage("Số điện thoại không hợp lệ."),

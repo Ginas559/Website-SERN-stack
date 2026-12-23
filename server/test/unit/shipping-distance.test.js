@@ -6,8 +6,7 @@ setupTestEnv();
 
 const {
     SHIPPING_RULE,
-    calculateDistanceShippingFee,
-    calculateShippingFee
+    calculateDistanceShippingFee
 } = require("../../src/utils/pricing");
 const {
     ROAD_DISTANCE_FACTOR,
@@ -16,59 +15,56 @@ const {
     isValidCoordinate,
     roundKm
 } = require("../../src/utils/geoDistance");
-const { SHOP_ORIGIN, findAreaPoint } = require("../../src/services/shippingDistanceService");
+const { findAreaPoint } = require("../../src/services/shippingDistanceService");
+
+const TEST_ORIGIN = { lat: 10.8496, lng: 106.7721 };
+const DEFAULT_DISTANCE_RULE = {
+    perKmFee: 5000,
+    minFee: SHIPPING_RULE.minFee
+};
 
 describe("Unit: phi ship noi thanh theo km", () => {
-    it("TC-UNIT-SHIPKM-01: cong thuc 5000d/km, lam tron 1000d, san 15000d va tran 40000d", () => {
-        assert.equal(calculateDistanceShippingFee(0).fee, SHIPPING_RULE.minFee);
-        assert.equal(calculateDistanceShippingFee(1.7).fee, 15000);
-        assert.equal(calculateDistanceShippingFee(1.7).appliedMinFee, true);
-        assert.equal(calculateDistanceShippingFee(3).fee, 15000);
-        assert.equal(calculateDistanceShippingFee(3).appliedMinFee, false);
-        assert.equal(calculateDistanceShippingFee(5).fee, 25000);
-        assert.equal(calculateDistanceShippingFee(7.2).fee, 36000);
-        assert.equal(calculateDistanceShippingFee(8).fee, 40000);
-        assert.equal(calculateDistanceShippingFee(8).appliedMaxFee, false);
-        assert.equal(calculateDistanceShippingFee(14.2).fee, 40000);
-        assert.equal(calculateDistanceShippingFee(14.2).appliedMaxFee, true);
-        assert.equal(calculateDistanceShippingFee(25.4).fee, 40000);
+    it("TC-UNIT-SHIPKM-01: ap dung dung don gia cau hinh, khong lam tron va khong ep phi toi thieu", () => {
+        assert.equal(calculateDistanceShippingFee(0, DEFAULT_DISTANCE_RULE).fee, 0);
+        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).fee, 8500);
+        assert.equal(calculateDistanceShippingFee(1.7, DEFAULT_DISTANCE_RULE).appliedMinFee, false);
+        assert.equal(calculateDistanceShippingFee(3, DEFAULT_DISTANCE_RULE).fee, 15000);
+        assert.equal(calculateDistanceShippingFee(3, DEFAULT_DISTANCE_RULE).appliedMinFee, false);
+        assert.equal(calculateDistanceShippingFee(5, DEFAULT_DISTANCE_RULE).fee, 25000);
+        assert.equal(calculateDistanceShippingFee(7.2, DEFAULT_DISTANCE_RULE).fee, 36000);
+        assert.equal(calculateDistanceShippingFee(8, DEFAULT_DISTANCE_RULE).fee, 40000);
+        assert.equal(calculateDistanceShippingFee(14.2, DEFAULT_DISTANCE_RULE).fee, 71000);
+        assert.equal(calculateDistanceShippingFee(25.4, DEFAULT_DISTANCE_RULE).fee, 127000);
+        assert.equal(Object.hasOwn(calculateDistanceShippingFee(14.2, DEFAULT_DISTANCE_RULE), "maxFee"), false);
     });
 
-    it("TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va van thu muc toi thieu, khong ra phi am", () => {
+    it("TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va phi bang 0, khong ra phi am", () => {
         for (const bad of [-5, NaN, "abc", null, undefined]) {
-            const result = calculateDistanceShippingFee(bad);
+            const result = calculateDistanceShippingFee(bad, DEFAULT_DISTANCE_RULE);
             assert.equal(result.distanceKm, 0);
-            assert.equal(result.fee, SHIPPING_RULE.minFee);
+            assert.equal(result.fee, 0);
         }
     });
 
-    it("TC-UNIT-SHIPKM-03: policy thieu truong moi thi dung mac dinh, policy custom thi theo custom", () => {
-        const legacyPolicy = { freeThreshold: 250000, standardFee: 25000 };
-        assert.equal(calculateDistanceShippingFee(5, legacyPolicy).fee, 25000);
-        assert.equal(calculateDistanceShippingFee(1.7, legacyPolicy).fee, 15000);
+    it("TC-UNIT-SHIPKM-03: khong ap dung phi/km mac dinh khi policy thieu, policy custom thi tinh dung theo km * perKmFee", () => {
+        const legacyPolicy = { freeThreshold: 250000 };
+        assert.throws(() => calculateDistanceShippingFee(5, legacyPolicy), /per-kilometer shipping fee policy/);
 
-        const custom = { perKmFee: 6000, minFee: 10000, maxFee: 30000 };
+        const custom = { perKmFee: 6000, minFee: 10000 };
         assert.equal(calculateDistanceShippingFee(4, custom).fee, 24000);
-        assert.equal(calculateDistanceShippingFee(0.5, custom).fee, 10000);
-        assert.equal(calculateDistanceShippingFee(10, custom).fee, 30000);
+        assert.equal(calculateDistanceShippingFee(0.5, custom).fee, 3000);
+        assert.equal(calculateDistanceShippingFee(10, custom).fee, 60000);
 
-        const inverted = { perKmFee: 5000, minFee: 20000, maxFee: 10000 };
-        assert.equal(calculateDistanceShippingFee(50, inverted).fee, 20000);
-    });
-
-    it("TC-UNIT-SHIPKM-04: phi tam tinh trong gio hang van theo nguong mien phi cu", () => {
-        assert.equal(calculateShippingFee(0), 0);
-        assert.equal(calculateShippingFee(249999), SHIPPING_RULE.standardFee);
-        assert.equal(calculateShippingFee(250000), 0);
+        assert.equal(calculateDistanceShippingFee(39.9, { perKmFee: 3000, minFee: 15000 }).fee, 119700);
     });
 
     it("TC-UNIT-SHIPKM-05: haversine + he so duong bo + lam tron km", () => {
         const district1 = { lat: 10.7769, lng: 106.7009 };
-        const straight = haversineKm(SHOP_ORIGIN, district1);
+        const straight = haversineKm(TEST_ORIGIN, district1);
         assert.ok(straight > 11 && straight < 14, `khoang cach thang phai ~12km, nhan ${straight}`);
-        assert.equal(estimateRoadKm(SHOP_ORIGIN, district1), straight * ROAD_DISTANCE_FACTOR);
-        assert.equal(haversineKm(SHOP_ORIGIN, SHOP_ORIGIN), 0);
-        assert.equal(haversineKm(SHOP_ORIGIN, { lat: NaN, lng: 106 }), null);
+        assert.equal(estimateRoadKm(TEST_ORIGIN, district1), straight * ROAD_DISTANCE_FACTOR);
+        assert.equal(haversineKm(TEST_ORIGIN, TEST_ORIGIN), 0);
+        assert.equal(haversineKm(TEST_ORIGIN, { lat: NaN, lng: 106 }), null);
         assert.equal(estimateRoadKm(null, district1), null);
 
         assert.equal(roundKm(7.249), 7.2);

@@ -8,7 +8,7 @@ import discountService from '../services/discountService'
 import shippingService from '../services/shippingService'
 
 vi.mock('../services/orderService', () => ({
-  default: { createOrder: vi.fn(), getShippingRule: vi.fn().mockResolvedValue({ standardFee: 25000, freeThreshold: 250000 }) },
+  default: { createOrder: vi.fn(), getShippingRule: vi.fn().mockResolvedValue({ freeThreshold: 250000 }) },
 }))
 vi.mock('../services/branchService', () => ({
   default: { getPublicBranches: vi.fn().mockResolvedValue({ data: [] }) },
@@ -70,6 +70,9 @@ describe('Checkout shipping promotions', () => {
       wardCode: '20901',
     }))
     discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    branchService.getPublicBranches.mockResolvedValue({
+      data: [{ id: 17, name: 'Chi nhánh thử', code: 'CN17', address: '17 Nguyễn Huệ', is_active: 1, isDelete: 0 }]
+    })
     shippingService.getProvinces.mockResolvedValue({ data: [{ provinceId: 202, provinceName: 'TP. Hồ Chí Minh' }] })
     shippingService.calculateFee.mockResolvedValue({
       data: { shippingFee: 20000, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
@@ -86,6 +89,7 @@ describe('Checkout shipping promotions', () => {
 
     render(<CheckoutPage checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]} />)
 
+    await user.selectOptions(await screen.findByLabelText('Chi nhánh *'), '17')
     await screen.findByText('Shop Shipper (Nội thành TP.HCM)')
     await user.type(screen.getByPlaceholderText('Nhập mã giảm tiền hàng'), 'BOOK10')
     await user.click(screen.getAllByRole('button', { name: 'Áp dụng' })[0])
@@ -152,6 +156,9 @@ describe('Checkout shipping promotions', () => {
     expect(branchSelect).toHaveValue('')
     expect(within(branchSelect).getByRole('option', { name: 'Chi nhánh thử (CN17) — 17 Nguyễn Huệ' })).toBeInTheDocument()
     expect(screen.getByText('Tồn kho của từng sản phẩm được máy chủ xác minh khi đặt hàng; chọn chi nhánh chưa đảm bảo sản phẩm còn hàng.')).toBeInTheDocument()
+    expect(screen.getAllByText('Vui lòng chọn chi nhánh để tính phí vận chuyển.').length).toBeGreaterThan(0)
+    expect(screen.queryByText('0 đ')).not.toBeInTheDocument()
+    expect(shippingService.calculateFee).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeEnabled())
 
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
@@ -159,8 +166,77 @@ describe('Checkout shipping promotions', () => {
     expect(orderService.createOrder).not.toHaveBeenCalled()
 
     await user.selectOptions(branchSelect, '17')
+    await waitFor(() => expect(shippingService.calculateFee).toHaveBeenCalledWith(expect.objectContaining({ branchId: 17 })))
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
     await waitFor(() => expect(orderService.createOrder).toHaveBeenCalledTimes(1))
     expect(orderService.createOrder.mock.calls[0][0].branchId).toBe(17)
+  })
+
+  it('ignores a stale shipping response from a previous branch', async () => {
+    const user = userEvent.setup()
+    const branches = [
+      { id: 17, name: 'Chi nhánh A', code: 'CNA', address: '17 Nguyễn Huệ', is_active: 1, isDelete: 0 },
+      { id: 18, name: 'Chi nhánh B', code: 'CNB', address: '18 Nguyễn Huệ', is_active: 1, isDelete: 0 },
+    ]
+    localStorage.setItem('savedShippingLocation', JSON.stringify({
+      address: '1 Vo Van Ngan, Thu Duc, Ho Chi Minh',
+      streetAddress: '1 Vo Van Ngan',
+      provinceId: 202,
+      districtId: 1451,
+      wardCode: '20901',
+    }))
+    branchService.getPublicBranches.mockResolvedValue({ data: branches })
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    shippingService.getProvinces.mockResolvedValue({ data: [{ provinceId: 202, provinceName: 'TP. Hồ Chí Minh' }] })
+    const resolvers = new Map()
+    shippingService.calculateFee.mockImplementation(({ branchId }) => new Promise((resolve) => {
+      resolvers.set(branchId, resolve)
+    }))
+
+    render(<CheckoutPage checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]} />)
+    const branchSelect = await screen.findByLabelText('Chi nhánh *')
+
+    await user.selectOptions(branchSelect, '17')
+    await waitFor(() => expect(shippingService.calculateFee).toHaveBeenCalledWith(expect.objectContaining({ branchId: 17 })))
+    await user.selectOptions(branchSelect, '18')
+    await waitFor(() => expect(shippingService.calculateFee).toHaveBeenCalledWith(expect.objectContaining({ branchId: 18 })))
+
+    resolvers.get(18)({
+      data: { shippingFee: 30000, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
+    })
+    await waitFor(() => expect(screen.getAllByText('30.000 đ').length).toBeGreaterThan(0))
+
+    resolvers.get(17)({
+      data: { shippingFee: 20000, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
+    })
+    await waitFor(() => expect(screen.queryByText('20.000 đ')).not.toBeInTheDocument())
+    expect(screen.getAllByText('30.000 đ').length).toBeGreaterThan(0)
+
+    await user.selectOptions(branchSelect, '')
+    expect(screen.getAllByText('Vui lòng chọn chi nhánh để tính phí vận chuyển.').length).toBeGreaterThan(0)
+    expect(screen.queryByText('30.000 đ')).not.toBeInTheDocument()
+  })
+
+  it('shows 0 đ for legitimate free shipping with a selected branch', async () => {
+    const user = userEvent.setup()
+    const branch = { id: 17, name: 'Chi nhánh thử', code: 'CN17', address: '17 Nguyễn Huệ', is_active: 1, isDelete: 0 }
+    localStorage.setItem('savedShippingLocation', JSON.stringify({
+      address: '1 Vo Van Ngan, Thu Duc, Ho Chi Minh',
+      streetAddress: '1 Vo Van Ngan',
+      provinceId: 202,
+      districtId: 1451,
+      wardCode: '20901',
+    }))
+    branchService.getPublicBranches.mockResolvedValue({ data: [branch] })
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    shippingService.getProvinces.mockResolvedValue({ data: [{ provinceId: 202, provinceName: 'TP. Hồ Chí Minh' }] })
+    shippingService.calculateFee.mockResolvedValue({
+      data: { shippingFee: 0, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
+    })
+
+    render(<CheckoutPage checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]} />)
+    await user.selectOptions(await screen.findByLabelText('Chi nhánh *'), '17')
+
+    expect(await screen.findByText('0 đ')).toBeInTheDocument()
   })
 })

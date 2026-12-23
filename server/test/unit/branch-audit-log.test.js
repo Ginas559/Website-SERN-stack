@@ -108,6 +108,8 @@ describe("Unit: branch audit trail", () => {
             name: "Chi nhánh Quận 7",
             districtId: 1462,
             wardCode: "20707",
+            lat: null,
+            lng: null,
             isActive: false,
             isDefault: 0,
             isDelete: 0
