@@ -9,7 +9,6 @@ import {
 } from '../services/chatSocket'
 import { mergeReadReceipt } from '../utils/chatReadReceipt'
 import { validateImageFile } from '../utils/imageUpload'
-import userService from '../services/userService'
 import Avatar from './common/avatar/Avatar'
 import { MaterialCommunityIcon } from './common/Icons'
 import './CustomerChatPage.css'
