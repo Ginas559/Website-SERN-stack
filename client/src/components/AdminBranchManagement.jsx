@@ -301,7 +301,7 @@ function BranchFormModal({ branch, onClose, onSave }) {
               pinColor="#1a73e8"
               autoSearchQuery={addressDirty && !pinLocation ? debouncedAddressQuery : ''}
               helperText={pinLocation
-                ? 'Đã ghim vị trí chi nhánh. Kéo chấm xanh hoặc bấm "Phóng to bản đồ" để chỉnh chính xác hơn.'
+                ? ''
                 : 'Bấm lên bản đồ hoặc tìm tên đường để chấm đúng vị trí cửa hàng tại TP. Hồ Chí Minh.'}
             />
           </div>

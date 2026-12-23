@@ -1047,7 +1047,7 @@ function CheckoutPage({
                                             originLabel="Chi nhánh giao hàng"
                                             autoSearchQuery={internalQuote && !isLoadingFee && !customerPin && !internalQuote?.customerLocation ? activeAddress : ''}
                                             helperText={customerPin
-                                                ? `Đã ghim vị trí giao hàng (không thay đổi địa chỉ chữ đã nhập). ${distanceFeeNote}`
+                                                ? ''
                                                 : (distanceFeeNote || 'Bấm hoặc kéo chấm đỏ đến đúng vị trí nhận hàng để cập nhật phí vận chuyển.')}
                                         />
                                     </div>
