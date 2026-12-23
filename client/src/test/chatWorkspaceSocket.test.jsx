@@ -57,6 +57,7 @@ vi.mock('../services/chatService', () => ({
     openDirectConversation: vi.fn(),
     getBranchManagers: vi.fn(),
     getChatAdmins: vi.fn(),
+    getContacts: vi.fn(),
     getConversations: vi.fn(),
     getMessages: vi.fn(),
     markRead: vi.fn(),
@@ -179,6 +180,7 @@ beforeEach(() => {
     nextBeforeId: null,
     hasMore: false,
   })
+  chatService.getContacts.mockResolvedValue({ items: [] })
   chatService.markRead.mockResolvedValue({
     conversationId: conversation.id,
     lastReadAt: '2026-06-10T09:10:00.000Z',
@@ -313,7 +315,9 @@ describe('ChatWorkspace Socket.IO integration', () => {
       createdAt: '2026-06-10T09:30:00.000Z',
     })
 
-    expect(await screen.findByText('Socket avatar update')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(container.querySelector('.customer-chat-messages')).toHaveTextContent('Socket avatar update')
+    })
     expect(container.querySelector('.customer-chat-conversation img')).toHaveAttribute('src', '/manager-peer.png')
     expect(chatService.getConversations).toHaveBeenCalledTimes(1)
   })

@@ -16,6 +16,7 @@ vi.mock('../services/chatService', () => ({
     openDirectConversation: vi.fn(),
     getBranchManagers: vi.fn(),
     getChatAdmins: vi.fn(),
+    getContacts: vi.fn(),
     getConversations: vi.fn(),
     getMessages: vi.fn(),
     markRead: vi.fn(),
@@ -60,6 +61,7 @@ beforeEach(() => {
   chatService.openBranchConversation.mockResolvedValue({ conversation, created: true })
   chatService.getBranchManagers.mockResolvedValue({ items: [] })
   chatService.getChatAdmins.mockResolvedValue({ items: [] })
+  chatService.getContacts.mockResolvedValue({ items: [] })
   chatService.openDirectConversation.mockResolvedValue({
     conversation: { id: 21, conversationType: 'EMPLOYEE_MANAGER' },
     created: true,
@@ -132,8 +134,8 @@ describe('ChatWorkspace', () => {
     chatService.getMessages.mockResolvedValue({
       messages: [employeeMessage], nextBeforeId: employeeMessage.id, hasMore: false,
     })
-    userService.getAdminUsers.mockResolvedValue({
-      users: [{ id: 'manager-1', full_name: 'Quản lý', role: 'Manager', isVerified: 1 }],
+    chatService.getContacts.mockResolvedValue({
+      items: [{ id: 'manager-1', fullName: 'Quản lý', role: 'Manager', isVerified: 1 }],
     })
     const { container } = render(
       <ChatWorkspace currentUser={{ id: 'admin-1', role: 'Admin' }} />
@@ -209,8 +211,8 @@ describe('ChatWorkspace', () => {
 
   it('lets Employee start a direct conversation with a Manager from the current branch', async () => {
     const user = userEvent.setup()
-    chatService.getBranchManagers.mockResolvedValue({
-      items: [{ id: 'manager-1', fullName: 'Quản lý chi nhánh', role: 'Manager' }],
+    chatService.getContacts.mockResolvedValue({
+      items: [{ id: 'manager-1', fullName: 'Quản lý chi nhánh', role: 'Manager', isVerified: 1 }],
     })
     render(<ChatWorkspace currentUser={{ id: 'employee-1', role: 'Employee', branchId: 7 }} />)
 
@@ -267,14 +269,12 @@ describe('ChatWorkspace', () => {
 
   it('lets Manager start a direct conversation with an Employee from manager staff', async () => {
     const user = userEvent.setup()
-    userService.getManagerStaff.mockResolvedValue({
-      users: [
-        { id: 'employee-1', full_name: 'Nhân viên cùng chi nhánh', role: 'Employee', isVerified: 1 },
-        { id: 'shipper-1', full_name: 'Shipper', role: 'Shipper', isVerified: 1 },
+    chatService.getContacts.mockResolvedValue({
+      items: [
+        { id: 'employee-1', fullName: 'Nhân viên cùng chi nhánh', role: 'Employee', isVerified: 1 },
+        { id: 'shipper-1', fullName: 'Shipper', role: 'Shipper', isVerified: 1 },
+        { id: 'admin-1', fullName: 'Quản trị viên', role: 'Admin', isVerified: 1 },
       ],
-    })
-    chatService.getChatAdmins.mockResolvedValue({
-      items: [{ id: 'admin-1', fullName: 'Quản trị viên', role: 'Admin' }],
     })
     render(<ChatWorkspace currentUser={{ id: 'manager-1', role: 'Manager', branchId: 7 }} />)
 
@@ -290,8 +290,8 @@ describe('ChatWorkspace', () => {
 
   it('lets Admin start a direct conversation with a verified Manager', async () => {
     const user = userEvent.setup()
-    userService.getAdminUsers.mockResolvedValue({
-      users: [{ id: 'manager-1', full_name: 'Quản lý', role: 'Manager', isVerified: 1 }],
+    chatService.getContacts.mockResolvedValue({
+      items: [{ id: 'manager-1', fullName: 'Quản lý', role: 'Manager', isVerified: 1 }],
     })
     render(<ChatWorkspace currentUser={{ id: 'admin-1', role: 'Admin' }} />)
 
