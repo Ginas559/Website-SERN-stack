@@ -117,7 +117,6 @@ function BranchFormModal({ branch, onClose, onSave }) {
 
   useEffect(() => {
     if (!addressDirty || pinLocation) {
-      setDebouncedAddressQuery('')
       return undefined
     }
     const district = districts.find((item) => String(item.districtId) === form.districtId)
@@ -129,7 +128,6 @@ function BranchFormModal({ branch, onClose, onSave }) {
       'TP. Hồ Chí Minh',
     ].filter(Boolean).join(', ')
     if (!form.addressDetail.trim() && !ward?.wardName && !district?.districtName) {
-      setDebouncedAddressQuery('')
       return undefined
     }
     const timer = setTimeout(() => {
@@ -148,6 +146,7 @@ function BranchFormModal({ branch, onClose, onSave }) {
     if (name === 'districtId' || name === 'wardCode' || name === 'addressDetail') {
       setAddressDirty(true)
       setPinLocation(null)
+      setDebouncedAddressQuery('')
     }
     if (name === 'districtId') {
       setWardError('')

@@ -50,15 +50,6 @@ function applyEffectivePricing(book, now = new Date()) {
     };
 }
 
-function pickRuleAmount(rule, key) {
-    const raw = rule?.[key];
-    if (raw === undefined || raw === null || raw === "") {
-        return SHIPPING_RULE[key];
-    }
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : SHIPPING_RULE[key];
-}
-
 function resolveDistanceFeeRule(rule = SHIPPING_RULE) {
     const perKmFee = Number(rule?.perKmFee);
     if (!Number.isSafeInteger(perKmFee) || perKmFee <= 0) {

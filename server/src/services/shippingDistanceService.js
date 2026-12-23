@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const AppError = require("../utils/AppError");
 const shippingDistanceModel = require("../models/shippingDistanceModel");
-const { estimateRoadKm, isInsideHcmBounds, isValidCoordinate, parseCoordinatePair, roundKm } = require("../utils/geoDistance");
+const { isInsideHcmBounds, isValidCoordinate, parseCoordinatePair, roundKm } = require("../utils/geoDistance");
 
 const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 const OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { createPinIcon } from '../utils/mapPinIcon'
 
 const DEFAULT_HCM_CENTER = { lat: 10.7769, lng: 106.7009 }
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -12,16 +13,6 @@ function isValidLatLng(point) {
   const lat = Number(point?.lat)
   const lng = Number(point?.lng)
   return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
-}
-
-export function createPinIcon(color, label) {
-  return L.divIcon({
-    className: 'location-pin-icon',
-    html: `<div style="background:${color};color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);">${label}</div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-    popupAnchor: [0, -15],
-  })
 }
 
 function formatPhotonFeature(feature) {
@@ -99,10 +90,14 @@ export default function LocationPinPicker({
   const lastAutoRawRef = useRef('')
   const autoCacheRef = useRef(new Map())
   const [expanded, setExpanded] = useState(false)
+  const [initialPin, setInitialPin] = useState(() => (
+    isValidLatLng(value) ? { lat: Number(value.lat), lng: Number(value.lng) } : null
+  ))
   const [pinHistory, setPinHistory] = useState([])
   const pushPinHistory = (point) => {
     if (!isValidLatLng(point)) return
     const normalized = { lat: Number(point.lat), lng: Number(point.lng) }
+    setInitialPin((prev) => prev || normalized)
     setPinHistory((prev) => {
       const last = prev[prev.length - 1]
       if (last && last.lat === normalized.lat && last.lng === normalized.lng) return prev
@@ -111,7 +106,9 @@ export default function LocationPinPicker({
     })
   }
   const pushPinHistoryRef = useRef(pushPinHistory)
-  pushPinHistoryRef.current = pushPinHistory
+  useEffect(() => {
+    pushPinHistoryRef.current = pushPinHistory
+  })
   const [searchText, setSearchText] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -614,7 +611,7 @@ export default function LocationPinPicker({
               ↺ Hoàn tác
             </button>
           )}
-          {editable && initialPinRef.current && (!isValidLatLng(value) || Number(value.lat) !== initialPinRef.current.lat || Number(value.lng) !== initialPinRef.current.lng) && (pinHistory.length > 1 || !isValidLatLng(value)) && (
+          {editable && initialPin && (!isValidLatLng(value) || Number(value.lat) !== initialPin.lat || Number(value.lng) !== initialPin.lng) && (pinHistory.length > 1 || !isValidLatLng(value)) && (
             <button
               type="button"
               onClick={handleResetToInitialPin}
