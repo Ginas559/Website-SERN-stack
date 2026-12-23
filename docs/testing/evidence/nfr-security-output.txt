@@ -2,10 +2,10 @@
 > server@1.0.0 test:nfr
 > node --test test/nfr/*.test.js
 
-◇ injected env (28) from .env
+◇ injected env (33) from .env
 ▶ NFR Security: Auth, RBAC, Payload Limit & Integrity
-  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (26.4548ms)
-  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (6.7483ms)
+  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (33.8051ms)
+  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (8.7361ms)
 {
   method: 'POST',
   path: '/api/auth/login',
@@ -27,15 +27,15 @@
     type: 'entity.too.large'
   }
 }
-  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (6.3471ms)
-  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (0.9711ms)
-  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (0.6023ms)
-  ✔ TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin (45.6407ms)
-  ✔ TC-NFR-SEC-07: chong truy cap cheo chi nhanh (Cross-branch IDOR) cua Manager va Employee (9.6782ms)
-  ✔ TC-NFR-SEC-08: chong Open Redirect tren VNPAY returnUrl ngoai origin/path cau hinh (0.5747ms)
-  ✔ TC-NFR-SEC-09: chong gia mao gia checkout (Price Tampering) truoc khi tao don (22.3253ms)
-  ✔ TC-NFR-SEC-10: kiem tra bootstrapAdmin.js khong hardcode mat khau va bat buoc doc tu env (0.552ms)
-✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (121.1095ms)
+  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (7.4903ms)
+  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (1.5277ms)
+  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (0.6619ms)
+  ✔ TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin (51.1002ms)
+  ✔ TC-NFR-SEC-07: chong truy cap cheo chi nhanh (Cross-branch IDOR) cua Manager va Employee (9.9332ms)
+  ✔ TC-NFR-SEC-08: chong Open Redirect tren VNPAY returnUrl ngoai origin/path cau hinh (0.5694ms)
+  ✔ TC-NFR-SEC-09: chong gia mao gia checkout (Price Tampering) truoc khi tao don (17.7071ms)
+  ✔ TC-NFR-SEC-10: kiem tra bootstrapAdmin.js khong hardcode mat khau va bat buoc doc tu env (0.9928ms)
+✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (134.3028ms)
 ℹ tests 10
 ℹ suites 1
 ℹ pass 10
@@ -43,4 +43,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1541.848
+ℹ duration_ms 1227.6048

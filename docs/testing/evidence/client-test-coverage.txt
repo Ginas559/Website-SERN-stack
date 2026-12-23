@@ -12,116 +12,171 @@ At line:1 char:1
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (Not implemented...rollTo() method:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
- [32m✓[39m src/test/navigationHistory.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1134[2mms[22m[39m
-   [32m✓[39m Employee order navigation [2m(2)[22m
-     [33m[2m✓[22m[39m shows the employee order navigation only for Employees[33m 735[2mms[22m[39m
-   [32m✓[39m Manager staff navigation [2m(3)[22m
-     [33m[2m✓[22m[39m shows the staff navigation only for Managers and navigates to the staff page[33m 377[2mms[22m[39m
-Not implemented: Window's scrollTo() method
- [32m✓[39m src/test/adminShippingPromotion.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1496[2mms[22m[39m
-   [32m✓[39m Admin shipping promotion configuration [2m(1)[22m
-     [33m[2m✓[22m[39m creates an explicit fixed-amount shipping voucher[33m 1491[2mms[22m[39m
- [32m✓[39m src/test/employeeOrdersPage.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1456[2mms[22m[39m
-   [32m✓[39m EmployeeOrdersPage [2m(2)[22m
-     [33m[2m✓[22m[39m blocks paid VNPAY cancellation in the employee UI[33m 882[2mms[22m[39m
-     [33m[2m✓[22m[39m loads branch orders and submits status without a client branch identifier[33m 569[2mms[22m[39m
-Not implemented: Window's scrollTo() method
-Not implemented: Window's scrollTo() method
- [32m✓[39m src/test/adminOrderTable.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1454[2mms[22m[39m
-   [32m✓[39m Admin order detail voucher breakdown [2m(3)[22m
-     [33m[2m✓[22m[39m shows the Flash Sale and captured original/unit prices in the order snapshot[33m 810[2mms[22m[39m
- [32m✓[39m src/test/checkoutPromotions.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2848[2mms[22m[39m
-   [32m✓[39m Checkout shipping promotions [2m(5)[22m
-     [33m[2m✓[22m[39m shows the Flash Sale label, reduced unit price and crossed-out base price[33m 318[2mms[22m[39m
-     [33m[2m✓[22m[39m applies one product voucher and one shipping voucher using the current quote[33m 1456[2mms[22m[39m
-     [33m[2m✓[22m[39m blocks applying a shipping voucher until a verified shipping quote exists[33m 381[2mms[22m[39m
-     [33m[2m✓[22m[39m requires an explicit branch choice and submits the selected branchId[33m 552[2mms[22m[39m
- [32m✓[39m src/test/flashSale.test.jsx [2m([22m[2m9 tests[22m[2m)[22m[33m 2080[2mms[22m[39m
-   [32m✓[39m Flash Sale [2m(9)[22m
-     [33m[2m✓[22m[39m shows a compact real-time HH:MM:SS sale countdown[33m 383[2mms[22m[39m
-     [33m[2m✓[22m[39m persists the Flash Sale price when a guest adds from book detail[32m 300[2mms[22m[39m
- [32m✓[39m src/test/components.test.jsx [2m([22m[2m11 tests[22m[2m)[22m[33m 2237[2mms[22m[39m
-   [32m✓[39m Client UI/Component Flow Tests [2m(11)[22m
-     [33m[2m✓[22m[39m TC-FE-UI-01: CartSummary hien thi mien phi ship, trang thai nut checkout va goi callback[33m 594[2mms[22m[39m
-     [33m[2m✓[22m[39m TC-FE-UI-AUDIT-02: Audit Log gui filter va phan trang[33m 309[2mms[22m[39m
-     [33m[2m✓[22m[39m TC-FE-UI-AUDIT-02B: Audit Log loc duoc cac hanh dong chi nhan[33m 385[2mms[22m[39m
- [32m✓[39m src/test/managerStaffPage.test.jsx [2m([22m[2m7 tests[22m[2m)[22m[33m 3961[2mms[22m[39m
-   [32m✓[39m ManagerStaffPage [2m(7)[22m
-     [33m[2m✓[22m[39m loads the manager-scoped endpoint without sending branchId and renders staff status[33m 504[2mms[22m[39m
-     [33m[2m✓[22m[39m debounces search and sends the current page and search term[33m 871[2mms[22m[39m
-     [33m[2m✓[22m[39m shows loading, error, retry, and empty states[33m 796[2mms[22m[39m
-     [33m[2m✓[22m[39m does not allow an older search response to replace the latest results[33m 1328[2mms[22m[39m
- [32m✓[39m src/test/appBuyNow.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2336[2mms[22m[39m
+
+ [32m✓[39m src/test/notificationBell.test.jsx [2m([22m[2m14 tests[22m[2m)[22m[33m 1944[2mms[22m[39m
+   [32m✓[39m Client UI: NotificationBell popover [2m(8)[22m
+     [33m[2m✓[22m[39m loads the first page on open and lists notifications with tags and footer[33m 301[2mms[22m[39m
+     [33m[2m✓[22m[39m marks the item read, navigates to its route and closes the popover[33m 310[2mms[22m[39m
+ [32m✓[39m src/test/imageUpload.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2498[2mms[22m[39m
+   [32m✓[39m AdminCategoryModal image selection [2m(1)[22m
+     [33m[2m✓[22m[39m previews and forwards the selected file without changing the existing payload[33m 899[2mms[22m[39m
+   [32m✓[39m AdminBookModal image selection [2m(2)[22m
+     [33m[2m✓[22m[39m forwards a validated file while preserving the book payload[33m 1472[2mms[22m[39m
+ [32m✓[39m src/test/components.test.jsx [2m([22m[2m12 tests[22m[2m)[22m[33m 2535[2mms[22m[39m
+   [32m✓[39m Client UI/Component Flow Tests [2m(12)[22m
+     [33m[2m✓[22m[39m TC-FE-UI-01: CartSummary hien thi mien phi ship, trang thai nut checkout va goi callback[33m 538[2mms[22m[39m
+     [33m[2m✓[22m[39m BookDetail giữ snapshot số lượng đã thêm khi selector thay đổi trong lúc request chờ[33m 924[2mms[22m[39m
+ [32m✓[39m src/test/chatWorkspaceImage.test.jsx [2m([22m[2m8 tests[22m[2m)[22m[33m 3049[2mms[22m[39m
+   [32m✓[39m ChatWorkspace image composer [2m(8)[22m
+     [33m[2m✓[22m[39m shows a removable preview with object URL after picking a valid image[33m 977[2mms[22m[39m
+     [33m[2m✓[22m[39m sends an image-only message through REST with the imageFile and never through Socket.IO[33m 306[2mms[22m[39m
+     [33m[2m✓[22m[39m sends image plus trimmed text together over REST[33m 731[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the same clientMessageId when retrying a failed image send[33m 332[2mms[22m[39m
+ [32m✓[39m src/test/appBuyNow.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1841[2mms[22m[39m
    [32m✓[39m Buy Now flow [2m(3)[22m
-     [33m[2m✓[22m[39m persists the book to guestCart for a guest and opens the cart[33m 1012[2mms[22m[39m
-     [33m[2m✓[22m[39m adds the selected book to the authenticated cart API before opening the cart[33m 584[2mms[22m[39m
-     [33m[2m✓[22m[39m stays on the book page and shows an error if adding to the account cart fails[33m 735[2mms[22m[39m
- [32m✓[39m src/test/cartSlice.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 82[2mms[22m[39m
- [32m✓[39m src/test/guestCartFlashSale.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 748[2mms[22m[39m
+     [33m[2m✓[22m[39m persists the book to guestCart for a guest and opens the cart[33m 785[2mms[22m[39m
+     [33m[2m✓[22m[39m adds the selected book to the authenticated cart API before opening the cart[33m 470[2mms[22m[39m
+     [33m[2m✓[22m[39m stays on the book page and shows an error if adding to the account cart fails[33m 583[2mms[22m[39m
+ [32m✓[39m src/test/customerChatPage.test.jsx [2m([22m[2m15 tests[22m[2m)[22m[33m 2927[2mms[22m[39m
+   [32m✓[39m ChatWorkspace [2m(15)[22m
+     [33m[2m✓[22m[39m opens a branch conversation, loads history, and marks it read[33m 643[2mms[22m[39m
+     [33m[2m✓[22m[39m retries a failed send with the same clientMessageId and updates the thread on success[33m 611[2mms[22m[39m
+ [32m✓[39m src/test/roleScopedAdminDashboard.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2477[2mms[22m[39m
+   [32m✓[39m AdminDashboard role scoping (KAN-203) [2m(5)[22m
+     [33m[2m✓[22m[39m keeps all nine admin tabs and every admin data source for Admin[33m 781[2mms[22m[39m
+     [33m[2m✓[22m[39m limits Manager to four tabs and never calls Admin-only APIs[33m 863[2mms[22m[39m
+     [33m[2m✓[22m[39m limits Employee to orders + branches, defaults to orders, and locks inventory read-only[33m 393[2mms[22m[39m
+ [32m✓[39m src/test/communityPage.test.jsx [2m([22m[2m7 tests[22m[2m)[22m[33m 4269[2mms[22m[39m
+   [32m✓[39m CommunityPage [2m(7)[22m
+     [33m[2m✓[22m[39m luong 1: khach xem bang tin + highlights, loc chu de, tho ta tim/go modal thi yeu dang nhap khong goi API ghi[33m 922[2mms[22m[39m
+     [33m[2m✓[22m[39m luong 2: nguoi dung dang nhap tao bai via modal voi topic, noi dung, chon sach -> createPost va bai xuat hien tren feed[33m 1319[2mms[22m[39m
+     [33m[2m✓[22m[39m luong 4: tha tim cap nhat so tim, mo binh gui va gui binh luan moi[33m 1006[2mms[22m[39m
+     [33m[2m✓[22m[39m luong 6: mo ho so thanh vien tu Top 3 -> getMemberProfile + getPosts theo authorId, banner ho so, quay lai bang tin[33m 422[2mms[22m[39m
+     [33m[2m✓[22m[39m luong 6b: bam ten tac gia tren the bai viet mo chinh ho so nguoi dung dang nhap va hien nut dang bai moi[33m 303[2mms[22m[39m
+ [32m✓[39m src/test/chatWorkspaceSocket.test.jsx [2m([22m[2m17 tests[22m[2m)[22m[33m 6577[2mms[22m[39m
+   [32m✓[39m ChatWorkspace Socket.IO integration [2m(17)[22m
+     [33m[2m✓[22m[39m joins the selected conversation, leaves it on switch, and cleans up listeners on unmount[33m 752[2mms[22m[39m
+     [33m[2m✓[22m[39m leaves a stale join after a fast conversation switch[33m 421[2mms[22m[39m
+     [33m[2m✓[22m[39m sends through Socket.IO and deduplicates an event arriving before its acknowledgement[33m 462[2mms[22m[39m
+     [33m[2m✓[22m[39m falls back to REST after a transport timeout with the same clientMessageId[33m 537[2mms[22m[39m
+     [33m[2m✓[22m[39m does not expose a failed retry from one conversation after switching conversations[33m 1040[2mms[22m[39m
+     [33m[2m✓[22m[39m ignores a late send failure after switching conversations[33m 1110[2mms[22m[39m
+     [33m[2m✓[22m[39m does not fall back to REST for a server business or authorization error[33m 701[2mms[22m[39m
+     [33m[2m✓[22m[39m falls back to REST for a read transport timeout, but not for a server rejection[33m 466[2mms[22m[39m
+ [32m✓[39m src/test/adminShippingPromotion.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1056[2mms[22m[39m
+   [32m✓[39m Admin shipping promotion configuration [2m(1)[22m
+     [33m[2m✓[22m[39m creates an explicit fixed-amount shipping voucher[33m 1053[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/homePage.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 2707[2mms[22m[39m
+   [32m✓[39m HomePage [2m(6)[22m
+     [33m[2m✓[22m[39m renders all six sections from public service data[33m 1099[2mms[22m[39m
+     [33m[2m✓[22m[39m switches ranking tabs[33m 578[2mms[22m[39m
+     [33m[2m✓[22m[39m opens a book, browses by category and copies a voucher code[33m 483[2mms[22m[39m
+ [32m✓[39m src/test/roleScopedShopping.test.jsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1174[2mms[22m[39m
+   [32m✓[39m KAN-203 header pills per role [2m(3)[22m
+     [33m[2m✓[22m[39m shows cart + wishlist to Guest and Customer; Đơn mua only for Customer[33m 539[2mms[22m[39m
+     [33m[2m✓[22m[39m hides all shopping pills from Admin, Manager and Employee[33m 349[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/checkoutPromotions.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2654[2mms[22m[39m
+   [32m✓[39m Checkout shipping promotions [2m(5)[22m
+     [33m[2m✓[22m[39m shows the Flash Sale label, reduced unit price and crossed-out base price[33m 394[2mms[22m[39m
+     [33m[2m✓[22m[39m applies one product voucher and one shipping voucher using the current quote[33m 1403[2mms[22m[39m
+     [33m[2m✓[22m[39m requires an explicit branch choice and submits the selected branchId[33m 484[2mms[22m[39m
+ [32m✓[39m src/test/shipperAssignments.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1779[2mms[22m[39m
+   [32m✓[39m ShipperAssignments UI Flow [2m(4)[22m
+     [33m[2m✓[22m[39m TC-FE-SHIPPER-01: tải danh sách đơn phân công, hiển thị tổng quan và lọc theo trạng thái[33m 865[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-SHIPPER-02: xác nhận nhận đơn ASSIGNED gọi shipperService.acceptAssignment[33m 337[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-SHIPPER-04: bản đồ xuất phát từ chi nhánh Củ Chi, không còn "BookStore HCMUTE", có link Google Maps[33m 414[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/adminOrderTable.test.jsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1703[2mms[22m[39m
+   [32m✓[39m Admin order detail voucher breakdown [2m(3)[22m
+     [33m[2m✓[22m[39m shows the Flash Sale and captured original/unit prices in the order snapshot[33m 570[2mms[22m[39m
+   [32m✓[39m Admin shipper assignment modal branch handling [2m(3)[22m
+     [33m[2m✓[22m[39m warns and disables confirmation when the order branch has no usable shipper[33m 304[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/navigationHistory.test.jsx [2m([22m[2m11 tests[22m[2m)[22m[33m 1715[2mms[22m[39m
+   [32m✓[39m KAN-203 shared admin route scoping [2m(9)[22m
+     [33m[2m✓[22m[39m shows a single Quản trị pill for Admin, Manager and Employee only[33m 818[2mms[22m[39m
+   [32m✓[39m Chat navigation [2m(2)[22m
+     [33m[2m✓[22m[39m shows the Chat entry only to a supported signed-in role[33m 766[2mms[22m[39m
+ [32m✓[39m src/test/flashSale.test.jsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1702[2mms[22m[39m
+   [32m✓[39m Flash Sale [2m(9)[22m
+     [33m[2m✓[22m[39m shows a compact real-time HH:MM:SS sale countdown[33m 347[2mms[22m[39m
+ [32m✓[39m src/test/bookReviewsAvatar.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 386[2mms[22m[39m
+ [32m✓[39m src/test/avatar.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[33m 446[2mms[22m[39m
+   [32m✓[39m Avatar [2m(4)[22m
+     [33m[2m✓[22m[39m renders the provided image, accessible text, and size[33m 349[2mms[22m[39m
+ [32m✓[39m src/test/chatSocket.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m src/test/adminUserAvatar.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[33m 593[2mms[22m[39m
+   [32m✓[39m Admin user avatars [2m(4)[22m
+     [33m[2m✓[22m[39m renders the user image and preserves its alt text and size[33m 411[2mms[22m[39m
+ [32m✓[39m src/test/guestCartFlashSale.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 481[2mms[22m[39m
    [32m✓[39m Guest cart Flash Sale pricing [2m(2)[22m
-     [33m[2m✓[22m[39m refreshes visible line, subtotal and local cart data from the server sale price[33m 475[2mms[22m[39m
- [32m✓[39m src/test/wishlistSlice.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 67[2mms[22m[39m
- [32m✓[39m src/test/adminShippingPolicyCard.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1570[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes visible line, subtotal and local cart data from the server sale price[33m 302[2mms[22m[39m
+ [32m✓[39m src/test/adminShippingPolicyCard.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 927[2mms[22m[39m
    [32m✓[39m AdminShippingPolicyCard UI Flow [2m(3)[22m
-     [33m[2m✓[22m[39m TC-FE-POL-01: tải chính sách hiện tại và hiển thị đúng phí chuẩn cùng ngưỡng freeship[33m 749[2mms[22m[39m
-     [33m[2m✓[22m[39m TC-FE-POL-02: hiển thị cảnh báo rủi ro cao khi đặt phí 0đ và mở modal xác nhận trước khi lưu[33m 441[2mms[22m[39m
-     [33m[2m✓[22m[39m TC-FE-POL-03: lưu trực tiếp thay đổi hợp lệ không có rủi ro và gọi onShowToast[33m 374[2mms[22m[39m
- [32m✓[39m src/test/orderHistoryFlashSale.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 688[2mms[22m[39m
-   [32m✓[39m OrderHistoryPage Flash Sale & VNPAY Display [2m(1)[22m
-     [33m[2m✓[22m[39m TC-FE-ORDHIST-01: hiển thị đơn VNPAY đã thanh toán cùng snapshot Flash Sale và tách 2 voucher[33m 670[2mms[22m[39m
- [32m✓[39m src/test/shipperAssignments.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1915[2mms[22m[39m
-   [32m✓[39m ShipperAssignments UI Flow [2m(2)[22m
-     [33m[2m✓[22m[39m TC-FE-SHIPPER-01: tải danh sách đơn phân công, hiển thị tổng quan và lọc theo trạng thái[33m 1420[2mms[22m[39m
-     [33m[2m✓[22m[39m TC-FE-SHIPPER-02: xác nhận nhận đơn ASSIGNED gọi shipperService.acceptAssignment[33m 490[2mms[22m[39m
- [32m✓[39m src/test/pricing.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 41[2mms[22m[39m
- [32m✓[39m src/test/appQuickSearch.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 751[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-POL-01: tải chính sách hiện tại và hiển thị đúng phí chuẩn cùng ngưỡng freeship[33m 570[2mms[22m[39m
+ [32m✓[39m src/test/orderHistoryFlashSale.test.jsx [2m([22m[2m1 test[22m[2m)[22m[32m 291[2mms[22m[39m
+ [32m✓[39m src/test/notificationSlice.test.js [2m([22m[2m15 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m src/test/appQuickSearch.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1456[2mms[22m[39m
    [32m✓[39m App header quick search [2m(2)[22m
-     [33m[2m✓[22m[39m applies the submitted search term to the public books API query[33m 520[2mms[22m[39m
- [32m✓[39m src/test/adminStaffAccount.test.jsx [2m([22m[2m8 tests[22m[2m)[22m[33m 13438[2mms[22m[39m
+     [33m[2m✓[22m[39m refreshes public book prices while the storefront tab remains open[33m 395[2mms[22m[39m
+     [33m[2m✓[22m[39m applies the submitted search term to the public books API query[33m 1058[2mms[22m[39m
+ [32m✓[39m src/test/adminStaffAccount.test.jsx [2m([22m[2m8 tests[22m[2m)[22m[33m 12664[2mms[22m[39m
    [32m✓[39m AdminStaffAccountModal [2m(8)[22m
-     [33m[2m✓[22m[39m prefills the Manager role and the branch it was opened from[33m 3178[2mms[22m[39m
-     [33m[2m✓[22m[39m submits the selected staff role and clears the password after success[33m 2527[2mms[22m[39m
-     [33m[2m✓[22m[39m blocks invalid CCCD and keeps the modal open with API errors[33m 2770[2mms[22m[39m
-     [33m[2m✓[22m[39m disables repeated submission while the create request is pending[33m 2645[2mms[22m[39m
-     [33m[2m✓[22m[39m requires an explicitly selected branch before allowing submission[33m 1863[2mms[22m[39m
- [32m✓[39m src/test/adminBranches.test.jsx [2m([22m[2m24 tests[22m[2m)[22m[33m 12685[2mms[22m[39m
-   [32m✓[39m Admin branch CRUD and inventory [2m(18)[22m
-     [33m[2m✓[22m[39m creates an HCMC-only branch and keeps new branches inactive[33m 2448[2mms[22m[39m
-     [33m[2m✓[22m[39m updates a branch and displays activation guard errors from the API[33m 1001[2mms[22m[39m
-     [33m[2m✓[22m[39m shows delete guard errors and does not dismiss confirmation on failure[33m 322[2mms[22m[39m
-     [33m[2m✓[22m[39m loads, searches, filters low stock, paginates and updates branch quantities[33m 1254[2mms[22m[39m
-     [33m[2m✓[22m[39m announces a saved quantity and updates the row in place without refetching the page[33m 581[2mms[22m[39m
-     [33m[2m✓[22m[39m surfaces the server rejection when a branch was deactivated in another session[33m 409[2mms[22m[39m
-     [33m[2m✓[22m[39m shows loading and empty inventory states and retries a failed request[33m 526[2mms[22m[39m
-     [33m[2m✓[22m[39m prevents duplicate branch submissions while a create request is pending[33m 1238[2mms[22m[39m
-     [33m[2m✓[22m[39m filters overview requests by branch and labels metrics without branch attribution[33m 528[2mms[22m[39m
-     [33m[2m✓[22m[39m keeps the same overview header structure for all-system and branch filters[33m 410[2mms[22m[39m
-     [33m[2m✓[22m[39m keeps the branch filter while the overview time range and grouping change[33m 999[2mms[22m[39m
-     [33m[2m✓[22m[39m keeps the initial stock field writable for a new book[33m 1638[2mms[22m[39m
+     [33m[2m✓[22m[39m prefills the Manager role and the branch it was opened from[33m 2345[2mms[22m[39m
+     [33m[2m✓[22m[39m submits the selected staff role and clears the password after success[33m 2140[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks invalid CCCD and keeps the modal open with API errors[33m 3071[2mms[22m[39m
+     [33m[2m✓[22m[39m disables repeated submission while the create request is pending[33m 2304[2mms[22m[39m
+     [33m[2m✓[22m[39m requires an explicitly selected branch before allowing submission[33m 2162[2mms[22m[39m
+ [32m✓[39m src/test/bookErrorHandling.test.js [2m([22m[2m4 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m src/test/communityService.test.js [2m([22m[2m9 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/test/chatService.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m src/test/cartSlice.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m src/test/realtimeSharedSocket.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/test/wishlistSlice.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/test/pricing.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/test/adminBranches.test.jsx [2m([22m[2m32 tests[22m[2m)[22m[33m 17576[2mms[22m[39m
+   [32m✓[39m Admin branch CRUD and inventory [2m(26)[22m
+     [33m[2m✓[22m[39m creates an HCMC-only branch and keeps new branches inactive[33m 1831[2mms[22m[39m
+     [33m[2m✓[22m[39m updates a branch and displays activation guard errors from the API[33m 548[2mms[22m[39m
+     [33m[2m✓[22m[39m loads, searches, filters low stock, paginates and updates branch quantities[33m 1022[2mms[22m[39m
+     [33m[2m✓[22m[39m announces a saved quantity and updates the row in place without refetching the page[33m 642[2mms[22m[39m
+     [33m[2m✓[22m[39m surfaces the server rejection when a branch was deactivated in another session[33m 403[2mms[22m[39m
+     [33m[2m✓[22m[39m shows loading and empty inventory states and retries a failed request[33m 711[2mms[22m[39m
+     [33m[2m✓[22m[39m prevents duplicate branch submissions while a create request is pending[33m 1244[2mms[22m[39m
+     [33m[2m✓[22m[39m filters overview requests by branch and labels metrics without branch attribution[33m 384[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the same overview header structure for all-system and branch filters[33m 325[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the branch filter while the overview time range and grouping change[33m 762[2mms[22m[39m
+     [33m[2m✓[22m[39m omits purchase price and initial stock inputs when creating a new book[33m 2396[2mms[22m[39m
+     [33m[2m✓[22m[39m shows a backend create-book error from the modal[33m 1698[2mms[22m[39m
+     [33m[2m✓[22m[39m uses a fallback when a rejected book operation has no usable message[33m 1241[2mms[22m[39m
+     [33m[2m✓[22m[39m shows invalid ISBN format in the shared alert banner[33m 906[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps a backend validation message in the shared alert banner[33m 1058[2mms[22m[39m
+     [33m[2m✓[22m[39m shows barcode export errors in the shared alert banner[33m 327[2mms[22m[39m
 
-[2m Test Files [22m [1m[32m19 passed[39m[22m[90m (19)[39m
-[2m      Tests [22m [1m[32m101 passed[39m[22m[90m (101)[39m
-[2m   Start at [22m 21:25:58
-[2m   Duration [22m 20.75s[2m (environment 47%, tests 26%, import 11%, setup 10%, transform 5%, worker 1%)[22m
+[2m Test Files [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m      Tests [22m [1m[32m248 passed[39m[22m[90m (248)[39m
+[2m   Start at [22m 19:28:49
+[2m   Duration [22m 21.25s[2m (tests 44%, environment 40%, setup 7%, import 7%, worker 2%, transform 1%)[22m
 
-[2mEnvironment [22m [33mjsdom was created 19 times[39m[2m · 91.80s total, 47% of tracked time[22m
+[2mEnvironment [22m [33mjsdom was created 35 times[39m[2m · 70.48s total, 40% of tracked time[22m
 [2m            [22m [2mcreate it once per worker with [22m[33mpool: 'vmThreads'[39m[2m (keeps per-file isolation) or [22m[33misolate: false[39m[2m (shares it across files)[22m
 [2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-environments[22m
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------
-File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   75.09 |    65.11 |   72.86 |    76.6 |                   
- components        |   70.51 |    64.17 |   68.83 |   72.22 |                   
-  ...SalePanel.jsx |   75.26 |    54.79 |      75 |   79.26 | ...11-120,141,221 
-  ...olicyCard.jsx |   63.69 |     67.3 |   64.28 |   64.58 | ...50-351,372,410 
-  BookCard.jsx     |   76.81 |    65.11 |   61.11 |   79.66 | ...97,101,106-114 
-  CartSummary.jsx  |     100 |    83.33 |     100 |     100 | 51                
-  EmptyCart.jsx    |     100 |      100 |     100 |     100 |                   
- store/slices      |    75.2 |    62.74 |   69.69 |   75.63 |                   
-  cartSlice.js     |    75.2 |    62.74 |   69.69 |   75.63 | ...32-238,250-252 
- utils             |   89.69 |    70.51 |   94.73 |   91.39 |                   
-  pricing.js       |   89.69 |    70.51 |   94.73 |   91.39 | ...96,124,147,160 
+All files          |   75.61 |    66.07 |   73.43 |   76.95 |
+ components        |   70.51 |     64.5 |   68.83 |   72.22 |
+  ...SalePanel.jsx |   75.26 |    54.79 |      75 |   79.26 | ...11-120,141,221
+  ...olicyCard.jsx |   63.69 |     67.3 |   64.28 |   64.58 | ...50-351,372,410
+  BookCard.jsx     |   76.81 |    66.29 |   61.11 |   79.66 | ...97,101,106-114
+  CartSummary.jsx  |     100 |    83.33 |     100 |     100 | 51
+  EmptyCart.jsx    |     100 |      100 |     100 |     100 |
+ store/slices      |   75.83 |     65.3 |   71.87 |   76.27 |
+  cartSlice.js     |   75.83 |     65.3 |   71.87 |   76.27 | ...29-235,247-249
+ utils             |   91.75 |    73.07 |   94.73 |   92.47 |
+  pricing.js       |   91.75 |    73.07 |   94.73 |   92.47 | 31,92-96,147,160
 -------------------|---------|----------|---------|---------|-------------------
