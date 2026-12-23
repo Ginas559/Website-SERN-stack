@@ -18,10 +18,19 @@ function needsVerifiedManager(error) {
 
 function BranchFormModal({ branch, onClose, onSave }) {
   const isEditing = Boolean(branch)
+  const initialDistrictName = branch?.district_name ?? branch?.districtName ?? ''
+  const initialWardName = branch?.ward_name ?? branch?.wardName ?? ''
+  const initialAddressSuffix = [initialWardName, initialDistrictName, 'TP. Hồ Chí Minh']
+    .filter(Boolean)
+    .join(', ')
+  const initialAddress = String(branch?.address || '').trim()
+  const initialAddressDetail = initialAddress.endsWith(initialAddressSuffix)
+    ? initialAddress.slice(0, -(initialAddressSuffix.length + 2)).trim()
+    : initialAddress
   const [form, setForm] = useState({
     code: branch?.code || '',
     name: branch?.name || '',
-    address: branch?.address || '',
+    addressDetail: isEditing ? initialAddressDetail : '',
     phone: branch?.phone || '',
     districtId: String(branch?.district_id ?? branch?.districtId ?? ''),
     wardCode: String(branch?.ward_code ?? branch?.wardCode ?? ''),
@@ -123,14 +132,24 @@ function BranchFormModal({ branch, onClose, onSave }) {
       setError('Vui lòng chọn phường/xã thuộc quận/huyện đã chọn.')
       return
     }
+    if (!form.addressDetail.trim()) {
+      setError('Vui lòng nhập địa chỉ chi tiết của chi nhánh.')
+      return
+    }
     submitLockRef.current = true
     setSaving(true)
     const district = districts.find((item) => String(item.districtId) === form.districtId)
     const ward = wards.find((item) => String(item.wardCode) === form.wardCode)
+    const address = [
+      form.addressDetail.trim(),
+      ward?.wardName,
+      district?.districtName,
+      'TP. Hồ Chí Minh'
+    ].filter(Boolean).join(', ')
     const payload = {
       code: form.code.trim().toUpperCase(),
       name: form.name.trim(),
-      address: form.address.trim(),
+      address,
       phone: form.phone.trim() || null,
       provinceId: HCMC_PROVINCE_ID,
       provinceName: 'TP. Hồ Chí Minh',
@@ -181,8 +200,23 @@ function BranchFormModal({ branch, onClose, onSave }) {
             <input id="branch-name" name="name" value={form.name} onChange={updateField} maxLength={255} required disabled={saving} />
           </div>
           <div className="admin-form-group">
-            <label htmlFor="branch-address">Địa chỉ *</label>
-            <textarea id="branch-address" name="address" value={form.address} onChange={updateField} maxLength={500} rows="2" required disabled={saving} />
+            <label htmlFor="branch-address-detail">Số nhà, ngõ/ngách, tên đường cụ thể *</label>
+            <input
+              id="branch-address-detail"
+              name="addressDetail"
+              value={form.addressDetail}
+              onChange={updateField}
+              maxLength={250}
+              required
+              disabled={saving}
+              placeholder="Ví dụ: 223A đường Hoàng Diệu 2"
+            />
+          </div>
+          <div className="admin-form-group">
+            <label htmlFor="branch-province">Tỉnh / Thành phố *</label>
+            <select id="branch-province" className="admin-form-select" value="202" disabled>
+              <option value="202">TP. Hồ Chí Minh</option>
+            </select>
           </div>
           <div className="admin-form-group">
             <label htmlFor="branch-district"><MaterialCommunityIcon name="map-marker" size={14} /> Quận/Huyện *</label>

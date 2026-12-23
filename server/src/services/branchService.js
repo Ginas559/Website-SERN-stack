@@ -9,6 +9,8 @@ const ghnService = require("./ghnService");
 const AppError = require("../utils/AppError");
 const { sql, connectDB } = require("../config/connectDB");
 const { HCM_PROVINCE_ID } = require("../utils/shippingZone");
+const shippingDistanceModel = require("../models/shippingDistanceModel");
+const { clearOriginPointCache } = require("./shippingDistanceService");
 
 const BRANCH_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
 const PHONE_REGEX = /^0[35789]\d{8}$/;
@@ -62,6 +64,13 @@ function normalizeOptionalPhone(value) {
         throw new AppError("Số điện thoại chi nhánh không hợp lệ (yêu cầu 10 chữ số di động Việt Nam, bắt đầu bằng 03, 05, 07, 08 hoặc 09).", 400);
     }
     return normalized;
+}
+
+function composeBranchAddress({ address }) {
+    if (address && typeof address === "string" && address.trim()) {
+        return normalizeRequiredString(address, "Địa chỉ chi nhánh");
+    }
+    return normalizeRequiredString(address, "Địa chỉ chi nhánh");
 }
 
 function assertHcmProvince(provinceId) {
@@ -142,7 +151,6 @@ async function adminGetBranchById(id) {
 async function adminCreateBranch(payload = {}, auditRequest = null) {
     const code = normalizeBranchCode(payload.code);
     const name = normalizeRequiredString(payload.name, "Tên chi nhánh");
-    const address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
     const phone = normalizeOptionalPhone(payload.phone);
     const provinceId = payload.provinceId !== undefined && payload.provinceId !== null
         ? Number(payload.provinceId)
@@ -156,6 +164,14 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
 
     const wardCode = normalizeOptionalString(payload.wardCode) ?? null;
     const resolvedLocation = await resolveHcmLocation({ districtId, wardCode });
+    const provinceName = normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh";
+    const districtName = resolvedLocation.districtName ?? normalizeOptionalString(payload.districtName) ?? null;
+    const wardName = wardCode
+        ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
+        : null;
+    const address = composeBranchAddress({
+        address: payload.address
+    });
 
     const existing = await branchModel.findByCode(code);
     if (existing) {
@@ -168,13 +184,11 @@ async function adminCreateBranch(payload = {}, auditRequest = null) {
         address,
         phone: phone ?? null,
         provinceId,
-        provinceName: normalizeOptionalString(payload.provinceName) || "TP. Hồ Chí Minh",
+        provinceName,
         districtId,
-        districtName: resolvedLocation.districtName ?? normalizeOptionalString(payload.districtName) ?? null,
+        districtName,
         wardCode,
-        wardName: wardCode
-            ? (resolvedLocation.wardName ?? normalizeOptionalString(payload.wardName) ?? null)
-            : null,
+        wardName,
         ghnShopId: normalizeOptionalString(payload.ghnShopId) ?? null,
         isActive: false
     });
@@ -240,10 +254,6 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
         fields.name = normalizeRequiredString(payload.name, "Tên chi nhánh");
     }
 
-    if (payload.address !== undefined) {
-        fields.address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
-    }
-
     if (payload.phone !== undefined) {
         fields.phone = normalizeOptionalPhone(payload.phone);
     }
@@ -297,6 +307,10 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
         if (payload.wardName !== undefined) {
             fields.wardName = normalizeOptionalString(payload.wardName);
         }
+    }
+
+    if (payload.address !== undefined) {
+        fields.address = normalizeRequiredString(payload.address, "Địa chỉ chi nhánh");
     }
 
     if (payload.ghnShopId !== undefined) {
@@ -355,6 +369,22 @@ async function adminUpdateBranchLocked(id, payload = {}, auditRequest = null) {
             }, transaction);
         }
         await transaction.commit();
+        if (
+            fields.address !== undefined
+            || fields.provinceId !== undefined
+            || fields.provinceName !== undefined
+            || fields.districtId !== undefined
+            || fields.districtName !== undefined
+            || fields.wardCode !== undefined
+            || fields.wardName !== undefined
+        ) {
+            clearOriginPointCache(id);
+            try {
+                await shippingDistanceModel.invalidateByBranchId(id);
+            } catch {
+                // Cache metadata is unavailable until migration 047 is applied.
+            }
+        }
         return updated;
     } catch (error) {
         try { await transaction.rollback(); } catch { void error; }
