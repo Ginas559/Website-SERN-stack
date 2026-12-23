@@ -4,9 +4,9 @@ const AppError = require("../utils/AppError");
 const orderItemModel = require("./orderItemModel");
 const { statsCache } = require("../utils/statsCache");
 
-const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
+const qualifiedOrderColumns = "dbo.orders.id, dbo.orders.user_id, dbo.orders.branch_id, dbo.orders.inventory_branch_id, dbo.orders.total, dbo.orders.total_quantity, dbo.orders.status, dbo.orders.pay_url, dbo.orders.discount, dbo.orders.shipping_discount, dbo.orders.payment_method, dbo.orders.ghn_info, dbo.orders.ghn_response, dbo.orders.ghn_code, dbo.orders.ghn_fee, dbo.orders.delivery_proof_image, dbo.orders.createdAt, dbo.orders.updatedAt, dbo.orders.completedAt";
 const currentBranchColumns = "orderBranch.name AS current_branch_name, orderBranch.code AS current_branch_code, orderBranch.address AS current_branch_address, orderBranch.phone AS current_branch_phone";
-const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
+const insertedOrderColumns = "INSERTED.id, INSERTED.user_id, INSERTED.branch_id, INSERTED.inventory_branch_id, INSERTED.total, INSERTED.total_quantity, INSERTED.status, INSERTED.pay_url, INSERTED.discount, INSERTED.shipping_discount, INSERTED.payment_method, INSERTED.ghn_info, INSERTED.ghn_response, INSERTED.ghn_code, INSERTED.ghn_fee, INSERTED.delivery_proof_image, INSERTED.createdAt, INSERTED.updatedAt, INSERTED.completedAt";
 const ordersPageSelect = `SELECT ${qualifiedOrderColumns},
             ${currentBranchColumns},
             currentAssignment.id AS assignment_id,
@@ -469,6 +469,7 @@ async function findAllForAdmin({
             o.ghn_response,
             o.ghn_code,
             o.ghn_fee,
+            o.delivery_proof_image,
             o.createdAt,
             o.updatedAt,
             u.full_name AS customer_name,

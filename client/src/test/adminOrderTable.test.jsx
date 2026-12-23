@@ -54,6 +54,18 @@ const orderBase = {
 }
 
 describe('Admin order detail voucher breakdown', () => {
+  it('shows delivery proof when the order includes one', async () => {
+    await openOrderDetail({ ...orderBase, delivery_proof_image: 'https://cdn.example/proof.jpg' })
+
+    expect(screen.getByRole('img', { name: 'Ảnh minh chứng giao hàng' })).toHaveAttribute('src', 'https://cdn.example/proof.jpg')
+  })
+
+  it('does not show delivery proof when the order has none', async () => {
+    await openOrderDetail({ ...orderBase, delivery_proof_image: null, deliveryProofImage: null })
+
+    expect(screen.queryByRole('img', { name: 'Ảnh minh chứng giao hàng' })).not.toBeInTheDocument()
+  })
+
   it('shows the Flash Sale and captured original/unit prices in the order snapshot', async () => {
     const saleOrder = {
       ...orderBase,

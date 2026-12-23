@@ -46,6 +46,23 @@ async function rejectAssignment(req, res, next) {
     }
 }
 
+async function uploadDeliveryProof(req, res, next) {
+    try {
+        const result = await orderAssignmentService.uploadDeliveryProof({
+            assignmentId: req.params.id,
+            shipperId: req.user.id,
+            imageFile: req.file || null
+        });
+        return res.status(200).json({
+            status: "success",
+            message: "Đã tải lên ảnh minh chứng giao hàng.",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function completeAssignment(req, res, next) {
     try {
         const result = await orderAssignmentService.completeAssignment({
@@ -65,5 +82,6 @@ module.exports = {
     getAssignments,
     acceptAssignment,
     rejectAssignment,
+    uploadDeliveryProof,
     completeAssignment
 };

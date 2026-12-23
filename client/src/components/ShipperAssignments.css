@@ -874,3 +874,40 @@
     flex: 1 1 145px;
   }
 }
+
+.shipper-pod-section {
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shipper-pod-upload-label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.shipper-pod-upload-label:hover {
+  border-color: #008fa3;
+  background: #f0fbfc;
+}
+
+.shipper-pod-upload-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.shipper-pod-upload-label input[type='file'] {
+  font-size: 0.84rem;
+  color: #475569;
+}

@@ -19,7 +19,7 @@ function mapUploadError(error) {
         if (error.code === "LIMIT_FILE_SIZE") {
             return new AppError("Ảnh tải lên không được vượt quá 5 MB.", 413);
         }
-        if (error.code === "LIMIT_UNEXPECTED_FILE") {
+        if (error.code === "LIMIT_UNEXPECTED_FILE" || error.code === "LIMIT_FILE_COUNT") {
             return new AppError("Chỉ chấp nhận một file ảnh trong trường imageFile.", 400);
         }
         return new AppError("Dữ liệu tải ảnh lên không hợp lệ.", 400);

@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react'
 import { RefreshIcon, MaterialCommunityIcon } from './common/Icons'
 import { getPaymentMethodLabel } from '../utils/pricing'
+import DeliveryProofViewer from './DeliveryProofViewer'
 
 const orderStatusLabels = {
   0: { label: 'Chờ xác nhận', color: '#b45309', bg: '#fef3c7' },
@@ -639,6 +640,14 @@ function AdminOrderTable({
                       <div className="admin-user-detail-field">
                         <span className="label">Ghi chú của Shipper:</span>
                         <span className="value">{detailModalOrder.assignment_completion_note || detailModalOrder.assignment_note}</span>
+                      </div>
+                    )}
+                    {(detailModalOrder.delivery_proof_image || detailModalOrder.deliveryProofImage) && (
+                      <div className="admin-user-detail-field" style={{ gridColumn: 'span 2' }}>
+                        <DeliveryProofViewer
+                          imageUrl={detailModalOrder.delivery_proof_image || detailModalOrder.deliveryProofImage}
+                          title="Ảnh minh chứng giao hàng"
+                        />
                       </div>
                     )}
                   </div>
