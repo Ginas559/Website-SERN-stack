@@ -1,177 +1,123 @@
 # SERN Bookstore
 
-## Công nghệ
+Hệ thống bán sách trực tuyến đa chi nhánh xây dựng trên kiến trúc **SERN** (SQL Server, Express.js, React.js, Node.js), hỗ trợ mua sắm, tính phí giao hàng theo khoảng cách bản đồ, phân công giao hàng nội bộ, chat realtime và quản trị theo phân quyền (**Customer**, **Employee**, **Manager**, **Shipper**, **Admin**).
 
-- SQL Server
-- Express.js và Node.js
-- React.js và Vite
-- JWT, bcryptjs, express-validator
+## Công nghệ chính
 
-## Cấu trúc chính
+- **Backend**: Node.js, Express 5, SQL Server (`mssql`), Socket.IO, JWT, `bcryptjs`, `express-validator`, Cloudinary, Nodemailer.
+- **Frontend**: React 19, Vite, Redux Toolkit, Axios, Socket.IO Client, Leaflet (bản đồ ghim tọa độ), `@zxing/browser` (quét mã ISBN).
+- **Kiểm thử**: `node --test`, `supertest`, `vitest`, React Testing Library, ESLint.
+
+## Cấu trúc thư mục
 
 ```text
-website/
-├── client/
-└── server/
-    ├── server.js
-    └── src/
-        ├── app.js
-        ├── config/
-        ├── controllers/
-        ├── middleware/
-        ├── migration/
-        ├── models/
-        ├── routes/
-        ├── services/
-        └── utils/
+├── client/          # Giao diện React + Vite
+├── server/          # REST API, Socket.IO, SQL migrations & tests
+│   ├── server.js
+│   └── src/
+│       ├── config/
+│       ├── controllers/
+│       ├── middleware/
+│       ├── migration/
+│       ├── models/
+│       ├── routes/
+│       ├── services/
+│       └── utils/
+└── docs/            # Tài liệu kiểm thử & báo cáo
 ```
 
-## Cài đặt
+## Hướng dẫn cài đặt và chạy
+
+### Yêu cầu môi trường
+
+- Node.js (phiên bản tương thích với dự án, khuyến nghị LTS)
+- SQL Server (local hoặc AWS RDS)
+
+### 1. Cài đặt dependencies
 
 ```bash
 cd server
 npm install
+
 cd ../client
 npm install
 ```
 
-Tạo database `BookStore` trong SQL Server. Sau đó tạo `server/.env` từ
-[`server/.env.example`](server/.env.example), điền thông tin SQL Server,
-`ACCESS_TOKEN_SECRET` và `REFRESH_TOKEN_SECRET`.
+### 2. Cấu hình biến môi trường
 
-Khi kết nối AWS RDS qua TLS, đặt `DB_ENCRYPT=true`,
-`DB_TRUST_SERVER_CERTIFICATE=false` và `DB_CA_CERT_PATH` trỏ đến file AWS RDS
-Global CA Bundle trên máy chạy backend. Để trống `DB_CA_CERT_PATH` ở môi trường
-không cần CA tùy chỉnh; không bật `DB_TRUST_SERVER_CERTIFICATE` trong production.
+- Sao chép [`server/.env.example`](server/.env.example) thành `server/.env` và điền thông tin kết nối SQL Server, secret JWT (`ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`), cấu hình SMTP (nếu dùng email OTP/quên mật khẩu) và Cloudinary (nếu dùng upload ảnh).
+- Sao chép [`client/.env.example`](client/.env.example) thành `client/.env` và điền URL backend nếu khác mặc định.
+- Khi kết nối AWS RDS qua TLS: đặt `DB_ENCRYPT=true`, `DB_TRUST_SERVER_CERTIFICATE=false` và `DB_CA_CERT_PATH` trỏ tới file AWS RDS Global CA Bundle. Không bật `DB_TRUST_SERVER_CERTIFICATE` trong môi trường production.
 
-Không chạy trực tiếp từng file SQL. Migration được quản lý bằng:
+### 3. Khởi tạo database và chạy migration
 
-```text
-server/src/migration/
-├── 001_create_users_table.sql
-├── 002_create_refresh_tokens_table.sql
-├── 003_rebuild_users_table.sql
-├── 004_add_reset_password_expiry.sql
-├── 005_add_reset_password_used_at.sql
-└── migrationRunner.js
-```
-
-Kiểm tra trạng thái migration:
+Tạo database `BookStore` trong SQL Server, sau đó chạy migration bằng runner (không chạy thủ công từng file `.sql`):
 
 ```bash
 cd server
 npm run migration:status
-```
-
-Ví dụ:
-
-```text
-[x] 001_create_users_table.sql
-[ ] 002_create_refresh_tokens_table.sql
-```
-
-Chạy các migration chưa chạy:
-
-```bash
 npm run migration:run
 ```
 
-Runner sẽ tạo bảng `dbo.DatabaseMigrations`, đọc các file `.sql` theo thứ tự số,
-chạy file chưa có trong bảng lịch sử, và ghi nhận file sau khi chạy thành công.
-Mỗi migration được chạy trong transaction; nếu lỗi thì transaction rollback và
-file đó vẫn ở trạng thái `[ ]`. Các thành viên có số lượng migration khác nhau
-chỉ cần kéo code mới và chạy lại lệnh trên.
+> Lưu ý: Không chỉnh sửa các file migration đã chạy. Khi cần thay đổi schema, hãy tạo file migration mới theo đúng thứ tự số trong `server/src/migration/`.
 
-Không sửa nội dung migration đã chạy. Khi cần thay đổi database, tạo file mới,
-ví dụ `003_add_phone_to_users.sql`.
+Để tạo tài khoản Admin ban đầu (nếu chưa có):
 
-## Chạy ứng dụng
+```bash
+cd server
+npm run admin:bootstrap
+```
 
-Terminal 1:
+### 4. Khởi động ứng dụng
+
+Mở 2 terminal:
+
+**Terminal 1 — Backend:**
 
 ```bash
 cd server
 npm start
 ```
 
-Terminal 2:
+**Terminal 2 — Frontend:**
 
 ```bash
 cd client
 npm run dev
 ```
 
-Frontend: `http://localhost:5173/`
-Health check: `GET http://localhost:3000/api/health`
+- Frontend: `http://localhost:5173/`
+- Backend health check: `http://localhost:3000/api/health`
 
-## Authentication API
+## Hướng dẫn sử dụng
 
-| Method | Endpoint                      | Mục đích                                    |
-| ------ | ----------------------------- | ---------------------------------------------- |
-| POST   | `/api/auth/register`        | Đăng ký Customer và hash password          |
-| POST   | `/api/auth/login`           | Nhận access token và HttpOnly refresh cookie |
-| POST   | `/api/auth/refresh`         | Rotation refresh token                         |
-| POST   | `/api/auth/logout`          | Thu hồi refresh token và xóa cookie         |
-| POST   | `/api/auth/forgot-password` | Tạo reset token có thời hạn                |
-| POST   | `/api/auth/reset-password`  | Đổi password bằng reset token               |
-| POST   | `/api/auth/change-password` | Đổi password khi đã đăng nhập           |
+Hệ thống chia giao diện và quyền thao tác theo 5 vai trò:
 
-Payload cho các luồng mật khẩu:
+| Vai trò | Chức năng chính |
+| :--- | :--- |
+| **Customer** (Khách hàng) | Đăng ký/đăng nhập (xác thực email OTP), duyệt/tìm sách, xem Flash Sale, thêm giỏ hàng & yêu thích, ghim vị trí giao hàng trên bản đồ để tính phí vận chuyển, đặt hàng & thanh toán, theo dõi lịch sử đơn, đánh giá sách, đăng bài cộng đồng và chat với chi nhánh. |
+| **Employee** (Nhân viên) | Hỗ trợ xử lý đơn hàng tại chi nhánh, chat tư vấn khách hàng và trao đổi nội bộ với Manager. |
+| **Manager** (Quản lý chi nhánh) | Quản lý tồn kho và nhân sự thuộc chi nhánh phụ trách, duyệt/xử lý đơn hàng và phân công giao hàng nội bộ. |
+| **Shipper** (Giao hàng) | Xem danh sách đơn được phân công, xem bản đồ điểm giao hàng, cập nhật trạng thái giao và tải ảnh bằng chứng giao hàng (Proof of Delivery). |
+| **Admin** (Quản trị viên) | Quản lý sách (hỗ trợ tra cứu/quét ISBN), danh mục, chi nhánh (kèm ghim tọa độ bản đồ), chính sách phí giao hàng theo km, khuyến mãi/Flash Sale, người dùng/nhân sự, đánh giá, Audit Log và dashboard thống kê doanh thu/đơn hàng. |
 
-- `POST /api/auth/forgot-password`: `{ "email": "..." }`
-- `POST /api/auth/reset-password`: `{ "token": "...", "password": "...", "confirmPassword": "..." }`
-- `POST /api/auth/change-password`: `{ "currentPassword": "...", "newPassword": "...", "confirmPassword": "..." }`
+## Kiểm thử & build
 
-Endpoint `change-password` yêu cầu `Authorization: Bearer <accessToken>`.
-| GET | `/api/users/me` | Lấy user hiện tại bằng Bearer access token |
-| GET | `/api/users/admin-check` | Route chỉ dành cho Admin |
-
-Tài khoản đăng ký mới có role `Customer`. Có thể cấp quyền Admin bằng SQL:
-
-```sql
-UPDATE dbo.Users SET isAdmin = 1 WHERE email = 'admin@example.com';
-```
-
-Để bật email reset password, tự điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
-`SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` và `CLIENT_URL` trong `server/.env`.
-Không chạy migration tự động khi khởi động ứng dụng; sau khi kiểm tra trạng thái,
-chạy `npm run migration:run` thủ công.
-
-## Kiểm thử & Đảm bảo chất lượng
-
-Dự án triển khai kiểm thử tự động theo **5 tầng** (`Unit`, `Integration`, `API`, `UI/Component`, `NFR Security`) kết hợp kiểm thử thủ công bổ sung, chạy độc lập không cần kết nối SQL Server qua cơ chế stub/mock và tự động hóa trên **GitHub Actions** (`.github/workflows/ci.yml`).
-
-### Công nghệ kiểm thử
-
-- **Backend**: Node.js built-in test runner (`node --test`), `supertest` (API & Security HTTP test), `c8` (đo coverage), `eslint`.
-- **Frontend**: `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom`, `@vitest/coverage-v8` (đo coverage), `eslint`.
-
-### Chạy kiểm thử Backend (`server/`)
+**Backend (`server/`):**
 
 ```bash
 cd server
 npm test
-npm run test:unit
-npm run test:integration
-npm run test:api
-npm run test:nfr
-npm run test:coverage
 npm run lint
 ```
 
-### Chạy kiểm thử Frontend (`client/`)
+**Frontend (`client/`):**
 
 ```bash
 cd client
 npm test
-npm run test:coverage
 npm run lint
 npm run build
 ```
 
-### Tài liệu & Bằng chứng kiểm thử (`docs/testing/`)
-
-- [Kế hoạch kiểm thử (`test-plan.md`)](docs/testing/test-plan.md)
-- [Bộ Test Case &amp; Ma trận truy vết AC (`test-cases.md`)](docs/testing/test-cases.md)
-- [Danh sách lỗi &amp; Vòng đời xử lý (`defect-log.md`)](docs/testing/defect-log.md)
-- [Bằng chứng thực thi &amp; Coverage (`execution-evidence.md`)](docs/testing/execution-evidence.md)
+Tài liệu kiểm thử chi tiết nằm tại [`docs/testing/`](docs/testing/).
