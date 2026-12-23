@@ -39,12 +39,6 @@ export default function Header({
     }
   }
 
-  const accountDisplayLabel = user?.fullName
-    ? user.fullName.length > 12
-      ? 'Tài khoản'
-      : user.fullName
-    : user?.email || 'Tài khoản'
-
   return (
     <header className="lumina-header-root">
       <div className="lumina-topbar">
@@ -125,9 +119,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn home-pill ${activeTab === 'home' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'home', bookId: null })}
                 title="Trang chủ"
+                aria-label="Trang chủ"
               >
                 <MaterialCommunityIcon name="home-outline" className="pill-icon" size={16} />
-                <span className="pill-label">Trang chủ</span>
               </button>
             )}
 
@@ -137,9 +131,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn shop-pill ${activeTab === 'books' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'books', bookId: null })}
                 title="Cửa hàng sách"
+                aria-label="Cửa hàng sách"
               >
                 <BookIcon className="pill-icon" size={16} />
-                <span className="pill-label">Cửa hàng sách</span>
               </button>
             )}
 
@@ -149,9 +143,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn community-pill ${activeTab === 'community' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'community' })}
                 title="Cộng đồng đọc sách"
+                aria-label="Cộng đồng"
               >
                 <MaterialCommunityIcon name="account-group-outline" className="pill-icon" size={16} />
-                <span className="pill-label">Cộng đồng</span>
               </button>
             )}
 
@@ -161,9 +155,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn cart-pill ${activeTab === 'cart' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'cart' })}
                 title="Giỏ hàng"
+                aria-label="Giỏ hàng"
               >
                 <CartIcon className="pill-icon" size={16} />
-                <span className="pill-label">Giỏ hàng</span>
                 <span className="pill-badge">{cartBadgeCount}</span>
               </button>
             )}
@@ -174,9 +168,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn wishlist-pill ${activeTab === 'wishlist' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'wishlist' })}
                 title="Danh sách yêu thích"
+                aria-label="Yêu thích"
               >
                 <HeartIcon className="pill-icon" size={16} />
-                <span className="pill-label">Yêu thích</span>
                 <span className="pill-badge wishlist-badge">{wishlistBadgeCount}</span>
               </button>
             )}
@@ -187,9 +181,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn chat-pill ${activeTab === 'chat' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'chat' })}
                 title="Chat tư vấn"
+                aria-label="Chat"
               >
                 <MessageSquareIcon className="pill-icon" size={16} />
-                <span className="pill-label">Chat</span>
               </button>
             )}
 
@@ -199,9 +193,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn orders-pill ${activeTab === 'orders' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'orders' })}
                 title="Lịch sử đơn mua"
+                aria-label="Đơn mua"
               >
                 <PackageIcon className="pill-icon" size={16} />
-                <span className="pill-label">Đơn mua</span>
               </button>
             )}
 
@@ -211,9 +205,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn admin-pill ${activeTab === 'admin' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'admin' })}
                 title="Khu vực quản trị theo vai trò"
+                aria-label="Quản trị"
               >
                 <ShieldCheckIcon className="pill-icon" size={16} />
-                <span className="pill-label">Quản trị</span>
               </button>
             )}
 
@@ -223,9 +217,9 @@ export default function Header({
                 className={`lumina-nav-pill-btn shipper-pill ${activeTab === 'shipper' ? 'active' : ''}`}
                 onClick={() => navigateTo({ tab: 'shipper' })}
                 title="Đơn giao được phân công"
+                aria-label="Giao hàng"
               >
                 <PackageIcon className="pill-icon" size={16} />
-                <span className="pill-label">Giao hàng</span>
               </button>
             )}
 
@@ -236,9 +230,9 @@ export default function Header({
               className={`lumina-nav-pill-btn account-pill ${activeTab === 'account' ? 'active' : ''}`}
               onClick={() => navigateTo({ tab: 'account' })}
               title="Tài khoản cá nhân"
+              aria-label="Tài khoản"
             >
               <UserIcon className="pill-icon" size={16} />
-              <span className="pill-text-truncate">{accountDisplayLabel}</span>
             </button>
           </nav>
         </div>
