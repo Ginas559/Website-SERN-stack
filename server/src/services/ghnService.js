@@ -54,7 +54,9 @@ async function resolveActiveBranchOrigin(branchId) {
         address: branch.address,
         provinceName: branch.province_name,
         districtName: branch.district_name,
-        wardName: branch.ward_name
+        wardName: branch.ward_name,
+        lat: branch.lat === null || branch.lat === undefined ? null : Number(branch.lat),
+        lng: branch.lng === null || branch.lng === undefined ? null : Number(branch.lng)
     };
 }
 
@@ -236,7 +238,9 @@ async function calculateShippingFee({
     orderTotal = 0,
     provinceId = null,
     address = "",
-    branchId = null
+    branchId = null,
+    customerLat = null,
+    customerLng = null
 }) {
     const origin = await resolveActiveBranchOrigin(branchId);
     const addressSelection = await validateAddressSelection({
@@ -254,7 +258,9 @@ async function calculateShippingFee({
             provinceName: addressSelection.provinceName,
             districtName: addressSelection.districtName,
             wardName: addressSelection.wardName,
-            origin
+            origin,
+            customerLat,
+            customerLng
         });
         const distanceRule = resolveDistanceFeeRule(storePolicy);
         const distancePricing = distance.distanceKm === null
@@ -273,8 +279,10 @@ async function calculateShippingFee({
             distanceDurationMin: distance.durationMin,
             distanceSource: distance.source,
             isDistanceApproximate: distance.isApproximate,
+            customerLocation: distance.customerLocation || null,
+            originLocation: distance.originLocation || null,
             perKmFee: distanceRule.perKmFee,
-            minFee: distanceRule.minFee,
+            minFee: 0,
             distanceFee: distancePricing ? distancePricing.fee : null,
             rawFeeData: null
         };

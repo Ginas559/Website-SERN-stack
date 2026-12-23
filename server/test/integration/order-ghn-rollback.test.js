@@ -148,7 +148,9 @@ describe("Integration: compensate GHN shipment when order persistence fails", ()
             address: "1 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh",
             phone: "0900000000",
             districtName: "TP. Thủ Đức",
-            provinceName: "TP. Hồ Chí Minh"
+            provinceName: "TP. Hồ Chí Minh",
+            lat: null,
+            lng: null
         });
         assert.deepEqual(stockCalls, [
             { type: "preflight", branchId: 1, bookIds: [1] },

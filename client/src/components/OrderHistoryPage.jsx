@@ -8,6 +8,7 @@ import shippingService from '../services/shippingService'
 import { getPaymentMethodLabel } from '../utils/pricing'
 import { MaterialCommunityIcon } from './common/Icons'
 import DeliveryProofViewer from './DeliveryProofViewer'
+import LocationPinPicker from './LocationPinPicker'
 import './OrderHistory.css'
 
 function formatCurrency(amount) {
@@ -161,6 +162,7 @@ function OrderHistoryPage({
   const [reviewFeedback, setReviewFeedback] = useState('')
   const [toast, setToast] = useState(null)
   const [copiedOrderId, setCopiedOrderId] = useState(null)
+  const [expandedMapOrderId, setExpandedMapOrderId] = useState(null)
   const toastTimerRef = useRef(null)
   const copiedGhnTimerRef = useRef(null)
   const copiedOrderTimerRef = useRef(null)
@@ -821,6 +823,56 @@ function OrderHistoryPage({
                       <strong>Địa chỉ:</strong> {order.shippingAddress || order.shipping_address || order.address || ghnInfo.address || ghnInfo.shippingAddress || '---'}
                       <br />
                       <strong>Phương thức:</strong> {getPaymentMethodLabel(order.payment_method, 'full')}
+                      {(() => {
+                        const dLat = Number(order.delivery_lat ?? order.deliveryLat)
+                        const dLng = Number(order.delivery_lng ?? order.deliveryLng)
+                        const hasDeliveryPin = Number.isFinite(dLat) && Number.isFinite(dLng)
+                        if (!hasDeliveryPin) return null
+                        const bSnap = ghnInfo?.branchSnapshot
+                        const bLat = Number(bSnap?.lat ?? order.current_branch_lat)
+                        const bLng = Number(bSnap?.lng ?? order.current_branch_lng)
+                        const originPoint = Number.isFinite(bLat) && Number.isFinite(bLng) ? { lat: bLat, lng: bLng } : null
+                        const savedKm = order.distance_km ?? order.distanceKm ?? ghnInfo?.distanceKm
+                        const isMapOpen = expandedMapOrderId === order.id
+                        return (
+                          <div style={{ marginTop: '10px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedMapOrderId(isMapOpen ? null : order.id)}
+                              style={{
+                                padding: '5px 10px',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                color: '#0b6d85',
+                                background: '#eef8fb',
+                                border: '1px solid #b8dde8',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isMapOpen ? 'Ẩn bản đồ đã ghim ▲' : 'Xem bản đồ đã ghim ▼'}
+                            </button>
+                            {savedKm !== null && savedKm !== undefined && Number.isFinite(Number(savedKm)) && (
+                              <span style={{ marginLeft: '8px', fontSize: '12px', color: '#57606a' }}>
+                                ({Number(savedKm).toFixed(1)} km)
+                              </span>
+                            )}
+                            {isMapOpen && (
+                              <div style={{ marginTop: '8px', width: '100%', minWidth: '320px', maxWidth: '640px' }}>
+                                <LocationPinPicker
+                                  value={{ lat: dLat, lng: dLng }}
+                                  origin={originPoint}
+                                  editable={false}
+                                  height={280}
+                                  pinLabel="Vị trí giao hàng đã ghim"
+                                  originLabel="Chi nhánh giao hàng"
+                                  helperText="Vị trí đã lưu cố định lúc đặt đơn (chỉ xem)."
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })()}
                       {ghnInfo.ghnDispatchError && (
                         <p role="alert" style={{ color: '#b42318', margin: '8px 0 0' }}>
                           {ghnInfo.ghnDispatchError}

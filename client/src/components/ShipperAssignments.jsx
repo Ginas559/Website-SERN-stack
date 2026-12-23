@@ -3,41 +3,13 @@ import L from 'leaflet'
 import shipperService from '../services/shipperService'
 import { validateImageFile } from '../utils/imageUpload'
 import DeliveryProofViewer from './DeliveryProofViewer'
+import { createPinIcon } from '../utils/mapPinIcon'
 import { MaterialCommunityIcon } from './common/Icons'
 import './ShipperAssignments.css'
 import 'leaflet/dist/leaflet.css'
 
 const SHOP_ADDRESS = 'Số 1 Võ Văn Ngân, Phường Linh Chiểu, Thành phố Thủ Đức, Hồ Chí Minh'
 const SHOP_COORDINATES = [10.8496, 106.7721]
-// KAN-204: fallback khu vực theo 25 quận/huyện TP.HCM, toạ độ khớp HCM_AREA_POINTS phía server.
-// Thứ tự quan trọng: "quận 10/11/12" phải đứng trước "quận 1" vì khớp theo includes.
-const AREA_FALLBACKS = [
-  { keywords: ['long truong'], point: [10.8028, 106.8298], label: 'Khu vực Phường Long Trường, Thành phố Thủ Đức' },
-  { keywords: ['tang nhon phu'], point: [10.8418, 106.7896], label: 'Khu vực Phường Tăng Nhơn Phú, Thành phố Thủ Đức' },
-  { keywords: ['phuoc long b'], point: [10.8171, 106.7795], label: 'Khu vực Phường Phước Long B, Thành phố Thủ Đức' },
-  { keywords: ['quan 12'], point: [10.8672, 106.6539], label: 'Khu vực Quận 12, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 11'], point: [10.7638, 106.6434], label: 'Khu vực Quận 11, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 10'], point: [10.7746, 106.6669], label: 'Khu vực Quận 10, Thành phố Hồ Chí Minh' },
-  { keywords: ['go vap'], point: [10.8386, 106.6653], label: 'Khu vực Quận Gò Vấp, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh thanh'], point: [10.8106, 106.7092], label: 'Khu vực Quận Bình Thạnh, Thành phố Hồ Chí Minh' },
-  { keywords: ['tan binh'], point: [10.8015, 106.6526], label: 'Khu vực Quận Tân Bình, Thành phố Hồ Chí Minh' },
-  { keywords: ['tan phu'], point: [10.7907, 106.6282], label: 'Khu vực Quận Tân Phú, Thành phố Hồ Chí Minh' },
-  { keywords: ['phu nhuan'], point: [10.7948, 106.6763], label: 'Khu vực Quận Phú Nhuận, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh tan'], point: [10.7655, 106.6039], label: 'Khu vực Quận Bình Tân, Thành phố Hồ Chí Minh' },
-  { keywords: ['binh chanh'], point: [10.6873, 106.5917], label: 'Khu vực Huyện Bình Chánh, Thành phố Hồ Chí Minh' },
-  { keywords: ['hoc mon'], point: [10.8892, 106.5953], label: 'Khu vực Huyện Hóc Môn, Thành phố Hồ Chí Minh' },
-  { keywords: ['cu chi'], point: [11.0067, 106.4932], label: 'Khu vực Huyện Củ Chi, Thành phố Hồ Chí Minh' },
-  { keywords: ['nha be'], point: [10.6953, 106.7049], label: 'Khu vực Huyện Nhà Bè, Thành phố Hồ Chí Minh' },
-  { keywords: ['can gio'], point: [10.4111, 106.9547], label: 'Khu vực Huyện Cần Giờ, Thành phố Hồ Chí Minh' },
-  { keywords: ['thu duc'], point: [10.8698, 106.7527], label: 'Khu vực Thành phố Thủ Đức, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 1'], point: [10.7769, 106.7009], label: 'Khu vực Quận 1, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 3'], point: [10.7843, 106.6844], label: 'Khu vực Quận 3, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 4'], point: [10.7578, 106.7013], label: 'Khu vực Quận 4, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 5'], point: [10.754, 106.6634], label: 'Khu vực Quận 5, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 6'], point: [10.7481, 106.6352], label: 'Khu vực Quận 6, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 7'], point: [10.7327, 106.7217], label: 'Khu vực Quận 7, Thành phố Hồ Chí Minh' },
-  { keywords: ['quan 8'], point: [10.7241, 106.6286], label: 'Khu vực Quận 8, Thành phố Hồ Chí Minh' },
-]
 
 function normalizeAddress(value) {
   return String(value || '')
@@ -147,11 +119,15 @@ export default function ShipperAssignments() {
       assignmentId: assignment.id,
       address: shippingInfo.address,
       name: shippingInfo.receiverName,
-      distanceKm: shippingInfo.distanceKm ?? null,
+      distanceKm: order.distance_km ?? order.distanceKm ?? shippingInfo.distanceKm ?? null,
       distanceApproximate: Boolean(shippingInfo.isDistanceApproximate),
+      deliveryLat: order.delivery_lat ?? order.deliveryLat ?? shippingInfo.lat ?? null,
+      deliveryLng: order.delivery_lng ?? order.deliveryLng ?? shippingInfo.lng ?? null,
       branchName: order.branchName || shipperBranch?.name || null,
       branchCode: order.branchCode || shipperBranch?.code || null,
       branchAddress: order.branchAddress || shipperBranch?.address || SHOP_ADDRESS,
+      branchLat: order.branchLat ?? order.current_branch_lat ?? shipperBranch?.lat ?? null,
+      branchLng: order.branchLng ?? order.current_branch_lng ?? shipperBranch?.lng ?? null,
     })
   }, [shipperBranch])
 
@@ -256,15 +232,6 @@ export default function ShipperAssignments() {
           matchedAddress: SHOP_ADDRESS,
         })
       }
-      const normalizedAddress = cacheKey
-      const areaFallback = AREA_FALLBACKS.find((item) => item.keywords.every((keyword) => normalizedAddress.includes(keyword)))
-      if (areaFallback) {
-        return storeResult({
-          point: areaFallback.point,
-          approximate: true,
-          matchedAddress: areaFallback.label,
-        })
-      }
       const withoutHouseNumber = rawAddress
         .replace(/^số\s+\d+[a-z]?\s*/i, '')
         .replace(/^\d+[a-z]?\s+(?=[^,]+,)/i, '')
@@ -302,7 +269,18 @@ export default function ShipperAssignments() {
     const originAddress = mapTarget.branchAddress || SHOP_ADDRESS
     const originTitle = `${mapTarget.branchName || 'BookStore'}${mapTarget.branchCode ? ` (${mapTarget.branchCode})` : ''}`
 
+    const hasSnapshotCoord = (lat, lng) => {
+      const nLat = Number(lat)
+      const nLng = Number(lng)
+      return lat !== null && lat !== undefined && lng !== null && lng !== undefined
+        && Number.isFinite(nLat) && Number.isFinite(nLng)
+        && nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180
+    }
+
     const resolveOrigin = async () => {
+      if (hasSnapshotCoord(mapTarget.branchLat, mapTarget.branchLng)) {
+        return { point: [Number(mapTarget.branchLat), Number(mapTarget.branchLng)], approximate: false }
+      }
       if (normalizeAddress(originAddress) === normalizeAddress(SHOP_ADDRESS)) {
         return { point: SHOP_COORDINATES, approximate: false }
       }
@@ -317,14 +295,20 @@ export default function ShipperAssignments() {
     const runMapFlow = async () => {
       const origin = await resolveOrigin()
       if (cancelled) return
-      const originMarker = L.marker(origin.point).addTo(map).bindPopup(`${originTitle}<br>${originAddress}`).openPopup()
-      const customerLocation = await geocode(mapTarget.address, 'Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ')
+      const originMarker = L.marker(origin.point, { icon: createPinIcon('#1a73e8', 'S') }).addTo(map).bindPopup(`${originTitle}<br>${originAddress}`).openPopup()
+      const customerLocation = hasSnapshotCoord(mapTarget.deliveryLat, mapTarget.deliveryLng)
+        ? {
+            point: [Number(mapTarget.deliveryLat), Number(mapTarget.deliveryLng)],
+            approximate: false,
+            matchedAddress: mapTarget.address || 'Vị trí khách hàng đã ghim',
+          }
+        : await geocode(mapTarget.address, 'Không tìm thấy vị trí giao hàng. Hãy kiểm tra lại địa chỉ')
       if (cancelled || !customerLocation) return
       const customerPoint = customerLocation.point
       const sameAsOrigin = normalizeAddress(String(mapTarget.address || '')) === normalizeAddress(originAddress)
       const customerMarker = sameAsOrigin
         ? L.circleMarker(customerPoint, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#e11d48', fillOpacity: 1 })
-        : L.marker(customerPoint)
+        : L.marker(customerPoint, { icon: createPinIcon('#d93025', 'G') })
       customerMarker.addTo(map).bindPopup(`Địa chỉ khách: ${customerLocation.matchedAddress}`).openPopup()
       if (sameAsOrigin) {
         map.setView(customerPoint, 16)
@@ -337,7 +321,7 @@ export default function ShipperAssignments() {
       const route = routeData.routes?.[0]
       if (!route) throw new Error('Không tìm thấy tuyến đường phù hợp.')
       if (cancelled) return
-      routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 6, opacity: 0.85 } }).addTo(map)
+      routeLayerRef.current = L.geoJSON(route.geometry, { style: { color: '#008fa3', weight: 5, opacity: 0.9 } }).addTo(map)
       map.fitBounds(routeLayerRef.current.getBounds(), { padding: [24, 24] })
       setRouteSummary({
         distance: (route.distance / 1000).toFixed(1),
@@ -635,11 +619,26 @@ export default function ShipperAssignments() {
             <p>Vui lòng tải lên 1 ảnh minh chứng giao hàng trước khi xác nhận hoàn tất.</p>
             <div className="shipper-pod-section">
               {completeTarget.order?.deliveryProofImage ? (
-                <DeliveryProofViewer
-                  imageUrl={completeTarget.order.deliveryProofImage}
-                  title="Ảnh minh chứng đã tải lên"
-                  compact
-                />
+                <>
+                  <DeliveryProofViewer
+                    imageUrl={completeTarget.order.deliveryProofImage}
+                    title="Ảnh minh chứng đã tải lên"
+                    compact
+                  />
+                  <label className="shipper-pod-upload-label" style={{ marginTop: '8px' }}>
+                    <span className="shipper-pod-upload-title">
+                      <MaterialCommunityIcon name="image-outline" size={18} />
+                      {proofUploading ? 'Đang tải ảnh mới...' : 'Chọn ảnh khác (thay thế ảnh trên)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={proofUploading || busyId === completeTarget.id}
+                      onChange={handleProofFileChange}
+                      aria-label="Chọn ảnh minh chứng giao hàng khác"
+                    />
+                  </label>
+                </>
               ) : (
                 <label className="shipper-pod-upload-label">
                   <span className="shipper-pod-upload-title">
