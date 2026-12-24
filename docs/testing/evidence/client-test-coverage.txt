@@ -1,0 +1,127 @@
+﻿
+> client@0.0.0 test:coverage
+> vitest run --coverage
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mD:/Desktop_D/CCNPMM/editTestAzota/LamPhanRia/source_code_DevNewest/client[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+node.exe : Not implemented: Window's scrollTo() method
+At line:1 char:1
++ & "C:\nvm4w\nodejs/node.exe" "C:\nvm4w\nodejs/node_modules/npm/bin/np ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Not implemented...rollTo() method:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ [32m✓[39m src/test/navigationHistory.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1134[2mms[22m[39m
+   [32m✓[39m Employee order navigation [2m(2)[22m
+     [33m[2m✓[22m[39m shows the employee order navigation only for Employees[33m 735[2mms[22m[39m
+   [32m✓[39m Manager staff navigation [2m(3)[22m
+     [33m[2m✓[22m[39m shows the staff navigation only for Managers and navigates to the staff page[33m 377[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/adminShippingPromotion.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1496[2mms[22m[39m
+   [32m✓[39m Admin shipping promotion configuration [2m(1)[22m
+     [33m[2m✓[22m[39m creates an explicit fixed-amount shipping voucher[33m 1491[2mms[22m[39m
+ [32m✓[39m src/test/employeeOrdersPage.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1456[2mms[22m[39m
+   [32m✓[39m EmployeeOrdersPage [2m(2)[22m
+     [33m[2m✓[22m[39m blocks paid VNPAY cancellation in the employee UI[33m 882[2mms[22m[39m
+     [33m[2m✓[22m[39m loads branch orders and submits status without a client branch identifier[33m 569[2mms[22m[39m
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ [32m✓[39m src/test/adminOrderTable.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1454[2mms[22m[39m
+   [32m✓[39m Admin order detail voucher breakdown [2m(3)[22m
+     [33m[2m✓[22m[39m shows the Flash Sale and captured original/unit prices in the order snapshot[33m 810[2mms[22m[39m
+ [32m✓[39m src/test/checkoutPromotions.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2848[2mms[22m[39m
+   [32m✓[39m Checkout shipping promotions [2m(5)[22m
+     [33m[2m✓[22m[39m shows the Flash Sale label, reduced unit price and crossed-out base price[33m 318[2mms[22m[39m
+     [33m[2m✓[22m[39m applies one product voucher and one shipping voucher using the current quote[33m 1456[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks applying a shipping voucher until a verified shipping quote exists[33m 381[2mms[22m[39m
+     [33m[2m✓[22m[39m requires an explicit branch choice and submits the selected branchId[33m 552[2mms[22m[39m
+ [32m✓[39m src/test/flashSale.test.jsx [2m([22m[2m9 tests[22m[2m)[22m[33m 2080[2mms[22m[39m
+   [32m✓[39m Flash Sale [2m(9)[22m
+     [33m[2m✓[22m[39m shows a compact real-time HH:MM:SS sale countdown[33m 383[2mms[22m[39m
+     [33m[2m✓[22m[39m persists the Flash Sale price when a guest adds from book detail[32m 300[2mms[22m[39m
+ [32m✓[39m src/test/components.test.jsx [2m([22m[2m11 tests[22m[2m)[22m[33m 2237[2mms[22m[39m
+   [32m✓[39m Client UI/Component Flow Tests [2m(11)[22m
+     [33m[2m✓[22m[39m TC-FE-UI-01: CartSummary hien thi mien phi ship, trang thai nut checkout va goi callback[33m 594[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-UI-AUDIT-02: Audit Log gui filter va phan trang[33m 309[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-UI-AUDIT-02B: Audit Log loc duoc cac hanh dong chi nhan[33m 385[2mms[22m[39m
+ [32m✓[39m src/test/managerStaffPage.test.jsx [2m([22m[2m7 tests[22m[2m)[22m[33m 3961[2mms[22m[39m
+   [32m✓[39m ManagerStaffPage [2m(7)[22m
+     [33m[2m✓[22m[39m loads the manager-scoped endpoint without sending branchId and renders staff status[33m 504[2mms[22m[39m
+     [33m[2m✓[22m[39m debounces search and sends the current page and search term[33m 871[2mms[22m[39m
+     [33m[2m✓[22m[39m shows loading, error, retry, and empty states[33m 796[2mms[22m[39m
+     [33m[2m✓[22m[39m does not allow an older search response to replace the latest results[33m 1328[2mms[22m[39m
+ [32m✓[39m src/test/appBuyNow.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2336[2mms[22m[39m
+   [32m✓[39m Buy Now flow [2m(3)[22m
+     [33m[2m✓[22m[39m persists the book to guestCart for a guest and opens the cart[33m 1012[2mms[22m[39m
+     [33m[2m✓[22m[39m adds the selected book to the authenticated cart API before opening the cart[33m 584[2mms[22m[39m
+     [33m[2m✓[22m[39m stays on the book page and shows an error if adding to the account cart fails[33m 735[2mms[22m[39m
+ [32m✓[39m src/test/cartSlice.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 82[2mms[22m[39m
+ [32m✓[39m src/test/guestCartFlashSale.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 748[2mms[22m[39m
+   [32m✓[39m Guest cart Flash Sale pricing [2m(2)[22m
+     [33m[2m✓[22m[39m refreshes visible line, subtotal and local cart data from the server sale price[33m 475[2mms[22m[39m
+ [32m✓[39m src/test/wishlistSlice.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 67[2mms[22m[39m
+ [32m✓[39m src/test/adminShippingPolicyCard.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1570[2mms[22m[39m
+   [32m✓[39m AdminShippingPolicyCard UI Flow [2m(3)[22m
+     [33m[2m✓[22m[39m TC-FE-POL-01: tải chính sách hiện tại và hiển thị đúng phí chuẩn cùng ngưỡng freeship[33m 749[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-POL-02: hiển thị cảnh báo rủi ro cao khi đặt phí 0đ và mở modal xác nhận trước khi lưu[33m 441[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-POL-03: lưu trực tiếp thay đổi hợp lệ không có rủi ro và gọi onShowToast[33m 374[2mms[22m[39m
+ [32m✓[39m src/test/orderHistoryFlashSale.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 688[2mms[22m[39m
+   [32m✓[39m OrderHistoryPage Flash Sale & VNPAY Display [2m(1)[22m
+     [33m[2m✓[22m[39m TC-FE-ORDHIST-01: hiển thị đơn VNPAY đã thanh toán cùng snapshot Flash Sale và tách 2 voucher[33m 670[2mms[22m[39m
+ [32m✓[39m src/test/shipperAssignments.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1915[2mms[22m[39m
+   [32m✓[39m ShipperAssignments UI Flow [2m(2)[22m
+     [33m[2m✓[22m[39m TC-FE-SHIPPER-01: tải danh sách đơn phân công, hiển thị tổng quan và lọc theo trạng thái[33m 1420[2mms[22m[39m
+     [33m[2m✓[22m[39m TC-FE-SHIPPER-02: xác nhận nhận đơn ASSIGNED gọi shipperService.acceptAssignment[33m 490[2mms[22m[39m
+ [32m✓[39m src/test/pricing.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+ [32m✓[39m src/test/appQuickSearch.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 751[2mms[22m[39m
+   [32m✓[39m App header quick search [2m(2)[22m
+     [33m[2m✓[22m[39m applies the submitted search term to the public books API query[33m 520[2mms[22m[39m
+ [32m✓[39m src/test/adminStaffAccount.test.jsx [2m([22m[2m8 tests[22m[2m)[22m[33m 13438[2mms[22m[39m
+   [32m✓[39m AdminStaffAccountModal [2m(8)[22m
+     [33m[2m✓[22m[39m prefills the Manager role and the branch it was opened from[33m 3178[2mms[22m[39m
+     [33m[2m✓[22m[39m submits the selected staff role and clears the password after success[33m 2527[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks invalid CCCD and keeps the modal open with API errors[33m 2770[2mms[22m[39m
+     [33m[2m✓[22m[39m disables repeated submission while the create request is pending[33m 2645[2mms[22m[39m
+     [33m[2m✓[22m[39m requires an explicitly selected branch before allowing submission[33m 1863[2mms[22m[39m
+ [32m✓[39m src/test/adminBranches.test.jsx [2m([22m[2m24 tests[22m[2m)[22m[33m 12685[2mms[22m[39m
+   [32m✓[39m Admin branch CRUD and inventory [2m(18)[22m
+     [33m[2m✓[22m[39m creates an HCMC-only branch and keeps new branches inactive[33m 2448[2mms[22m[39m
+     [33m[2m✓[22m[39m updates a branch and displays activation guard errors from the API[33m 1001[2mms[22m[39m
+     [33m[2m✓[22m[39m shows delete guard errors and does not dismiss confirmation on failure[33m 322[2mms[22m[39m
+     [33m[2m✓[22m[39m loads, searches, filters low stock, paginates and updates branch quantities[33m 1254[2mms[22m[39m
+     [33m[2m✓[22m[39m announces a saved quantity and updates the row in place without refetching the page[33m 581[2mms[22m[39m
+     [33m[2m✓[22m[39m surfaces the server rejection when a branch was deactivated in another session[33m 409[2mms[22m[39m
+     [33m[2m✓[22m[39m shows loading and empty inventory states and retries a failed request[33m 526[2mms[22m[39m
+     [33m[2m✓[22m[39m prevents duplicate branch submissions while a create request is pending[33m 1238[2mms[22m[39m
+     [33m[2m✓[22m[39m filters overview requests by branch and labels metrics without branch attribution[33m 528[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the same overview header structure for all-system and branch filters[33m 410[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the branch filter while the overview time range and grouping change[33m 999[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the initial stock field writable for a new book[33m 1638[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m      Tests [22m [1m[32m101 passed[39m[22m[90m (101)[39m
+[2m   Start at [22m 21:25:58
+[2m   Duration [22m 20.75s[2m (environment 47%, tests 26%, import 11%, setup 10%, transform 5%, worker 1%)[22m
+
+[2mEnvironment [22m [33mjsdom was created 19 times[39m[2m · 91.80s total, 47% of tracked time[22m
+[2m            [22m [2mcreate it once per worker with [22m[33mpool: 'vmThreads'[39m[2m (keeps per-file isolation) or [22m[33misolate: false[39m[2m (shares it across files)[22m
+[2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-environments[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   75.09 |    65.11 |   72.86 |    76.6 |                   
+ components        |   70.51 |    64.17 |   68.83 |   72.22 |                   
+  ...SalePanel.jsx |   75.26 |    54.79 |      75 |   79.26 | ...11-120,141,221 
+  ...olicyCard.jsx |   63.69 |     67.3 |   64.28 |   64.58 | ...50-351,372,410 
+  BookCard.jsx     |   76.81 |    65.11 |   61.11 |   79.66 | ...97,101,106-114 
+  CartSummary.jsx  |     100 |    83.33 |     100 |     100 | 51                
+  EmptyCart.jsx    |     100 |      100 |     100 |     100 |                   
+ store/slices      |    75.2 |    62.74 |   69.69 |   75.63 |                   
+  cartSlice.js     |    75.2 |    62.74 |   69.69 |   75.63 | ...32-238,250-252 
+ utils             |   89.69 |    70.51 |   94.73 |   91.39 |                   
+  pricing.js       |   89.69 |    70.51 |   94.73 |   91.39 | ...96,124,147,160 
+-------------------|---------|----------|---------|---------|-------------------

@@ -1,0 +1,358 @@
+﻿
+> server@1.0.0 test:coverage
+> c8 --reporter=text --reporter=html --reporter=json-summary --include=src/utils/** --include=src/middleware/** --include=src/services/authService.js --include=src/services/cartService.js --include=src/services/paymentService.js --include=src/services/discountService.js --include=src/services/auditLogService.js --include=src/services/flashSaleService.js --include=src/services/storePolicyService.js node --test test/unit/*.test.js test/integration/*.test.js test/api/*.test.js test/nfr/*.test.js
+
+◇ injected env (28) from .env
+▶ API: Admin staff account creation
+  ✔ TC-API-STAFF-01: chi Admin duoc goi endpoint tao staff (89.0166ms)
+  ✔ TC-API-STAFF-02: Admin tao duoc ba role va response khong chua du lieu bi mat (1707.1109ms)
+  ✔ TC-API-STAFF-03: tu choi role Admin/Customer va payload khong hop le (242.9736ms)
+  ✔ rejects missing, null, malformed, nonexistent, inactive, and deleted branches (171.4961ms)
+✔ API: Admin staff account creation (2215.5254ms)
+◇ injected env (28) from .env
+▶ API: Branches, Flash Sales, Shipping & Store Policies
+  ✔ TC-API-BRANCH-01: public GET /api/branches và GET /api/branches/:id trả dữ liệu & chặn ID sai (400) (83.7432ms)
+  ✔ TC-API-BRANCH-02: POST /api/admin/branches phân quyền Admin, chặn payload sai (400) và tạo thành công (201) (85.2499ms)
+Audit log recording failed after business mutation. {
+  action: 'RESTORE_FLASH_SALE',
+  entityType: 'FLASH_SALE',
+  entityId: '1',
+  message: `The INSERT statement conflicted with the FOREIGN KEY constraint "FK_admin_audit_logs_actor". The conflict occurred in database "BookStore", table "dbo.Users", column 'id'.`
+}
+  ✔ TC-API-FS-01: /api/admin/flash-sales kiểm tra RBAC, validation (400) và CRUD/status (575.6114ms)
+  ✔ TC-API-SHIP-01: POST /api/shipping/calculate-fee validate đầu vào (400) và trả báo giá nội thành HCM (200) (43.9575ms)
+  ✔ TC-API-POL-01: /api/admin/store-policies/shipping phân quyền Admin, chặn số âm (400) và cập nhật (200) (29.6563ms)
+✔ API: Branches, Flash Sales, Shipping & Store Policies (822.5575ms)
+◇ injected env (28) from .env
+▶ API: Employee branch-scoped orders
+  ✔ restricts the branch order list and ignores client branchId (97.4267ms)
+  ✔ passes only the JWT Employee ID to the status service, never a client branch ID (64.3355ms)
+✔ API: Employee branch-scoped orders (164.2456ms)
+◇ injected env (28) from .env
+▶ API: Express endpoints (supertest)
+  ✔ TC-API-01: GET / va GET /api/health tra ve 200 OK (90.3118ms)
+  ✔ TC-API-02: GET route khong ton tai tra ve 404 (8.9892ms)
+  ✔ TC-API-03: POST auth chan payload khong hop le voi 400 (85.1483ms)
+  ✔ TC-API-04: Endpoint yeu cau dang nhap tra ve 401 khi thieu token (20.2128ms)
+  ✔ TC-API-05: GET /api/discounts tra ve danh sach tu model (10.3005ms)
+  ✔ TC-API-06: Admin endpoint phan quyen Customer va Admin (37.8338ms)
+  ✔ returns the specific conflict message when a Flash Sale overlaps another sale for the same book (21.8909ms)
+  ✔ rejects checkout payloads without expected unit prices before touching order services (17.7126ms)
+  ✔ TC-API-07: GET /api/books chan tham so sai voi 400 (23.5455ms)
+  ✔ TC-API-08: VNPAY IPN checksum sai tra ve RspCode 97 (10.6624ms)
+  ✔ TC-API-09: Shipper endpoint chan Customer voi 403 (8.6176ms)
+  ✔ passes the branch filter through the dashboard summary and rejects malformed branch IDs (20.2113ms)
+  ✔ TC-API-10: audit log chi cho Admin truy cap (20.9535ms)
+✔ API: Express endpoints (supertest) (380.1389ms)
+◇ injected env (28) from .env
+▶ API: Manager branch-scoped staff listing
+  ✔ allows only authenticated Managers based on the database role (104.4419ms)
+  ✔ uses the authenticated Manager ID and ignores client-supplied branchId (27.0652ms)
+  ✔ rejects a Manager whose database branch scope is invalid (14.4193ms)
+✔ API: Manager branch-scoped staff listing (148.4445ms)
+◇ injected env (28) from .env
+▶ API: checkout branch validation
+  ✔ requires branchId on authenticated order creation (117.6897ms)
+✔ API: checkout branch validation (119.5069ms)
+◇ injected env (28) from .env
+▶ Integration: authMiddleware + jwt + rateLimitMiddleware
+  ✔ TC-INT-AUTH-01: protect + jwt xac thuc token hop le va chan token thieu/bi khoa (13.3155ms)
+  ✔ TC-INT-AUTH-02: optionalAuth cho phep guest va bo qua token loi (2.7642ms)
+  ✔ TC-INT-AUTH-03: restrictTo chan role khong hop le voi 403 (0.9726ms)
+  ✔ TC-INT-AUTH-04: createRateLimiter chan request thu N+1 voi ma 429 va Retry-After (0.8845ms)
+✔ Integration: authMiddleware + jwt + rateLimitMiddleware (21.0445ms)
+▶ GHN concurrent shipping-order creation
+  ✔ reuses the in-flight request for the same client order code (6.736ms)
+✔ GHN concurrent shipping-order creation (9.6326ms)
+◇ injected env (28) from .env
+▶ Integration: cross-feature checkout (Multi-branch + Flash Sale + Vouchers + HCM Internal Shipping)
+  ✔ TC-INT-XFEAT-01: kết hợp chi nhánh HCM + Flash Sale + mã giảm hàng + mã ship + giao nội thành không âm phí ship (8.6321ms)
+  ✔ TC-INT-XFEAT-02: chặn checkout với mã 409 khi Flash Sale hết hạn trước khi tạo đơn dù có voucher (39.562ms)
+  ✔ TC-INT-XFEAT-03: rollback transaction sạch khi chi nhánh HCM bị tắt hoạt động giữa chừng (1.3109ms)
+✔ Integration: cross-feature checkout (Multi-branch + Flash Sale + Vouchers + HCM Internal Shipping) (51.3487ms)
+◇ injected env (28) from .env
+▶ Integration: compensate GHN shipment when order persistence fails
+  ✔ aborts before GHN shipping creation when reading branch stock fails (6.1527ms)
+  ✔ uses the selected branch for stock validation and transactional deduction (3.961ms)
+  ✔ cancels an already-created shipment when SQL order writes roll back (1.3239ms)
+  ✔ leaves the shipment for reconciliation when SQL commit outcome is uncertain (5.8184ms)
+  ✔ rechecks branch activity under the order transaction and cancels GHN if it changed (1.2389ms)
+✔ Integration: compensate GHN shipment when order persistence fails (20.8956ms)
+▶ Integration: branch inventory cancellation
+  ✔ restores stock to the order's original branch within the cancellation transaction (4.9015ms)
+  ✔ restores branch stock to inventory_branch_id when it differs from the processing branch (1.2367ms)
+  ✔ keeps cancellation restoration on aggregate stock for pre-F-01 orders (1.4272ms)
+  ✔ rolls back cancellation if branch stock cannot be restored (1.0983ms)
+✔ Integration: branch inventory cancellation (9.233ms)
+◇ injected env (28) from .env
+▶ Integration: orderService.createOrderFromCart
+  ✔ TC-INT-ORD-01: chan thong tin nguoi nhan va phuong thuc thanh toan khong hop le (4.2068ms)
+  ✔ TC-INT-ORD-02: chan gio hang khong ton tai, gio rong hoac sach vuot ton kho (0.9774ms)
+  ✔ stores the original price and Flash Sale discount on order line snapshots (5.5533ms)
+  ✔ blocks order creation when a Flash Sale expires after checkout began (26.9537ms)
+  ✔ TC-INT-ORD-03: phat hien sai lech phi van chuyen GHN (expectedShippingFee mismatch -> 409) (1.0351ms)
+✔ Integration: orderService.createOrderFromCart (40.6326ms)
+◇ injected env (28) from .env
+▶ Integration: order with product and shipping vouchers
+  ✔ TC-INT-ORD-PROMO-01: tinh tong, COD, phi GHN va ghi hai voucher tach biet (7.4673ms)
+✔ Integration: order with product and shipping vouchers (9.2931ms)
+▶ Integration: phi ship noi thanh lay theo quang duong
+  ✔ TC-INT-SHIPKM-01: 1.7km thi thu san 15000d, 7.2km thi 36000d, 14.2km thi tran 40000d (3.933ms)
+  ✔ TC-INT-SHIPKM-02: khong do duoc quang duong thi dung phi tieu chuan, khong chan bao gia (0.463ms)
+  ✔ TC-INT-SHIPKM-03: don dat nguong mien phi thi 0d du quang duong xa (0.3833ms)
+  ✔ TC-INT-SHIPKM-04: policy cu chi co 2 truong van ra phi theo km mac dinh (0.4237ms)
+  ✔ TC-INT-SHIPKM-05: dia chi va ten phuong/quan duoc chuyen xuong bo tinh quang duong (4.5943ms)
+✔ Integration: phi ship noi thanh lay theo quang duong (11.7135ms)
+◇ injected env (28) from .env
+▶ NFR Security: Auth, RBAC, Payload Limit & Integrity
+  ✔ TC-NFR-SEC-01: chan JWT token bi sua doi payload/signature (72.2988ms)
+  ✔ TC-NFR-SEC-02: chan leo thang dac quyen khi Customer truy cap route Admin (12.6874ms)
+{
+  method: 'POST',
+  path: '/api/auth/login',
+  statusCode: 413,
+  error: PayloadTooLargeError: request entity too large
+      at readStream (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\raw-body\index.js:163:17)
+      at getRawBody (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\raw-body\index.js:116:12)
+      at read (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\body-parser\lib\read.js:134:3)
+      at jsonParser (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\body-parser\lib\types\json.js:60:5)
+      at Layer.handleRequest (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\router\lib\layer.js:152:17)
+      at trimPrefix (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\router\index.js:342:13)
+      at D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\router\index.js:297:9
+      at processParams (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\router\index.js:582:12)
+      at next (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\router\index.js:291:5)
+      at cors (D:\Desktop_D\CCNPMM\editTestAzota\LamPhanRia\source_code_DevNewest\server\node_modules\cors\lib\index.js:188:7) {
+    expected: 15393,
+    length: 15393,
+    limit: 10240,
+    type: 'entity.too.large'
+  }
+}
+  ✔ TC-NFR-SEC-03: chan JSON payload vuot qua gioi han 10kb (chong DoS payload lon) (52.0242ms)
+  ✔ TC-NFR-SEC-04: chong gia mao chu ky VNPAY khi thay doi 1 ky tu vnp_SecureHash (10.5882ms)
+  ✔ TC-NFR-SEC-05: kiem tra khong hardcode secret trong ma nguon config.js (1.0284ms)
+  ✔ TC-NFR-SEC-06: ma tran RBAC 5 vai tro chan Customer/Shipper/Employee/Manager truy cap route Admin (162.8863ms)
+  ✔ TC-NFR-SEC-07: chong truy cap cheo chi nhanh (Cross-branch IDOR) cua Manager va Employee (19.2627ms)
+  ✔ TC-NFR-SEC-08: chong Open Redirect tren VNPAY returnUrl ngoai origin/path cau hinh (1.6061ms)
+  ✔ TC-NFR-SEC-09: chong gia mao gia checkout (Price Tampering) truoc khi tao don (42.1388ms)
+  ✔ TC-NFR-SEC-10: kiem tra bootstrapAdmin.js khong hardcode mat khau va bat buoc doc tu env (0.9141ms)
+✔ NFR Security: Auth, RBAC, Payload Limit & Integrity (377.737ms)
+Audit log recording failed after business mutation. {
+  action: 'UPDATE_BOOK',
+  entityType: 'BOOK',
+  entityId: 1,
+  message: 'database unavailable'
+}
+✔ audit log sanitizes credentials case-insensitively and recursively (2.8213ms)
+✔ audit log rejects oversized snapshots (0.98ms)
+✔ audit log extracts request IP and user agent (0.3214ms)
+✔ audit log skips unchanged status snapshots for user, book, and discount (0.4888ms)
+✔ audit log forwards a transaction executor to the model (0.3384ms)
+✔ audit log best-effort mode does not fail business flow when persistence fails (1.5791ms)
+✔ audit log rejects an inverted date range before querying the database (0.6044ms)
+✔ audit log handles empty snapshots (0.2779ms)
+✔ audit log validates pagination and returns paginated rows (0.6401ms)
+◇ injected env (28) from .env
+▶ Unit: authService & jwt
+  ✔ TC-UNIT-AUTH-01: tao va giai ma Access/Refresh JWT token hop le (10.0218ms)
+  ✔ TC-UNIT-AUTH-02: register thanh cong va chan trung username/email (613.6027ms)
+  ✔ TC-UNIT-AUTH-03: login chan sai mat khau, tai khoan bi khoa va cap token khi hop le (16.7996ms)
+  ✔ TC-UNIT-AUTH-04: refresh token rotation va chan token bi thu hoi (4.885ms)
+  ✔ TC-UNIT-AUTH-05: tao staff bang role cho phep, hash password va khoi tao OTP dung luong hien co (1985.2662ms)
+  ✔ TC-UNIT-AUTH-06: chan email hoac CCCD trung va role khong duoc phep (1.5704ms)
+  ✔ TC-UNIT-AUTH-08: database unique constraint van chan duplicate phat sinh dong thoi (581.1313ms)
+  ✔ TC-UNIT-AUTH-07: tai khoan staff chua xac minh bi chan login, sau xac minh co the login (9.8199ms)
+✔ Unit: authService & jwt (3226.1199ms)
+◇ injected env (28) from .env
+An active, verified Admin already exists; bootstrap skipped.
+▶ Unit: bootstrapAdmin script (KAN-170)
+  ✔ TC-UNIT-BOOT-01: chuẩn hóa cấu hình admin hợp lệ và chặn biến môi trường sai/thiếu (4.8211ms)
+  ✔ TC-UNIT-BOOT-02: assertDatabaseConfiguration yêu cầu đủ 4 biến kết nối DB (1.1248ms)
+  ✔ TC-UNIT-BOOT-03: bỏ qua an toàn khi đã có 1 Admin hợp lệ và rollback khi dữ liệu Admin bất thường (2.8511ms)
+✔ Unit: bootstrapAdmin script (KAN-170) (10.6705ms)
+Audit log recording failed after business mutation. {
+  action: 'UPDATE_BRANCH_STOCK',
+  entityType: 'BRANCH',
+  entityId: 7,
+  message: 'audit table unavailable'
+}
+▶ Unit: branch audit trail
+  ✔ records CREATE_BRANCH with the created snapshot when an admin creates a branch (6.1638ms)
+  ✔ writes no audit record when the caller omits the request context (0.7035ms)
+  ✔ records ACTIVATE_BRANCH inside the update transaction before commit (1.6518ms)
+  ✔ labels a profile-only edit as UPDATE_BRANCH and skips the stock locks (0.6882ms)
+  ✔ records DEACTIVATE_BRANCH when a branch is switched off (0.6411ms)
+  ✔ writes no audit record for an update when the caller omits the request context (0.5899ms)
+  ✔ does not audit an activation that fails the verified-Manager guard (1.2039ms)
+  ✔ records ARCHIVE_BRANCH inside the delete transaction before commit (0.8599ms)
+  ✔ does not audit a deletion that is blocked by remaining stock (0.498ms)
+✔ Unit: branch audit trail (15.2957ms)
+▶ Unit: branch stock audit trail
+  ✔ records UPDATE_BRANCH_STOCK with the previous and new branch quantity (1.0107ms)
+  ✔ records a null previous quantity when the branch had no stock row for the book (0.3293ms)
+  ✔ rejects a stock write on an inactive branch before touching stock or the audit log (0.3923ms)
+  ✔ skips the extra stock read and audit write when no request context is given (0.2606ms)
+  ✔ keeps the stock saved when the audit insert itself fails (2.3258ms)
+  ✔ rejects an invalid quantity before touching stock or the audit log (0.4803ms)
+✔ Unit: branch stock audit trail (5.1682ms)
+▶ Unit: branch inventory write locking
+  ✔ locks and rechecks the branch before changing stock (6.1845ms)
+  ✔ locks the book before the branch for quantity updates (1.3471ms)
+  ✔ locks distinct book rows in ascending order (0.7374ms)
+  ✔ locks branch rows in deterministic order before seeding inventory (0.8322ms)
+  ✔ does not write inventory after the branch was soft-deleted (1.2388ms)
+  ✔ conditionally deducts branch stock and synchronizes the total book quantity (0.7392ms)
+  ✔ does not synchronize total quantity when branch stock deduction fails (0.6073ms)
+  ✔ restores stock to the branch and synchronizes aggregate quantity (1.0448ms)
+  ✔ inserts a branch inventory row when cancellation restores missing stock (0.6187ms)
+✔ Unit: branch inventory write locking (15.8995ms)
+▶ Unit: transactional branch deletion guards
+  ✔ locks the branch first, checks dependencies and stock, then soft-deletes atomically (6.4407ms)
+  ✔ rolls back before checking dependencies when the branch is default or missing (2.012ms)
+  ✔ blocks even pending or soft-deleted internal staff references (0.5941ms)
+  ✔ blocks branches with pending orders even when no Shipper assignment exists (0.6553ms)
+  ✔ blocks nonterminal Shipper assignments and positive stock (1.3452ms)
+✔ Unit: transactional branch deletion guards (20.388ms)
+▶ Unit: branch staff roster
+  ✔ counts only active staff and separates verified from pending Managers (4.0937ms)
+  ✔ attaches staff counts to each branch and defaults a missing roster row to zeros (1.9203ms)
+  ✔ returns zeroed staff when a branch has no roster row at all (0.5111ms)
+✔ Unit: branch staff roster (8.3857ms)
+▶ Unit: cartService
+  ✔ TC-UNIT-CART-01: addItem chan bookId va quantity khong hop le (ca am va ca bien) (5.6604ms)
+  ✔ TC-UNIT-CART-02: addItem chan sach khong ton tai, het hang, vuot ton kho va them thanh cong (4.311ms)
+  ✔ TC-UNIT-CART-03: updateItemQuantity chan sach khong co trong gio va cap nhat thanh cong (1.0017ms)
+  ✔ TC-UNIT-CART-04: removeItem va clearCart xoa dung san pham va chan sach khong co trong gio (0.9367ms)
+  ✔ TC-UNIT-CART-05: calculateCartSummary tinh tong goc, tien giam va phi ship (1.107ms)
+  ✔ TC-UNIT-CART-06: validateCart phat hien gio trong, sach het hang, ngung kinh doanh va doi gia (1.8559ms)
+  ✔ TC-UNIT-CART-07: applyCoupon chan ma rong/gio trong va ap ma thanh cong cho item duoc chon (1.2839ms)
+✔ Unit: cartService (18.9557ms)
+▶ Unit: discountService
+  ✔ TC-UNIT-DISC-01: createDiscount chan du lieu am, % > 100, ngay ket thuc < ngay bat dau (2.948ms)
+  ✔ TC-UNIT-DISC-02: calculateDiscountValue tinh giam gia PERCENT co tran maxDiscountValue va FIXED (0.8388ms)
+  ✔ TC-UNIT-DISC-03: getDiscountByCode chan ma het han, chua den ngay ap dung, het luot (1.7912ms)
+  ✔ TC-UNIT-DISC-04: validateAndCalculatePromotion tinh giam gia don hang va FREESHIP (29.7755ms)
+  ✔ TC-UNIT-DISC-05: voucher ship tinh theo phi quote, tran o phi thuc te va can dia chi (134.8475ms)
+  ✔ TC-UNIT-DISC-06: voucher ship chi nhan fixed discount (0.729ms)
+✔ Unit: discountService (173.4399ms)
+◇ injected env (28) from .env
+▶ Unit: Employee branch-scoped orders
+  ✔ derives the branch from the authenticated Employee and ignores a supplied branchId (3.9987ms)
+  ✔ fails closed when the Employee has no verified active branch scope (1.1617ms)
+  ✔ rejects Employee cancellation of paid VNPAY orders before any mutation (1.5903ms)
+✔ Unit: Employee branch-scoped orders (9.4379ms)
+▶ Flash Sale overlap protection
+  ✔ does not restore a hidden campaign if its book now overlaps an active campaign (3.3708ms)
+  ✔ restores a hidden campaign when no active campaign overlaps (0.6296ms)
+✔ Flash Sale overlap protection (5.5851ms)
+▶ Unit: flashSaleService
+  ✔ TC-UNIT-FS-01: chặn tên không hợp lệ, mức giảm ngoài 1..100 và danh sách sách rỗng/trùng (3.3034ms)
+  ✔ TC-UNIT-FS-02: chặn khung thời gian không hợp lệ (endsAt <= startsAt hoặc ngày sai) (0.7689ms)
+  ✔ TC-UNIT-FS-03: chặn sách không tồn tại/đã xóa mềm và tạo thành công khi hợp lệ (2.1093ms)
+  ✔ TC-UNIT-FS-04: list và changeStatus kiểm tra ID (400), không tìm thấy (404) và cập nhật thành công (0.9144ms)
+✔ Unit: flashSaleService (8.962ms)
+▶ Unit: SQL Server BIT flags in order assignment guards
+  ✔ rejects a blocked Shipper represented by a boolean BIT before assignment (4.1772ms)
+  ✔ rejects a deleted branch represented by a boolean BIT (0.9861ms)
+  ✔ rejects a blocked Admin assigner represented by a boolean BIT (0.7715ms)
+  ✔ rejects listing assignments for a blocked Shipper represented by a boolean BIT (0.6295ms)
+  ✔ returns branch identity and pickup address on shipper assignments (0.7975ms)
+✔ Unit: SQL Server BIT flags in order assignment guards (10.7494ms)
+▶ Unit: shared terminal assignment statuses
+  ✔ uses the same terminal status parameters for shipper transfer and branch deletion checks (8.8357ms)
+✔ Unit: shared terminal assignment statuses (11.2212ms)
+◇ injected env (28) from .env
+▶ Unit: checkout branch validation
+  ✔ requires a positive integer branchId before loading the cart (4.1195ms)
+  ✔ rejects missing, deleted, or inactive branches before any order work (0.803ms)
+✔ Unit: checkout branch validation (6.8916ms)
+▶ Unit: order branch persistence
+  ✔ binds branchId and inserts it into dbo.orders (3.3228ms)
+  ✔ locks and finds nonterminal orders for a branch (1.126ms)
+✔ Unit: order branch persistence (7.3538ms)
+◇ injected env (28) from .env
+▶ Unit: paymentService (VNPAY)
+  ✔ TC-UNIT-PAY-01: sortObject & buildSignData sap xep key va encode dung chuan (6.8561ms)
+  ✔ TC-UNIT-PAY-02: getVnpayResponseText tra ve thong diep dung va fallback (0.5253ms)
+  ✔ TC-UNIT-PAY-03: generatePaymentUrl tao URL hop le va verifyPaymentSignature xac thuc dung (2.6349ms)
+  ✔ TC-UNIT-PAY-03A: chi cho phep URL callback VNPAY da cau hinh (2.8792ms)
+  ✔ TC-UNIT-PAY-04: createPaymentUrlForOrder chan don da thanh toan, da huy hoac khong co quyen (2.245ms)
+  ✔ TC-UNIT-PAY-05: processPaymentReturn xu ly thanh cong va that bai dung chuan (2.921ms)
+  ✔ TC-UNIT-PAY-06: processPaymentIPN tra ve ma RspCode dung cho checksum sai, don da xac nhan va thanh cong (1.7291ms)
+✔ Unit: paymentService (VNPAY) (22.3872ms)
+▶ Unit: pricing utils
+  ✔ TC-UNIT-PRICE-01: tinh don gia sau giam gia hop le va ca bien 0%/100% (2.615ms)
+  ✔ TC-UNIT-PRICE-FLASH-SALE: áp dụng giá Flash Sale đúng biên thời gian và trả về giảm giá thường khi hết hạn (0.4931ms)
+  ✔ TC-UNIT-PRICE-02: tinh phi ship theo nguong mien phi (ca bien 0, 249999, 250000) (0.2231ms)
+  ✔ TC-UNIT-PRICE-03: tinh tong tien va so luong cac item duoc chon (1.4628ms)
+  ✔ TC-UNIT-PRICE-04: nhan dien ma khuyen mai FREESHIP (0.3441ms)
+  ✔ TC-UNIT-PRICE-05: tach giam tien hang va ho tro ship, khong lam am phi ship (0.4616ms)
+  ✔ TC-UNIT-PRICE-06: phan loai vung giao hang theo ma tinh/quan (shippingZone) (0.3264ms)
+✔ Unit: pricing utils (8.0178ms)
+▶ Unit: phi ship noi thanh theo km
+  ✔ TC-UNIT-SHIPKM-01: cong thuc 5000d/km, lam tron 1000d, san 15000d va tran 40000d (2.0392ms)
+  ✔ TC-UNIT-SHIPKM-02: km am/NaN/rac thi ve 0 va van thu muc toi thieu, khong ra phi am (0.391ms)
+  ✔ TC-UNIT-SHIPKM-03: policy thieu truong moi thi dung mac dinh, policy custom thi theo custom (0.2766ms)
+  ✔ TC-UNIT-SHIPKM-04: phi tam tinh trong gio hang van theo nguong mien phi cu (0.2299ms)
+  ✔ TC-UNIT-SHIPKM-05: haversine + he so duong bo + lam tron km (0.6652ms)
+  ✔ TC-UNIT-SHIPKM-06: fallback khu vuc khong nham Quan 1 voi Quan 10/12, uu tien phuong (2.6241ms)
+✔ Unit: phi ship noi thanh theo km (8.9009ms)
+▶ Unit: storePolicyService
+  ✔ TC-UNIT-POL-01: getShippingPolicy đọc DB, dùng cache trong TTL và fallback về mặc định khi DB lỗi (2.6927ms)
+  ✔ TC-UNIT-POL-02: ràng buộc maxFee >= minFee và bỏ qua giá trị âm/không hợp lệ trong DB (0.4064ms)
+  ✔ TC-UNIT-POL-03: updateShippingPolicy validate biên và xóa cache sau khi cập nhật thành công (15.5418ms)
+✔ Unit: storePolicyService (20.5229ms)
+◇ injected env (28) from .env
+▶ Unit: Manager staff listing model
+  ✔ derives branch scope from Manager ID and applies safe filters and pagination in SQL (2.4769ms)
+✔ Unit: Manager staff listing model (3.6229ms)
+◇ injected env (28) from .env
+▶ Unit: pending user model writes
+  ✔ stores staff role, CCCD and unverified state with its OTP in one transaction (4.0831ms)
+✔ Unit: pending user model writes (5.3978ms)
+◇ injected env (28) from .env
+▶ Unit: Employee database branch scope flags
+  ✔ accepts an active Employee row with SQL Server boolean BIT values and rejects a blocked one (1.6945ms)
+✔ Unit: Employee database branch scope flags (2.9574ms)
+◇ injected env (28) from .env
+▶ Unit: Manager staff listing service
+  ✔ passes only the authenticated Manager ID and validated filters to the model (1.6814ms)
+  ✔ moves the destination and source Manager records in unique-index-safe order (9.2503ms)
+  ✔ accepts boolean BIT values when changing an Employee role (0.7305ms)
+  ✔ accepts boolean BIT values when blocking an active Employee (0.6998ms)
+  ✔ accepts boolean BIT values when restoring a blocked Employee (0.8579ms)
+  ✔ rejects a Manager without a valid database branch scope (0.8699ms)
+✔ Unit: Manager staff listing service (15.3695ms)
+ℹ tests 182
+ℹ suites 39
+ℹ pass 182
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34594.5938
+-------------------------|---------|----------|---------|---------|---------------------------------
+File                     | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s               
+-------------------------|---------|----------|---------|---------|---------------------------------
+All files                |    75.1 |    77.88 |   84.21 |    75.1 |                                 
+ middleware              |   74.61 |    78.33 |   88.88 |   74.61 |                                 
+  authMiddleware.js      |   85.13 |    77.77 |     100 |   85.13 | 27-28,30-31,55-61               
+  errorMiddleware.js     |   83.87 |    76.92 |     100 |   83.87 | 16-20                           
+  rateLimitMiddleware.js |   58.02 |    73.33 |      75 |   58.02 | 21-27,30-31,55-79               
+  validateMiddleware.js  |     100 |      100 |     100 |     100 |                                 
+ services                |   71.51 |    74.23 |   78.66 |   71.51 |                                 
+  auditLogService.js     |     100 |      100 |     100 |     100 |                                 
+  authService.js         |   46.82 |    80.28 |   54.54 |   46.82 | ...-456,458-485,487-492,494-502 
+  cartService.js         |   81.74 |    56.43 |   83.33 |   81.74 | ...-443,447-448,450-451,453-454 
+  discountService.js     |   61.93 |    62.62 |   66.66 |   61.93 | ...-364,376-377,387-388,390-391 
+  flashSaleService.js    |     100 |    96.55 |     100 |     100 | 19                              
+  paymentService.js      |   80.31 |    72.15 |     100 |   80.31 | ...-268,273-274,279-280,284-307 
+  storePolicyService.js  |     100 |      100 |     100 |     100 |                                 
+ utils                   |   97.85 |    93.39 |   96.66 |   97.85 |                                 
+  AppError.js            |     100 |    83.33 |     100 |     100 | 8                               
+  emailOtp.js            |   69.56 |      100 |   66.66 |   69.56 | 15-21                           
+  geoDistance.js         |     100 |      100 |     100 |     100 |                                 
+  jwt.js                 |     100 |      100 |     100 |     100 |                                 
+  pricing.js             |     100 |    90.76 |     100 |     100 | 14,63,98-105,139-140            
+  shippingZone.js        |     100 |      100 |     100 |     100 |                                 
+-------------------------|---------|----------|---------|---------|---------------------------------

@@ -1,0 +1,32 @@
+
+> server@1.0.0 migration:status
+> node src/migration/migrationRunner.js status
+
+◇ injected env (36) from .env
+[x] 001_create_users_table.sql
+[x] 002_create_refresh_tokens_table.sql
+[x] 003_rebuild_users_table.sql
+[x] 004_add_reset_password_expiry.sql
+[x] 005_add_reset_password_used_at.sql
+[x] 006_create_books_and_categories_tables.sql
+[x] 007_add_unique_active_category_name_index.sql
+[x] 008_create_carts_and_cart_details_tables.sql
+[x] 009_create_wishlists_and_wishlist_books_tables.sql
+[x] 010_create_orders_and_order_details_tables.sql
+[x] 011_alter_orders_pay_url_length.sql
+[x] 012_create_or_alter_discounts_table.sql
+[x] 013_seed_default_discounts.sql
+[x] 014_create_comments_table.sql
+[x] 015_add_comment_parent_id.sql
+[x] 016_create_store_policies_table.sql
+[x] 017_user_roles.sql
+[x] 018_shipper_order_assignments.sql
+[x] 019_unicode_user_fields.sql
+[x] 020_normalize_order_shipping.sql
+[x] 021_drop_legacy_isadmin_column.sql
+[x] 022_create_email_verification_otps.sql
+[x] 023_create_auth_rate_limit_counters.sql
+[x] 024_add_book_isbn_metadata.sql
+[x] 025_add_order_book_snapshot.sql
+[x] 026_harden_isbn_integrity.sql
+[x] 027_create_admin_audit_logs.sql
