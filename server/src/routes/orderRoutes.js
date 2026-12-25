@@ -82,8 +82,10 @@ router.post(
             .bail()
             .toInt(),
         body("receiverName")
-            .optional()
             .trim()
+            .notEmpty()
+            .withMessage("Họ tên người nhận không được để trống.")
+            .bail()
             .isLength({ min: 1, max: 100 })
             .withMessage("Họ tên người nhận không được vượt quá 100 ký tự.")
             .bail(),

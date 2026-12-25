@@ -38,6 +38,41 @@ afterEach(() => {
 })
 
 describe('Checkout shipping promotions', () => {
+  it('leaves the recipient name blank even when a profile or saved address has a name', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('savedShippingLocation', JSON.stringify({
+      fullName: 'Test Shipper',
+      address: '1 Vo Van Ngan, Thu Duc',
+      streetAddress: '1 Vo Van Ngan',
+      provinceId: 202,
+      districtId: 1451,
+      wardCode: '20901',
+    }))
+    discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
+    branchService.getPublicBranches.mockResolvedValue({
+      data: [{ id: 17, name: 'Chi nhánh thử', code: 'CN17', address: '17 Nguyễn Huệ', is_active: 1, isDelete: 0 }]
+    })
+    shippingService.getProvinces.mockResolvedValue({ data: [{ provinceId: 202, provinceName: 'TP. Hồ Chí Minh' }] })
+    shippingService.calculateFee.mockResolvedValue({
+      data: { shippingFee: 20000, deliveryType: 'INTERNAL', deliveryProvider: 'Shop Shipper (Nội thành TP.HCM)' },
+    })
+
+    render(<CheckoutPage
+      checkoutItems={[{ id: 1, title: 'Book', price: 100000, discount: 0, quantity: 1 }]}
+      currentUser={{ fullName: 'Test Shipper' }}
+    />)
+
+    const recipientInput = screen.getByPlaceholderText('Nhập tên người nhận')
+    expect(recipientInput).toHaveValue('')
+    expect(recipientInput).toBeRequired()
+
+    await user.selectOptions(await screen.findByLabelText('Chi nhánh *'), '17')
+    const submitButton = screen.getByRole('button', { name: 'Xác nhận đặt hàng' })
+    await waitFor(() => expect(submitButton).toBeEnabled())
+    await user.click(submitButton)
+    expect(orderService.createOrder).not.toHaveBeenCalled()
+  })
+
   it('shows the Flash Sale label, reduced unit price and crossed-out base price', async () => {
     discountService.getActiveDiscounts.mockResolvedValue({ discounts: [] })
     shippingService.getProvinces.mockResolvedValue({ data: [] })
@@ -161,6 +196,7 @@ describe('Checkout shipping promotions', () => {
     expect(shippingService.calculateFee).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt hàng' })).toBeEnabled())
 
+    await user.type(screen.getByPlaceholderText('Nhập tên người nhận'), 'Nguyen Van A')
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
     expect(await screen.findByText('Vui lòng chọn chi nhánh đang hoạt động để xử lý đơn hàng.')).toBeInTheDocument()
     expect(orderService.createOrder).not.toHaveBeenCalled()
@@ -170,6 +206,7 @@ describe('Checkout shipping promotions', () => {
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
     await waitFor(() => expect(orderService.createOrder).toHaveBeenCalledTimes(1))
     expect(orderService.createOrder.mock.calls[0][0].branchId).toBe(17)
+    expect(orderService.createOrder.mock.calls[0][0].receiverName).toBe('Nguyen Van A')
   })
 
   it('ignores a stale shipping response from a previous branch', async () => {

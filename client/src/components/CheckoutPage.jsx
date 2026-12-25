@@ -53,7 +53,7 @@ function CheckoutPage({
     const initialAddress = initialSavedLoc?.address || currentUser?.address || '';
 
     const [form, setForm] = useState(() => ({
-        fullName: initialSavedLoc?.fullName || currentUser?.fullName || currentUser?.full_name || '',
+        fullName: '',
         phone: initialSavedLoc?.phone || currentUser?.phone || currentUser?.phoneNumber || currentUser?.phone_number || '',
         note: ''
     }));
@@ -206,7 +206,7 @@ function CheckoutPage({
                     const profile = res.data || res;
                     if (profile) {
                         setForm((prev) => ({
-                            fullName: prev.fullName || profile.fullName || profile.full_name || '',
+                            fullName: prev.fullName,
                             phone: prev.phone || profile.phone || profile.phoneNumber || profile.phone_number || '',
                             note: prev.note
                         }));
@@ -909,9 +909,10 @@ function CheckoutPage({
                                             name="fullName"
                                             maxLength={100}
                                             className="checkout-input"
-                                            placeholder="Ví dụ: Nguyễn Văn A"
+                                            placeholder="Nhập tên người nhận"
                                             value={form.fullName}
                                             onChange={handleChangeForm}
+                                            required
                                         />
                                     </div>
                                 </div>
