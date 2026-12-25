@@ -87,7 +87,7 @@ async function createOrderFromCart(userId, orderPayload = {}) {
         throw new AppError("Người dùng không hợp lệ.", 401);
     }
 
-    const receiverName = validateReceiverName(orderPayload.receiverName || orderPayload.fullName || orderPayload.recipientName || orderPayload.recipient_name || orderPayload.customerName);
+    const receiverName = validateReceiverName(orderPayload.receiverName);
     const phone = validatePhoneNumber(orderPayload.phone || orderPayload.phoneNumber || orderPayload.recipientPhone || orderPayload.recipient_phone);
     const address = validateAddress(orderPayload.address || orderPayload.shippingAddress || orderPayload.shipping_address);
     const branchId = parseBranchId(orderPayload.branchId);

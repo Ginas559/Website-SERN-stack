@@ -33,4 +33,35 @@ describe("API: checkout branch validation", () => {
         assert.equal(response.status, 400);
         assert.ok(response.body.errors.some((error) => error.field === "branchId"));
     });
+
+    it("requires a non-blank receiverName and does not accept name aliases", async () => {
+        const token = jwtUtils.generateAccessToken({ id: "customer-1", email: "customer@example.com", role: "Customer" });
+        stubs.stub(userModel, "findStatusById", async (id) => ({ id, role: "Customer", isDelete: 0, isVerified: 1 }));
+
+        const basePayload = {
+            branchId: 1,
+            phone: "0901234567",
+            address: "1 Vo Van Ngan, Thu Duc",
+            toDistrictId: 1451,
+            toWardCode: "20901",
+            provinceId: 202,
+            items: [{ bookId: 1, quantity: 1, expectedUnitPrice: 100000 }]
+        };
+        const invalidNames = [
+            {},
+            { receiverName: "" },
+            { receiverName: "   " },
+            { fullName: "Test Shipper" }
+        ];
+
+        for (const nameFields of invalidNames) {
+            const response = await request(app)
+                .post("/api/orders")
+                .set("Authorization", `Bearer ${token}`)
+                .send({ ...basePayload, ...nameFields });
+
+            assert.equal(response.status, 400);
+            assert.ok(response.body.errors.some((error) => error.field === "receiverName"));
+        }
+    });
 });
