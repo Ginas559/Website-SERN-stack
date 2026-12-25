@@ -37,6 +37,11 @@ describe("Integration: orderService.createOrderFromCart", () => {
         await assert.rejects(() => orderService.createOrderFromCart(null, validBasePayload), /không hợp lệ/);
         const pricedPayload = { ...validBasePayload, items: [{ bookId: 1, quantity: 1, expectedUnitPrice: 100000 }] };
         await assert.rejects(() => orderService.createOrderFromCart("u-1", { ...pricedPayload, receiverName: "" }), /Họ tên người nhận/);
+        await assert.rejects(() => orderService.createOrderFromCart("u-1", {
+            ...pricedPayload,
+            receiverName: "",
+            fullName: "Test Shipper",
+        }), /Họ tên người nhận/);
         await assert.rejects(() => orderService.createOrderFromCart("u-1", { ...pricedPayload, phone: "123" }), /Số điện thoại/);
         await assert.rejects(() => orderService.createOrderFromCart("u-1", { ...pricedPayload, address: "" }), /Địa chỉ nhận hàng/);
         await assert.rejects(() => orderService.createOrderFromCart("u-1", { ...pricedPayload, paymentMethod: "BITCOIN" }), /Phương thức thanh toán/);
