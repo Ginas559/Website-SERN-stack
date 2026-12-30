@@ -143,16 +143,19 @@ function validateAdministrativeResult(hit, areaNames, role = "destination") {
         };
     }
 
+    const hasDistrictField = districtCandidates.some(Boolean);
+    const districtAccepted = hasDistrictField ? districtMatched : true;
+
     return {
         provinceMatched,
         wardMatched,
         districtMatched,
-        accepted: provinceMatched && wardMatched && districtMatched,
+        accepted: provinceMatched && wardMatched && districtAccepted,
         reason: !provinceMatched
             ? "province_mismatch"
             : !wardMatched
                 ? "ward_mismatch"
-                : !districtMatched
+                : !districtAccepted
                     ? "district_unknown_or_mismatch"
                     : null
     };

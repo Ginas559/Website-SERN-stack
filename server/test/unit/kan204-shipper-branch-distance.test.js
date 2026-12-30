@@ -147,6 +147,27 @@ describe("KAN-204: khoang cach noi thanh xuat phat tu dung chi nhanh", () => {
         assert.equal(validation.reason, null);
     });
 
+    it("TC-KAN204-ADMIN-LINH-XUAN-DEST: destination chap nhan ward du khi district khong co trong result", () => {
+        const validation = shippingDistanceService.validateAdministrativeResult({
+            lat: "10.8544130",
+            lon: "106.7546693",
+            address: {
+                suburb: "Phường Linh Xuân",
+                city: "Thành phố Hồ Chí Minh",
+                country: "Việt Nam"
+            }
+        }, {
+            wardName: "Phường Linh Xuân",
+            districtName: "Thành Phố Thủ Đức",
+            provinceName: "TP. Hồ Chí Minh"
+        }, "destination");
+        assert.equal(validation.wardMatched, true);
+        assert.equal(validation.provinceMatched, true);
+        assert.equal(validation.districtMatched, false);
+        assert.equal(validation.accepted, true);
+        assert.equal(validation.reason, null);
+    });
+
     it("TC-KAN204-ADMIN-PHUONG10: tu choi Binh Phu va phuong chi khop province", () => {
         const validation = shippingDistanceService.validateAdministrativeResult({
             address: {
