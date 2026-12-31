@@ -1,5 +1,16 @@
 require("dotenv").config();
 
+const dns = require("dns");
+const net = require("net");
+// On AWS EC2 (IPv4-only), Node 22 autoSelectFamily aborts slow IPv4 TCP handshakes
+// (e.g. Sydney -> Europe OSRM) after ~250ms and falls back to unreachable IPv6.
+if (typeof dns.setDefaultResultOrder === "function") {
+    dns.setDefaultResultOrder("ipv4first");
+}
+if (typeof net.setDefaultAutoSelectFamily === "function") {
+    net.setDefaultAutoSelectFamily(false);
+}
+
 const http = require("http");
 const app = require("./src/app");
 const { port } = require("./src/config/config");
